@@ -16,8 +16,10 @@ public final class Store: Sendable {
   public init(path: String, failingWhileFileAt: String? = nil) async throws {
     self.failingWhileFileAt = failingWhileFileAt
     do {
-      database = try SQLiteDatabase(path: path)
-    } catch .cannotOpen(_, let failure) where failure.code == notADatabaseCode {
+      database = try SQLiteDatabase(path: path, file: .mustExist)
+    } catch .noFile {
+      throw StoreError.noFile
+    } catch .cannotOpen(_, let failure) where failure.isNotADatabase {
       throw StoreError.notADatabase
     }
     do {
@@ -32,13 +34,8 @@ public final class Store: Sendable {
   /// Makes a database at `path`, where no file is; one that fails leaves no file, and a file already there is never
   /// touched, so of two processes making one the second is refused.
   public static func make(at path: String) async throws {
-    let made = open(path, O_CREAT | O_EXCL | O_RDWR, 0o640)
-    guard made >= 0 else {
-      throw StoreError.fileNotMade(String(cString: strerror(errno)))
-    }
-    _ = Foundation.close(made)
     do {
-      let database = try SQLiteDatabase(path: path)
+      let database = try SQLiteDatabase(path: path, file: .mustBeNew)
       do {
         try await database.write { tx in
           for statement in schema {
@@ -51,10 +48,10 @@ public final class Store: Sendable {
         throw error
       }
       await database.close()
+    } catch SQLiteError.fileExists {
+      throw StoreError.fileExists
     } catch {
-      for file in [path, path + "-wal", path + "-shm"] {
-        unlink(file)
-      }
+      unlink(path)
       throw error
     }
   }
@@ -163,9 +160,6 @@ public final class Store: Sendable {
     }
   }
 }
-
-/// SQLITE_NOTADB.
-private let notADatabaseCode: Int32 = 26
 
 public struct SchemaColumn: Hashable, Sendable {
   public var table: String

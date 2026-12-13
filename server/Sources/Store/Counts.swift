@@ -13,9 +13,11 @@ public enum StoreError: Error, Equatable, Sendable {
   case noReader(waited: Duration)
   /// DATABASE_FAILS_WHILE's file is there: the tests' failing database.
   case failingByLever(path: String)
-  /// No new file could be made at the path, for the system's reason: one is there already, among others.
-  case fileNotMade(String)
-  /// The file at the path is not SQLite's.
+  /// No file is at the path a database is opened at.
+  case noFile
+  /// Something is at the path a new database is made at.
+  case fileExists
+  /// The file at the path is not SQLite's, or is empty.
   case notADatabase
   /// The database is of another schema than this code's: 0 of a file crashcart did not make.
   case otherSchema(version: Int)

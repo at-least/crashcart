@@ -532,9 +532,15 @@ final class QueryEnd: Sendable {
 @Test func makingADatabaseWhereOneIsTouchesNothing() async throws {
   let (store, path) = try await makeStore()
   _ = try await store.write { tx in try tx.insertProject(slug: "a") }
-  await #expect(throws: StoreError.fileNotMade("File exists")) { try await Store.make(at: path) }
+  await #expect(throws: StoreError.fileExists) { try await Store.make(at: path) }
   let reopened = try await Store(path: path)
   #expect(try await reopened.read { tx in try tx.projects() }.map(\.slug) == ["a"])
+}
+
+@Test func openingWhereNoDatabaseIsMakesNone() async throws {
+  let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).db").path
+  await #expect(throws: StoreError.noFile) { _ = try await Store(path: path) }
+  #expect(!FileManager.default.fileExists(atPath: path))
 }
 
 @Test func aDatabaseOfAnotherSchemaIsRefused() async throws {

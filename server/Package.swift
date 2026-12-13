@@ -19,7 +19,7 @@ let package = Package(
     // CrashcartWire, the batch's types, compiled by the Swift SDK and the server alike
     .package(path: "../sdk/swift"),
     // the owner's SQLite package, which carries SQLite itself; only Store imports it
-    .package(url: "https://github.com/at-least/OneDB.git", exact: "0.6.0"),
+    .package(url: "https://github.com/at-least/OneDB.git", exact: "0.9.0"),
     // Swift has no official HTTP server library; Hummingbird 2 on SwiftNIO, and only the HTTP target imports it
     .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0"),
     // Hummingbird's base, named for NIOCore's types the HTTP target reads (a body past its limit, the bound port)

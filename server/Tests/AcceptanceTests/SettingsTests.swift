@@ -18,6 +18,11 @@ import Testing
       to: noDatabase)
     let unmade = folder.appending(path: "unmade.db")
     try Data().write(to: unmade)
+    let otherSchema = folder.appending(path: "other-schema.db")
+    var database = try Data(contentsOf: folder.appending(path: "crashcart.db"))
+    // the low byte of PRAGMA user_version in SQLite's file header
+    database[63] = 2
+    try database.write(to: otherSchema)
     let readOnly = folder.appending(path: "read-only.db")
     try files.copyItem(at: folder.appending(path: "crashcart.db"), to: readOnly)
     try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
@@ -46,7 +51,11 @@ import Testing
       ),
       (
         ["DATABASE_PATH=\(unmade.path)"],
-        ["DATABASE_PATH is \(unmade.path)", "a database of schema 0", "reads schema 1 alone"]
+        ["DATABASE_PATH is \(unmade.path)", "not a database crashcart made", "move it away"]
+      ),
+      (
+        ["DATABASE_PATH=\(otherSchema.path)"],
+        ["DATABASE_PATH is \(otherSchema.path)", "a database of schema 2", "reads schema 1 alone"]
       ),
       (
         ["DATABASE_PATH=\(readOnly.path)"],
