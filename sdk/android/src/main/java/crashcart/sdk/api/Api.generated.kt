@@ -140,6 +140,9 @@ internal value class Environment(public val rawValue: String) {
     public val debug: Environment = Environment("debug")
     public val testflight: Environment = Environment("testflight")
     public val production: Environment = Environment("production")
+
+    /** Every constant above, in the schema's order. */
+    public val known: List<Environment> = listOf(debug, testflight, production)
   }
 }
 
@@ -149,6 +152,9 @@ internal value class Platform(public val rawValue: String) {
   public companion object {
     public val ios: Platform = Platform("ios")
     public val android: Platform = Platform("android")
+
+    /** Every constant above, in the schema's order. */
+    public val known: List<Platform> = listOf(ios, android)
   }
 }
 
@@ -160,6 +166,9 @@ internal value class LogSeverity(public val rawValue: String) {
     public val warn: LogSeverity = LogSeverity("warn")
     public val error: LogSeverity = LogSeverity("error")
     public val fatal: LogSeverity = LogSeverity("fatal")
+
+    /** Every constant above, in the schema's order. */
+    public val known: List<LogSeverity> = listOf(info, warn, error, fatal)
   }
 }
 

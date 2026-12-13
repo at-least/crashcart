@@ -159,6 +159,18 @@ func androidBatch() -> API.SendBatch.Input {
   #expect(try plan(batch).lines.map(\.severity) == [.info, .warn, .error, .fatal])
 }
 
+/// A severity added to sdk/api alone compiles, and its lines would be dropped as unreadable: Domain's Severity takes
+/// it too.
+@Test func aLineOfEverySeverityTheAPINamesIsKept() throws {
+  var batch = iosBatch()
+  batch.logs = API.LogSeverity.known.map {
+    API.Log(at: at(1), severity: $0, message: $0.rawValue)
+  }
+  let planned = try plan(batch)
+  #expect(planned.lines.map(\.message) == API.LogSeverity.known.map(\.rawValue))
+  #expect(planned.unreadable == 0)
+}
+
 @Test func linesAreInTimeOrderAndOnesOfAnUnknownSeverityCounted() throws {
   var batch = iosBatch()
   batch.logs = [

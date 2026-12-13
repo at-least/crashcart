@@ -258,6 +258,9 @@ public enum API {
         public static let debug = Environment(rawValue: "debug")
         public static let testflight = Environment(rawValue: "testflight")
         public static let production = Environment(rawValue: "production")
+
+        /// Every constant above, in the schema's order.
+        public static let known: [Environment] = [.debug, .testflight, .production]
     }
 
     public struct Platform: RawRepresentable, Codable, Hashable, Sendable {
@@ -269,6 +272,9 @@ public enum API {
 
         public static let ios = Platform(rawValue: "ios")
         public static let android = Platform(rawValue: "android")
+
+        /// Every constant above, in the schema's order.
+        public static let known: [Platform] = [.ios, .android]
     }
 
     public struct LogSeverity: RawRepresentable, Codable, Hashable, Sendable {
@@ -282,6 +288,9 @@ public enum API {
         public static let warn = LogSeverity(rawValue: "warn")
         public static let error = LogSeverity(rawValue: "error")
         public static let fatal = LogSeverity(rawValue: "fatal")
+
+        /// Every constant above, in the schema's order.
+        public static let known: [LogSeverity] = [.info, .warn, .error, .fatal]
     }
 
     public enum SendBatch {
