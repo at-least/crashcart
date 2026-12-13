@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# An Android app's release step with bash and curl alone: the build's R8 mapping and each native library, then the
+# release with the commits, its version and build read from the built APK (versionName and versionCode), as the SDK
+# reads them. aapt2 is the Android SDK's newest build-tools'.
+#   CRASHCART_URL=… CRASHCART_TOKEN=<ci token> release.sh <app.apk> <mapping.txt> <native libs dir> <project>
+set -euo pipefail
+usage="usage: release.sh <app.apk> <mapping.txt> <native libs dir> <project>"
+apk=${1:?$usage}
+mapping=${2:?$usage}
+libs=${3:?$usage}
+project=${4:?$usage}
+auth="Authorization: Bearer $CRASHCART_TOKEN"
+tools="${ANDROID_HOME:?release.sh: ANDROID_HOME is the Android SDK}/build-tools"
+aapt2="$(find "$tools" -mindepth 2 -maxdepth 2 -name aapt2 | sort -V | tail -n 1)"
+package=$("$aapt2" dump badging "$apk" | head -n 1)
+version=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" <<<"$package")
+build=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" <<<"$package")
+curl --fail-with-body -sS -H "$auth" --data-binary "@$mapping" "$CRASHCART_URL/api/v1/symbols?project=$project"
+find "$libs" -name '*.so' -print0 | while IFS= read -r -d '' lib; do
+  curl --fail-with-body -sS -H "$auth" --data-binary "@$lib" "$CRASHCART_URL/api/v1/symbols?project=$project"
+done
+git rev-list --max-count=1000 HEAD |
+  curl --fail-with-body -sS -H "$auth" --data-binary @- \
+    "$CRASHCART_URL/api/v1/releases?project=$project&version=$version&build=$build"

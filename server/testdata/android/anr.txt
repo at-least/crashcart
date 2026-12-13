@@ -1,0 +1,68 @@
+Subject: Input dispatching timed out (6a2494c app.crashcart.e2e/app.crashcart.e2e.MainActivity (server) is not responding. Waited 5005ms for FocusEvent(hasFocus=true))
+RssHwmKb: 128236
+RssKb: 128236
+RssAnonKb: 45892
+RssShmemKb: 796
+VmSwapKb: 21288
+
+
+--- CriticalEventLog ---
+capacity: 20
+events <
+  timestamp_ms: 1794740861336
+  java_crash <
+    exception_class: "java.lang.NullPointerException"
+    pid: 20432
+    process: "app.crashcart.e2e"
+    process_class: 1
+    uid: 10192
+  >
+>
+timestamp_ms: 1794740884322
+window_ms: 300000
+
+----- dumping pid: 20576 at 116713664
+
+----- pid 20576 at 2026-11-15 11:08:04.311922879+0000 -----
+Cmd line: app.crashcart.e2e
+Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys'
+ABI: 'x86_64'
+Build type: optimized
+suspend all histogram:	Sum: 1.431ms 99% C.I. 0.184us-1062.400us Avg: 95.400us Max: 1105us
+DALVIK THREADS (22):
+"main" prio=5 tid=1 Sleeping
+  | group="main" sCount=1 ucsCount=0 flags=1 obj=0x72049f98 self=0x71885389d2c0
+  | sysTid=20576 nice=-10 cgrp=top-app sched=0/0 handle=0x71890a27d4f8
+  | state=S schedstat=( 36865582 27463448 276 ) utm=1 stm=1 core=3 HZ=100
+  | stack=0x7fffbcfeb000-0x7fffbcfed000 stackSize=8188KB
+  | held mutexes=
+  at java.lang.Thread.sleep(Native method)
+  - sleeping on <0x0561b660> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:450)
+  - locked <0x0561b660> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:355)
+  at f40.run(r8-map-id-5cb7076925f9237da96d422c5ca8b86b05a41c0103bed12bbbb794f42b022cf5:25)
+  at android.os.Handler.handleCallback(Handler.java:958)
+  at android.os.Handler.dispatchMessage(Handler.java:99)
+  at android.os.Looper.loopOnce(Looper.java:205)
+  at android.os.Looper.loop(Looper.java:294)
+  at android.app.ActivityThread.main(ActivityThread.java:8177)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+
+"ReferenceQueueDaemon" daemon prio=5 tid=9 Waiting
+  | group="system" sCount=1 ucsCount=0 flags=1 obj=0x12c72ff8 self=0x7188538bff00
+  | sysTid=20586 nice=4 cgrp=top-app sched=0/0 handle=0x7185f1a6dcf0
+  | state=S schedstat=( 58290 0 2 ) utm=0 stm=0 core=1 HZ=100
+  | stack=0x7185f196b000-0x7185f196d000 stackSize=1035KB
+  | held mutexes=
+  at java.lang.Object.wait(Native method)
+  - waiting on <0x0e6c1719> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Object.wait(Object.java:386)
+  at java.lang.Object.wait(Object.java:524)
+  at java.lang.Daemons$ReferenceQueueDaemon.runInternal(Daemons.java:239)
+  - locked <0x0e6c1719> (a java.lang.Class<java.lang.ref.ReferenceQueue>)
+  at java.lang.Daemons$Daemon.run(Daemons.java:145)
+  at java.lang.Thread.run(Thread.java:1012)
+

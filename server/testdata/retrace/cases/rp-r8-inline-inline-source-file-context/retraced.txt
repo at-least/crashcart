@@ -1,0 +1,4 @@
+java.lang.NullPointerException: message
+	at com.example.util.Helper.innerWork(Helper.java:60)
+	at com.example.util.Helper.doWork(Helper.java:51)
+	at com.example.Main.main(Main.kt:11)

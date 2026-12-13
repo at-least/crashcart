@@ -1,0 +1,4 @@
+com.android.tools.r8.R8 -> a.a:
+    1:1:void foo(int):42:44 -> a
+    1:1:void bar(int, int):32 -> a
+    1:1:void baz(int, int):10 -> a

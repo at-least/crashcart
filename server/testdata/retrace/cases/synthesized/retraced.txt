@@ -1,0 +1,3 @@
+java.lang.IllegalStateException: message
+	at com.example.Shop.checkout(Shop.kt:21)
+	at com.example.Shop.pay(Shop.kt:40)

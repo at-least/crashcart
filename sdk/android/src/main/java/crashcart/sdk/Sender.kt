@@ -1,0 +1,143 @@
+package crashcart.sdk
+
+import crashcart.sdk.api.ApiCallException
+import crashcart.sdk.api.ApiRefused
+import crashcart.sdk.api.ApiRequest
+import crashcart.sdk.api.ApiResponse
+import crashcart.sdk.api.ApiTransport
+import crashcart.sdk.api.SendBatch
+import crashcart.sdk.api.sendBatch
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.MalformedURLException
+import java.net.URL
+import java.util.zip.GZIPOutputStream
+import kotlin.coroutines.Continuation
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.startCoroutine
+
+/** What crashcart said to a batch. */
+internal sealed interface Sent {
+    data object Stored : Sent
+
+    /** 400: crashcart never stores this batch; it is deleted. */
+    data class Refused(val reason: String) : Sent
+
+    /** Every other answer (401, 429, 503, ...) and the network: the same batch, later. */
+    data class Later(val reason: String) : Sent
+}
+
+internal fun interface Sender {
+    /** [batch] is a sealed batch as [LogQueue] read it back. */
+    fun send(batch: SendBatch.Input): Sent
+}
+
+/**
+ * Sends a batch with the API's `sendBatch`, over an [ApiTransport] that POSTs its body gzipped
+ * (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into the app,
+ * so it cannot meet another version of one there.
+ */
+internal class HttpSender(private val url: String, private val key: String) : Sender {
+    /**
+     * What a request's path is appended to, or null for a URL the app gave that is none, or of
+     * another scheme than http's (an `ftp:` or `file:` URL opens no HttpURLConnection): every send
+     * is then later, and `start` never fails.
+     */
+    private val base: String? =
+        try {
+            val base = url.trimEnd('/') + "/"
+            URL(base).takeIf { it.protocol in HTTP_SCHEMES }?.let { base }
+                ?: throw MalformedURLException("$url is not an http or https URL")
+        } catch (e: MalformedURLException) {
+            System.err.println("crashcart was given no URL it can send to: $e")
+            null
+        }
+
+    override fun send(batch: SendBatch.Input): Sent {
+        val transport = Transport(base ?: return Sent.Later("$url is not a URL"))
+        return try {
+            inPlace { transport.sendBatch(batch) }
+            Sent.Stored
+        } catch (e: ApiCallException) {
+            // the status decides, whatever the body holds: a proxy's page is no error body
+            val answered = transport.answer ?: return Sent.Refused(e.toString())
+            val reason =
+                cut(
+                    (e as? ApiRefused)?.error?.errors?.firstOrNull()?.detail?.ifEmpty { null }
+                        ?: answered.body,
+                    MAX_REASON_CHARS,
+                )
+            when (answered.status) {
+                200 -> Sent.Stored
+                400 -> Sent.Refused(reason)
+                else -> Sent.Later("http ${answered.status}: $reason")
+            }
+        } catch (e: IOException) {
+            Sent.Later(e.toString())
+        } catch (e: RuntimeException) {
+            // HttpURLConnection refuses a header or a permission this way: one failed send, said
+            // once a streak
+            Sent.Later(e.toString())
+        }
+    }
+
+    /** The API's requests sent to [base]; [answer] is the last one's answer, null before one. */
+    private inner class Transport(private val base: String) : ApiTransport {
+        var answer: ApiResponse? = null
+            private set
+
+        override suspend fun send(request: ApiRequest): ApiResponse =
+            post(base, request).also { answer = it }
+    }
+
+    /** One request, its body gzipped; the answer's body is read up to [MAX_ANSWER_BYTES]. */
+    private fun post(base: String, request: ApiRequest): ApiResponse {
+        val zipped =
+            ByteArrayOutputStream()
+                .also { out ->
+                    GZIPOutputStream(out).use { it.write(request.body.orEmpty().toByteArray()) }
+                }
+                .toByteArray()
+        var opened: HttpURLConnection? = null
+        try {
+            // inside the try: opening throws an IOException when the URL's handler cannot
+            val c = URL(base + request.path).openConnection() as HttpURLConnection
+            opened = c
+            c.requestMethod = request.verb.name
+            c.doOutput = true
+            c.connectTimeout = TIMEOUT_MS
+            c.readTimeout = TIMEOUT_MS
+            c.setFixedLengthStreamingMode(zipped.size)
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("Content-Encoding", "gzip")
+            c.setRequestProperty("Authorization", "Bearer $key")
+            c.outputStream.use { it.write(zipped) }
+            val status = c.responseCode
+            val body = (if (status < 400) c.inputStream else c.errorStream)
+            val text =
+                body?.use { readAtMost(it, MAX_ANSWER_BYTES) }?.toString(Charsets.UTF_8).orEmpty()
+            return ApiResponse(status, text)
+        } finally {
+            opened?.disconnect()
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT_MS = 30_000
+        val HTTP_SCHEMES = setOf("http", "https")
+        const val MAX_ANSWER_BYTES = 64 * 1024
+        const val MAX_REASON_CHARS = 200
+    }
+}
+
+/**
+ * [block] run to its end on this thread: the API's client functions suspend only in
+ * [ApiTransport.send], and [HttpSender]'s returns without suspending, so no coroutine library is
+ * needed.
+ */
+private fun inPlace(block: suspend () -> Unit) {
+    var result: Result<Unit>? = null
+    block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
+    checkNotNull(result) { "the API's call suspended" }.getOrThrow()
+}

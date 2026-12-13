@@ -1,0 +1,2 @@
+	at com.example1.domain.MyBean.doWork(MyBean.java:16)
+	at com.exmaple.app.MainActivity.buttonClicked(MainActivity.java:29)

@@ -1,0 +1,25 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    // the version is here, not in build.gradle: e2e/android takes this directory
+    // as a module of its own build, which already has AGP on its classpath; an
+    // app's source dependency at a tag builds it on its own, with this version
+    plugins {
+        id 'com.android.library' version '9.4.0'
+        // the Kotlin AGP 9.4.0 compiles with
+        id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.10'
+    }
+}
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'crashcart-sdk'

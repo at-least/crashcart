@@ -1,0 +1,7 @@
+java.lang.NullPointerException: message
+	at a.start(SourceFile:10)
+	at b.dispatch(SourceFile:5)
+	at c.draw(SourceFile:20)
+Caused by: java.lang.IllegalStateException: message
+	at b.dispatch(SourceFile:5)
+	at c.draw(SourceFile:20)

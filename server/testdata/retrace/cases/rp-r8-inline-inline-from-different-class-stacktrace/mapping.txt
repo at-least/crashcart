@@ -1,0 +1,9 @@
+# {"id":"com.android.tools.r8.mapping","version":"2.0"}
+com.example.Main -> a:
+# {"id":"sourceFile","fileName":"Main.java"}
+    1:1:void main():10:10 -> a
+    2:2:void com.example.util.Utils.helper():50:50 -> a
+    2:2:void main():11 -> a
+    3:3:void com.example.lib.Library.work():100:100 -> a
+    3:3:void com.example.util.Utils.helper():51 -> a
+    3:3:void main():11 -> a

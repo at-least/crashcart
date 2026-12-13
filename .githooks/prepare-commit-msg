@@ -1,0 +1,10 @@
+#!/bin/sh
+# the Session trailer names the Claude Code transcript that made the commit:
+# ~/.claude/projects/<cwd with / as ->/<Session>.jsonl on the committing
+# machine. A message with a Claude-Session trailer gets none: that is a cloud
+# session's, whose transcript is gone with its container
+set -eu
+[ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || exit 0
+! grep -q '^Claude-Session:' "$1" || exit 0
+git interpret-trailers --in-place --if-exists addIfDifferent \
+  --trailer "Session: $CLAUDE_CODE_SESSION_ID" "$1"

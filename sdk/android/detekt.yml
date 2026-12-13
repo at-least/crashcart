@@ -1,0 +1,86 @@
+# detekt 1.23.8 for the Kotlin SDK, run by scripts/kotlin-gate.sh on top of detekt's default rules
+# (--build-upon-default-config): each rule below is turned on or off against that default, with its reason.
+# Every rule set reports nothing of a *.generated.kt file, OneRPC's output (src/main/java/crashcart/sdk/api/,
+# from sdk/api/), in OneRPC's own layout (its lines past MaxLineLength) and held by OneRPC's tests: detekt still reads
+# it, or the hand-written files' expressions of the API's types resolve to nothing, and its rules that resolve types
+# then report a call that cannot fail as one that never returns. A rule set with no other setting is here for its
+# excludes.
+comments:
+  excludes: ['**/*.generated.kt']
+coroutines:
+  excludes: ['**/*.generated.kt']
+empty-blocks:
+  excludes: ['**/*.generated.kt']
+performance:
+  excludes: ['**/*.generated.kt']
+exceptions:
+  excludes: ['**/*.generated.kt']
+  SwallowedException:
+    active: true
+    # the default also lets `catch (_: E)` pass
+    allowedExceptionNameRegex: 'ignore.*|expected.*'
+  TooGenericExceptionCaught:
+    active: true
+    # RuntimeException is caught on purpose: Android throws it across IPC, and an exception leaving an SDK thread
+    # ends the host app
+    exceptionNames: ['Error', 'Exception', 'Throwable']
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: false # no source asks for it; r8MapId reads Throwable().stackTrace and throws nothing
+potential-bugs:
+  excludes: ['**/*.generated.kt']
+  ExitOutsideMain:
+    active: true
+  DoubleMutabilityForCollection:
+    active: false # no source asks for it
+naming:
+  excludes: ['**/*.generated.kt']
+  ObjectPropertyNaming:
+    active: true
+    # the default lets a camelCase const pass
+    constantPattern: '[A-Z][_A-Z0-9]*'
+complexity:
+  excludes: ['**/*.generated.kt']
+  TooManyFunctions:
+    active: false # a threshold
+  LongParameterList:
+    active: false # a threshold
+style:
+  excludes: ['**/*.generated.kt']
+  BracesOnIfStatements:
+    active: true
+    singleLine: 'consistent'
+    multiLine: 'always'
+  ForbiddenMethodCall:
+    active: true
+    # System.out.println is left to review: its rule would name java.io.PrintStream.println, which also refuses the
+    # System.err line the SDK writes for each failure
+    methods:
+      - reason: 'a library does not write to standard output'
+        value: 'kotlin.io.print'
+      - reason: 'a library does not write to standard output'
+        value: 'kotlin.io.println'
+  OptionalUnit:
+    active: true
+  UntilInsteadOfRangeTo:
+    active: true
+  UnusedImports:
+    active: true
+  WildcardImport:
+    active: true
+    # the default lets java.util.* pass
+    excludeImports: []
+  ReturnCount:
+    active: false # a threshold
+  MagicNumber:
+    active: false # HTTP statuses and unit factors, and no source asks that each number be named
+  MaxLineLength:
+    # 100 columns, ktfmt's width under --kotlinlang-style: ktfmt breaks code and wraps a comment's words, and
+    # leaves past them what it cannot break (a long string, one long word in a comment), which this rule holds; a
+    # comment line ending in a URL past them neither tool reports (detekt exempts it)
+    active: true
+    maxLineLength: 100
+    excludeCommentStatements: false
+  FunctionOnlyReturningConstant:
+    active: false # no source asks for it
+  UseOrEmpty:
+    active: false # no source asks for it

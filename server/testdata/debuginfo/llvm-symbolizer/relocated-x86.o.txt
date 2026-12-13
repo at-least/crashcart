@@ -1,0 +1,226 @@
+# llvm-symbolizer of the Android NDK 29.0.14206865 (21.0.0) on relocated-x86.o
+0x0
+	sum_of_squares	/build/names/relocated.c:5
+0x1
+	sum_of_squares	/build/names/relocated.c:5
+0x2
+	sum_of_squares	/build/names/relocated.c:5
+0x3
+	sum_of_squares	/build/names/relocated.c:5
+0x4
+	sum_of_squares	/build/names/relocated.c:5
+0x5
+	sum_of_squares	/build/names/relocated.c:5
+0x6
+	sum_of_squares	/build/names/relocated.c:5
+0x7
+	sum_of_squares	/build/names/relocated.c:5
+0x8
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0x9
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0xa
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0xb
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0xc
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0xd
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0xe
+	sum_of_squares	/build/names/relocated.c:5
+0xf
+	sum_of_squares	/build/names/relocated.c:5
+0x10
+	sum_of_squares	/build/names/relocated.c:5
+0x11
+	??	/build/names/relocated.c:5
+0x12
+	??	/build/names/relocated.c:5
+0x13
+	??	/build/names/relocated.c:5
+0x14
+	??	/build/names/relocated.c:5
+0x15
+	??	/build/names/relocated.c:5
+0x16
+	??	/build/names/relocated.c:5
+0x17
+	??	/build/names/relocated.c:5
+0x18
+	??	/build/names/relocated.c:5
+0x19
+	??	/build/names/relocated.c:5
+0x1a
+	??	/build/names/relocated.c:5
+0x1b
+	??	/build/names/relocated.c:5
+0x1c
+	??	/build/names/relocated.c:5
+0x1d
+	??	/build/names/relocated.c:5
+0x1e
+	??	/build/names/relocated.c:5
+0x1f
+	??	/build/names/relocated.c:5
+0x20
+	cube	/build/names/relocated.c:7
+0x21
+	cube	/build/names/relocated.c:7
+0x22
+	cube	/build/names/relocated.c:7
+0x23
+	cube	/build/names/relocated.c:7
+0x24
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x25
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x26
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x27
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x28
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x29
+	cube	/build/names/relocated.c:7
+0x2a
+	cube	/build/names/relocated.c:7
+0x2b
+	cube	/build/names/relocated.c:7
+0x2c
+	cube	/build/names/relocated.c:7
+0x2d
+	??	/build/names/relocated.c:7
+0x2e
+	??	/build/names/relocated.c:7
+0x2f
+	??	/build/names/relocated.c:7
+0x30
+	relocated_entry	/build/names/relocated.c:9
+0x31
+	relocated_entry	/build/names/relocated.c:9
+0x32
+	relocated_entry	/build/names/relocated.c:9
+0x33
+	relocated_entry	/build/names/relocated.c:9
+0x34
+	relocated_entry	/build/names/relocated.c:9
+0x35
+	relocated_entry	/build/names/relocated.c:9
+0x36
+	relocated_entry	/build/names/relocated.c:9
+0x37
+	relocated_entry	/build/names/relocated.c:9
+0x38
+	relocated_entry	/build/names/relocated.c:9
+0x39
+	relocated_entry	/build/names/relocated.c:9
+0x3a
+	relocated_entry	/build/names/relocated.c:9
+0x3b
+	relocated_entry	/build/names/relocated.c:9
+0x3c
+	relocated_entry	/build/names/relocated.c:9
+0x3d
+	relocated_entry	/build/names/relocated.c:9
+0x3e
+	relocated_entry	/build/names/relocated.c:9
+0x3f
+	relocated_entry	/build/names/relocated.c:9
+0x40
+	relocated_entry	/build/names/relocated.c:9
+0x41
+	relocated_entry	/build/names/relocated.c:9
+0x42
+	relocated_entry	/build/names/relocated.c:9
+0x43
+	relocated_entry	/build/names/relocated.c:9
+0x44
+	relocated_entry	/build/names/relocated.c:9
+0x45
+	relocated_entry	/build/names/relocated.c:9
+0x46
+	relocated_entry	/build/names/relocated.c:9
+0x47
+	relocated_entry	/build/names/relocated.c:9
+0x48
+	relocated_entry	/build/names/relocated.c:9
+0x49
+	relocated_entry	/build/names/relocated.c:9
+0x4a
+	relocated_entry	/build/names/relocated.c:9
+0x4b
+	relocated_entry	/build/names/relocated.c:9
+0x4c
+	relocated_entry	/build/names/relocated.c:9
+0x4d
+	relocated_entry	/build/names/relocated.c:9
+0x4e
+	relocated_entry	/build/names/relocated.c:9
+0x4f
+	relocated_entry	/build/names/relocated.c:9
+0x50
+	relocated_entry	/build/names/relocated.c:9
+0x51
+	relocated_entry	/build/names/relocated.c:9
+0x52
+	relocated_entry	/build/names/relocated.c:9
+0x53
+	relocated_entry	/build/names/relocated.c:9
+0x54
+	relocated_entry	/build/names/relocated.c:9
+0x55
+	relocated_entry	/build/names/relocated.c:9
+0x56
+	relocated_entry	/build/names/relocated.c:9
+0x57
+	relocated_entry	/build/names/relocated.c:9
+0x58
+	relocated_entry	/build/names/relocated.c:9
+0x59
+	relocated_entry	/build/names/relocated.c:9
+0x5a
+	relocated_entry	/build/names/relocated.c:9
+0x5b
+	relocated_entry	/build/names/relocated.c:9
+0x5c
+	relocated_entry	/build/names/relocated.c:9
+0x5d
+	relocated_entry	/build/names/relocated.c:9
+0x5e
+	relocated_entry	/build/names/relocated.c:9
+0x5f
+	relocated_entry	/build/names/relocated.c:9
+0x60
+	relocated_entry	/build/names/relocated.c:9
+0x61
+	relocated_entry	/build/names/relocated.c:9
+0x62
+	relocated_entry	/build/names/relocated.c:9
+0x63
+	relocated_entry	/build/names/relocated.c:9
+0x64
+	relocated_entry	/build/names/relocated.c:9
+0x65
+	relocated_entry	/build/names/relocated.c:9
+0x66
+	relocated_entry	/build/names/relocated.c:9
+0x67
+	relocated_entry	/build/names/relocated.c:9
+0x68
+	relocated_entry	/build/names/relocated.c:9
+0x69
+	relocated_entry	/build/names/relocated.c:9
+0x6a
+	relocated_entry	/build/names/relocated.c:9

@@ -1,0 +1,3 @@
+com.android.tools.r8.R8 -> a.a:
+    void foo(int) -> a
+    void bar(int, int) -> a

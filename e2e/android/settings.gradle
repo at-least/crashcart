@@ -1,0 +1,20 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "crashcart-e2e"
+include ':app'
+// this checkout's SDK, as a module of the test app's own build: an app takes it at a tag
+// (sdk/android/build.gradle)
+include ':crashcart-sdk'
+project(':crashcart-sdk').projectDir = file('../../sdk/android')

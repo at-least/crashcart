@@ -1,0 +1,80 @@
+# crashcart
+
+Agents write this project entirely. It is fully optimized for agent vibe
+coding, debugging and recursive self-improvement (RSI).
+
+This README is the only file written for people. Everything else — code,
+comments, DESIGN.md, RUNBOOK.md, server/SPEC.md — is written for agents: whatever code can
+express is code, and comments hold only what code cannot express.
+
+## What it is
+
+After each release of an iOS or Android app, crashcart compares it with the
+releases before and opens a finding for whatever got worse: a new crash, a
+crash that came back, a higher error or crash rate. Once a day it also opens
+one for a crash that kept happening to installs all week and that no release
+introduced. An agent reads the finding, fixes the code and names the fix
+commit. crashcart closes the finding only after a release brings that commit
+and the problem stays away. A person is told only what no agent can act on,
+over Telegram; there is no page to open: a person asks an agent, which calls
+the `attention` tool for the findings that wait on them, the server's notices
+and the week's dismissals.
+
+Apps carry crashcart's own SDK (`sdk/android`, `sdk/swift`), which sends the
+platform's own reports of a crash, a hang or a kill (Android's exit records,
+iOS's MetricKit) and the app's log lines. No SDK, service or wire format of
+Sentry's is used; the open-source code crashcart's symbolication is ported
+from is listed in THIRD_PARTY_NOTICES.md.
+
+## How it fits together
+
+```
+a deploy ────► verification (the new release vs the ones before)
+                    │ enough evidence, or its deadline
+                    ▼
+                verdict ── pass / regressed / inconclusive
+                    │ regressed
+                    ▼
+                finding ──► an agent reads the brief, fixes the code,
+                    ▲         names the fix commit
+                    │ the problem stayed away
+                    └──── the release holding the fix commit is deployed
+```
+
+```
+apps (crashcart SDK)          ──reports, log lines──────┐
+                                                        ├──► crashcart ──► SQLite, files
+an app's release step (curl)  ──symbol files, commits──┘
+```
+
+## Running it
+
+`make test` needs:
+
+- For the end-to-end test of the Android SDK: Java, the Android SDK (with
+  its command-line tools) and NDK at $ANDROID_HOME, and KVM:
+  e2e/android/emulator.sh fetches an API 34 system image once and starts an
+  emulator of the machine's architecture. Lab has all of it.
+- For the server's gate: Swift 6 and swift-format (on lab, swift.org's
+  6.4.3 toolchain, installed by swiftly, which has swift-format); its first
+  build fetches the server's packages, so it needs the network.
+- For the Kotlin SDK's gate: Java, and the Android SDK at $ANDROID_HOME with
+  the platform sdk/android/build.gradle's compileSdk names. Its first run
+  fetches ktfmt and detekt, so it needs the network.
+
+It runs these in this order (scripts/gate.sh). It stops at the first format,
+build or rule check that fails; a failing test lets the other tests run, and
+the last line names every step that failed:
+
+1. scripts/server-gate.sh, the server's (server/): swift-format, the checks of
+   server/SPEC.md section 7 and of the repository's texts and build files
+   (server/Gate), its build with warnings as errors, its tests.
+2. scripts/kotlin-gate.sh, the Kotlin SDK's: ktfmt (the Kotlin coding
+   conventions' layout, 100 columns), detekt, the compiler with its warnings
+   as errors, and the SDK's tests.
+
+`make linux` builds the server's binary for the box and starts it once;
+`make release-check` also runs it alone in a bare Debian 13 container.
+
+Deployment and operations are RUNBOOK.md, an app's setup DESIGN.md, and the
+server's design server/SPEC.md. All three are for agents.

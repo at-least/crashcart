@@ -1,0 +1,198 @@
+import CrashcartHarness
+import CrashcartWire
+import Foundation
+import Testing
+
+@Test func aBatchSentAgainIsStoredOnce() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let batch = try makeBatch(
+      start: true,
+      logs: [
+        log(nowMilliseconds - 1_500, .warn, "cart is empty"),
+        log(nowMilliseconds - 1_000, .error, "checkout failed"),
+      ])
+    let first = try await sendBatch(server, key: key, batch)
+    let again = try await sendBatch(server, key: key, batch, gzipped: true)
+    #expect(first.status == 200)
+    #expect(again.status == 200)
+    let logs = try await server.run(
+      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+    #expect(logs.end == .exited(0))
+    let rows = try answer(logs.stdout).rows
+    #expect(rows.map(\.untrustedMessage) == ["cart is empty", "checkout failed"])
+    #expect(rows.map(\.severity) == ["warn", "error"])
+    let journal = try server.journal()
+    let stored = journal.filter { $0.contains(#""msg":"ingest: stored""#) }
+    let storedAlready = journal.filter { $0.contains(#""msg":"ingest: already stored""#) }
+    #expect(stored.count == 1)
+    #expect(storedAlready.count == 1)
+  }
+}
+
+@Test func aLineOfAnUnknownSeverityIsLeftOut() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let batch = try makeBatch(logs: [
+      log(nowMilliseconds - 1_000, .info, "kept"),
+      log(nowMilliseconds - 900, API.LogSeverity(rawValue: "trace"), "left out"),
+    ])
+    let response = try await sendBatch(server, key: key, batch)
+    #expect(response.status == 200)
+    let logs = try await server.run(
+      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+    #expect(try answer(logs.stdout).rows.map(\.untrustedMessage) == ["kept"])
+    let unreadable = try server.journal().filter { $0.contains(#""unreadable":1"#) }
+    #expect(!unreadable.isEmpty)
+  }
+}
+
+@Test func aBurstPastTheRateLimitIsAnswered429() async throws {
+  try await withFolder { folder in
+    // serve's clock is stopped, so the whole burst falls in one second however slow the machine is
+    try await withServer(in: folder, environment: ["CLOCK_FROZEN=1"]) { server in
+      let key = try await createProject(server, "shop")
+      let statuses = try await withThrowingTaskGroup(of: (Int, Data, String?).self) { group in
+        for _ in 0..<250 {
+          group.addTask {
+            let response = try await sendBatch(server, key: key, Data("{}".utf8))
+            return (response.status, response.body, response.header("Retry-After"))
+          }
+        }
+        var all: [(Int, Data, String?)] = []
+        for try await answer in group {
+          all.append(answer)
+        }
+        return all
+      }
+      // the 200 admitted are read, and refused as no batch
+      let tooLarge = statuses.filter { $0.0 == 400 }
+      #expect(tooLarge.count == 200)
+      let refused = statuses.filter { $0.0 == 429 }
+      #expect(refused.count == 50)
+      let first = try #require(refused.first)
+      #expect(try errors(first.1).map(\.code) == ["BUSY"])
+      #expect(first.1.range(of: Data(#""retry_after_seconds":1"#.utf8)) != nil)
+      #expect(first.2 == "1")
+      let logged = try server.journal().filter { $0.contains(#""limit":200"#) }
+      #expect(logged.count == 1)
+    }
+  }
+}
+
+@Test func aBatchPastTheBodyLimitIsRefused() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let empty = try makeBatch(logs: [log(nowMilliseconds, .info, "")])
+    let padding = batchLimitBytes - empty.count
+    let fits = try makeBatch(logs: [
+      log(nowMilliseconds, .info, String(repeating: "a", count: padding))
+    ])
+    #expect(fits.count == batchLimitBytes)
+    #expect(try await sendBatch(server, key: key, fits).status == 200)
+    let past = try makeBatch(logs: [
+      log(nowMilliseconds, .info, String(repeating: "b", count: padding + 1))
+    ])
+    for gzipped in [false, true] {
+      let response = try await sendBatch(server, key: key, past, gzipped: gzipped)
+      #expect(response.status == 400)
+      let refusal = try errors(response.body)
+      #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"])
+      #expect(refusal.first?.detail.contains("\(batchLimitBytes)-byte limit") == true)
+    }
+  }
+}
+
+@Test func aTimePastWhatTheServerCountsIsRefused() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    // past Int64 microseconds either way, yet milliseconds a JSON integer holds
+    let past = Int64.max / 100
+    var exit = exitRecord(reason: 4, pid: 1)
+    exit.at = at(past)
+    let batches = [
+      ("logs[0].at", try makeBatch(logs: [log(past, .info, "x")])),
+      ("logs[0].at", try makeBatch(logs: [log(-past, .info, "x")])),
+      ("androidExits[0].at", try makeBatch(exits: [exit])),
+    ]
+    for (parameter, batch) in batches {
+      let response = try await sendBatch(server, key: key, batch)
+      #expect(response.status == 400, "\(parameter)")
+      let refusal = try errors(response.body)
+      #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"], "\(parameter)")
+      #expect(refusal.map(\.source) == [ErrorItem.Source(parameter: parameter)])
+    }
+    #expect(try await server.send(.get, "/health").status == 200)
+  }
+}
+
+@Test func everyLineTheServerWritesIsJSONWithTheCommonKeys() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    #expect(
+      try await sendBatch(server, key: key, makeBatch(exits: [javaCrash(pid: 1, message: "x")]))
+        .status
+        == 200)
+    try await waitForTheWorker(server)
+    // systemd's journal keeps stdout and stderr alike
+    let lines = try ["serve.out", "serve.err"].flatMap {
+      try String(contentsOf: server.folder.appending(path: $0), encoding: .utf8).split(
+        separator: "\n")
+    }
+    #expect(lines.count >= 3)
+    for line in lines {
+      let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
+      #expect(object != nil, "not JSON: \(line)")
+      for key in ["time", "level", "msg"] {
+        #expect(object?[key] != nil, "no \(key): \(line)")
+      }
+    }
+  }
+}
+
+@Test func anOldSDKsBatchIsAnswered400SoItsBuildDropsIt() async throws {
+  try await withFolder { folder in
+    // serve's clock is stopped, so every refusal falls in one second and the journal says one line of them
+    try await withServer(in: folder, environment: ["CLOCK_FROZEN=1"]) { server in
+      let key = try await createProject(server, "shop")
+      // an installed build's queue at its cap, which gzip cannot shrink: bytes no pattern repeats in
+      let random = try #require(FileHandle(forReadingAtPath: "/dev/urandom"))
+      let queue = try #require(try random.read(upToCount: 4 << 20))
+      #expect(queue.count == 4 << 20)
+      let sent: [(headers: [(name: String, value: String)], body: Data)] = [
+        // an old build holds a key this server never made, or none it reads
+        ([], Data("{}".utf8)),
+        (
+          [(name: "Authorization", value: "Bearer 0123456789abcdef0123456789abcdef")],
+          Data("{}".utf8)
+        ),
+        ([(name: "Authorization", value: "Bearer \(key)")], Data("{}".utf8)),
+        (
+          [
+            (name: "Authorization", value: "Bearer not-a-key"),
+            (name: "Content-Encoding", value: "gzip"),
+          ], try gzip(queue)
+        ),
+      ]
+      for request in sent {
+        let answer = try await server.send(
+          .post, "/v1/batches", headers: request.headers, body: request.body)
+        // the one status an SDK of that route drops its batch on: any other it sends again for good
+        #expect(answer.status == 400, "\(request.headers)")
+        #expect(try errors(answer.body).map(\.code) == ["PARAMETER_ERROR.INVALID"])
+      }
+      #expect(try await server.send(.get, "/v1/batches").status == 405)
+      let journal = try server.journal()
+      let counted = journal.filter { $0.contains(#""msg":"ingest: old format refused""#) }
+      #expect(counted.count == 1, "\(journal)")
+      #expect(counted.first?.contains(#""answered":1"#) == true, "\(counted)")
+      // its own line alone: an `api: refused` a try would be a line a batch for the months old builds live
+      let perRequest = journal.filter {
+        $0.contains(#""msg":"api: refused""#) && $0.contains(#""method":"POST""#)
+      }
+      #expect(perRequest.isEmpty, "\(perRequest)")
+    }
+  }
+}

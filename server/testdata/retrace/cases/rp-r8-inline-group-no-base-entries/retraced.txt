@@ -1,0 +1,2 @@
+java.lang.RuntimeException: message
+	at com.example.app.MainActivity.onClick(MainActivity.kt)

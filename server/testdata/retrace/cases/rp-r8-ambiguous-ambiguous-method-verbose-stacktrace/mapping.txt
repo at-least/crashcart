@@ -1,0 +1,4 @@
+com.android.tools.r8.naming.retrace.Main -> a.a:
+    com.android.Foo main(java.lang.String[],com.android.Bar) -> a
+    com.android.Foo main(java.lang.String[]) -> b
+    void main(com.android.Bar) -> b

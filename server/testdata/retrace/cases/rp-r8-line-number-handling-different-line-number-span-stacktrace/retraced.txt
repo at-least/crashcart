@@ -1,0 +1,4 @@
+java.lang.NullPointerException: message
+	at com.android.tools.r8.naming.retrace.Main.method1(Main.java:42)
+	<OR> at com.android.tools.r8.naming.retrace.Main.method1(Main.java:43)
+	<OR> at com.android.tools.r8.naming.retrace.Main.method1(Main.java:44)

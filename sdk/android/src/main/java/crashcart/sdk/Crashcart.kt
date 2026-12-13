@@ -1,0 +1,294 @@
+package crashcart.sdk
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
+import android.os.Build
+import android.os.Process
+import crashcart.sdk.api.Environment
+import crashcart.sdk.api.Launch
+import crashcart.sdk.api.LogSeverity
+import crashcart.sdk.api.Platform
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * crashcart's SDK. An app calls [start] once, first thing in `Application.onCreate`, then [log].
+ *
+ * crashcart's SDK names the install itself (a random UUID kept until the app is deleted, never an
+ * account), and reads the release as `versionName` and `versionCode`, the version and build the
+ * app's release step registers; a debuggable build's environment is `debug`, any other
+ * `production`.
+ */
+public object Crashcart {
+    public enum class Severity(internal val wire: LogSeverity) {
+        INFO(LogSeverity.info),
+        WARN(LogSeverity.warn),
+        ERROR(LogSeverity.error),
+        FATAL(LogSeverity.fatal),
+    }
+
+    @Volatile private var recorder: Recorder? = null
+
+    /** This process is another of the app's than its main one: it records no lines. */
+    @Volatile private var otherProcess: String? = null
+
+    /**
+     * The id `crashcart logs --install` reads this install's lines by; a crash's event is of the
+     * same install.
+     */
+    public val installId: String
+        get() =
+            recorder?.installId
+                ?: checkNotNull(otherInstallId) { "Crashcart.installId before Crashcart.start" }
+
+    /** The install's id in another process than the main one, which keeps no recorder. */
+    @Volatile private var otherInstallId: String? = null
+
+    /**
+     * Starts recording this launch for the crashcart server at [url]
+     * (`https://crashcart.example.com`), sent under [key], the project's ingest key.
+     *
+     * A disk that cannot be written does not fail the app: it is one line on System.err, [log]
+     * drops its lines for the launch, and [installId] lasts for the launch. A second [start]
+     * throws, as [installId] before [start] does.
+     *
+     * Only the app's main process records. In another (a `:remote` service, WorkManager's or
+     * LeakCanary's process, whose `Application.onCreate` runs this too) [start] plants the release
+     * and keeps an uncaught exception's stack for Android's record of that process, which the main
+     * process sends; its [log] lines are dropped, said once. Two processes on one queue would
+     * delete each other's files and count two sessions a launch.
+     */
+    public fun start(context: Context, url: String, key: String) {
+        check(recorder == null && otherProcess == null) { "Crashcart.start was called twice" }
+        val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val release =
+            PlantedRelease(
+                version = cut(pkg.versionName.orEmpty(), MAX_FIELD_CHARS),
+                build = versionCode(pkg).toString(),
+            )
+        val launch =
+            Launch(
+                version = release.version,
+                build = release.build,
+                environment = if (debuggable) Environment.debug else Environment.production,
+                osVersion = cut(Build.VERSION.RELEASE.orEmpty(), MAX_FIELD_CHARS),
+                deviceModel = cut(Build.MODEL.orEmpty(), MAX_FIELD_CHARS),
+                platform = Platform.android,
+                androidR8MapID = r8MapId(),
+            )
+        val dir = File(context.noBackupFilesDir, "crashcart")
+        val exitRecords = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        val am = context.getSystemService(ActivityManager::class.java)
+        val process = processName()
+        if (process != null && process != context.packageName) {
+            startOtherProcess(process, dir, exitRecords, am, release)
+            return
+        }
+        val r =
+            open(
+                dir,
+                launch,
+                HttpSender(url, key),
+                System::currentTimeMillis,
+                // a daemon thread that lives as long as the process: nothing shuts it down, and it
+                // keeps no process alive
+                Executors.newSingleThreadScheduledExecutor { run ->
+                    Thread(run, "crashcart").apply { isDaemon = true }
+                },
+            )
+        recorder = r
+        if (exitRecords) {
+            // before anything else of the launch: a process that dies right after start is the
+            // one whose release matters most
+            plantRelease(am, release)
+            r.reportExits { queued -> readExits(am, queued) }
+        }
+        Thread.setDefaultUncaughtExceptionHandler(
+            CrashHandler(Thread.getDefaultUncaughtExceptionHandler()) { thread, e ->
+                // without exit records (before Android 11) nothing would read the kept stack
+                if (exitRecords) r.keepCrash(Process.myPid().toLong(), e)
+                r.log(Severity.FATAL, "crashcart.crash thread=${thread.name}", e)
+                r.drain(CRASH_DRAIN_MS)
+            },
+        )
+    }
+
+    /** [start] in another process than the app's main one, as [start] says. */
+    private fun startOtherProcess(
+        process: String,
+        dir: File,
+        exitRecords: Boolean,
+        am: ActivityManager,
+        release: PlantedRelease,
+    ) {
+        otherInstallId =
+            try {
+                storedInstallId(dir).id
+            } catch (e: IOException) {
+                System.err.println("crashcart could not read the install's id: $e")
+                UUID.randomUUID().toString()
+            }
+        otherProcess = process
+        if (exitRecords) plantRelease(am, release)
+        Thread.setDefaultUncaughtExceptionHandler(
+            otherProcessHandler(
+                dir,
+                exitRecords,
+                { Process.myPid().toLong() },
+                System::currentTimeMillis,
+                Thread.getDefaultUncaughtExceptionHandler(),
+            ),
+        )
+    }
+
+    /**
+     * Another process's handler: it keeps the crash's stack in the main process's directory, under
+     * its own pid, written whole, so the main process's next launch joins it to the record.
+     */
+    internal fun otherProcessHandler(
+        dir: File,
+        exitRecords: Boolean,
+        pid: () -> Long,
+        now: () -> Long,
+        previous: Thread.UncaughtExceptionHandler?,
+    ): CrashHandler =
+        CrashHandler(previous) { _, e -> if (exitRecords) keepCrash(dir, pid(), now(), e) }
+
+    /** This process's name, from the kernel: `Application.getProcessName` is API 28's. */
+    private fun processName(): String? =
+        try {
+            File("/proc/self/cmdline").readText().substringBefore('\u0000').ifEmpty { null }
+        } catch (e: IOException) {
+            System.err.println("crashcart could not read its process's name, taken as main: $e")
+            null
+        }
+
+    /**
+     * Records [message] at [severity], to be sent in a batch. Before [start] the line is dropped,
+     * and the first such line is said once on System.err: a line logged too early does not fail the
+     * app.
+     */
+    public fun log(severity: Severity, message: String) {
+        val r = recorder
+        val other = otherProcess
+        if (other != null) {
+            if (!droppedBeforeStart.getAndSet(true)) {
+                System.err.println(
+                    "crashcart dropped a line of process $other: lines are recorded in the main " +
+                        "process alone",
+                )
+            }
+            return
+        }
+        if (r == null) {
+            if (!droppedBeforeStart.getAndSet(true)) {
+                System.err.println("crashcart dropped a line logged before Crashcart.start")
+            }
+            return
+        }
+        r.log(severity, message, null)
+    }
+
+    private val droppedBeforeStart = AtomicBoolean(false)
+
+    /** [start]'s disk work, apart from it so that a test runs it without a Context. */
+    internal fun open(
+        dir: File,
+        launch: Launch,
+        sender: Sender,
+        now: () -> Long,
+        executor: ScheduledExecutorService,
+    ): Recorder {
+        var diskFailure: IOException? = null
+        val stored =
+            try {
+                storedInstallId(dir)
+            } catch (e: IOException) {
+                diskFailure = e
+                StoredInstallId(UUID.randomUUID().toString(), replaced = false)
+            }
+        val r = Recorder(dir, launch.copy(installID = stored.id), sender, now, executor)
+        if (diskFailure == null) r.start() else r.stop(diskFailure)
+        if (stored.replaced) {
+            r.log(
+                Severity.WARN,
+                "crashcart.install status=unreadable_id action=new_install",
+                null,
+            )
+        }
+        return r
+    }
+
+    /** The install's id, and whether a file that held none was replaced by it. */
+    internal data class StoredInstallId(val id: String, val replaced: Boolean)
+
+    /**
+     * The install's id, kept in `install_id`; a file that holds no lowercase UUID (empty, as was
+     * met, cut, or a directory in its place) is replaced by a new id, as crashcart refuses a batch
+     * whose launch names none: stopping instead would stop every later launch. Only a disk that
+     * cannot be written throws.
+     */
+    internal fun storedInstallId(dir: File): StoredInstallId {
+        dir.mkdirs()
+        val file = File(dir, "install_id")
+        val kept =
+            try {
+                if (file.isFile && file.length() <= UUID_CHARS) file.readText() else ""
+            } catch (expected: IOException) {
+                ""
+            }
+        if (isInstallId(kept)) return StoredInstallId(kept, replaced = false)
+        val replaced = file.exists()
+        if (replaced) file.deleteRecursively()
+        val fresh = UUID.randomUUID().toString()
+        writeAtomically(file, fresh.toByteArray())
+        return StoredInstallId(fresh, replaced)
+    }
+
+    /** PackageInfoCompat.getLongVersionCode without androidx: versionCodeMajor is from API 28 */
+    @Suppress("DEPRECATION")
+    private fun versionCode(pkg: PackageInfo): Long =
+        if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()
+
+    private const val MAX_FIELD_CHARS = 256
+
+    private const val UUID_CHARS = 36
+
+    private fun isInstallId(text: String): Boolean =
+        try {
+            UUID.fromString(text).toString() == text
+        } catch (expected: IllegalArgumentException) {
+            false
+        }
+}
+
+/**
+ * The crash is a line, and its stack kept for the exit record, written before the process ends; the
+ * handler before this one (the system's, which ends the process) runs after it whatever this one's
+ * work throws: a crashed thread left without it neither ends the process nor leaves a record of the
+ * crash.
+ */
+internal class CrashHandler(
+    private val previous: Thread.UncaughtExceptionHandler?,
+    private val work: (Thread, Throwable) -> Unit,
+) : Thread.UncaughtExceptionHandler {
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    override fun uncaughtException(thread: Thread, e: Throwable) {
+        try {
+            work(thread, e)
+        } catch (ignored: Throwable) {
+            // the process is ending, and the handler below ends it: nothing is left to tell
+        } finally {
+            previous?.uncaughtException(thread, e)
+        }
+    }
+}
+
+private const val CRASH_DRAIN_MS = 500L

@@ -1,0 +1,230 @@
+import CrashcartWire
+import Crypto
+import Domain
+import Foundation
+import Reports
+
+/// A release as the client names it.
+public struct ReleaseName: Hashable, Sendable {
+  public var version: String
+  public var build: String
+
+  public init(version: String, build: String) {
+    self.version = version
+    self.build = build
+  }
+}
+
+/// What storing a batch writes, decided from the batch alone.
+public struct IngestPlan: Equatable, Sendable {
+  public var batchID: String
+  public var installID: String
+  public var release: ReleaseName
+  /// Only `production` counts toward deploys, sessions and rules.
+  public var counts: Bool
+  /// A counted batch that is its launch's first: the launch's session.
+  public var startsSession: Bool
+  /// The launch's debug ids of the app's own, sorted.
+  public var debugIDs: [DebugID]
+  /// The lines in time order.
+  public var lines: [Line]
+  /// The first line's time and the last's, when there are lines.
+  public var lineTimes: ClosedRange<Timestamp>?
+  public var reports: [PlannedReport]
+  /// The lines of a severity this build does not know, skipped and counted in the batch's journal line.
+  public var unreadable: Int
+  /// What each report's launch said of where it ran.
+  public var launch: ReportLaunch
+}
+
+public struct PlannedReport: Equatable, Sendable {
+  public var kind: ReportKind
+  /// The release the report names: an exit record's planted one, a diagnostic's own; the launch's when it names none.
+  public var release: ReleaseName
+  /// An exit record is (install, pid, time); a diagnostic is its payload's SHA-256.
+  public var dedupeKey: String
+  /// The body to store: the exit record as the server keeps it, the diagnostic's payload as Apple wrote it.
+  public var body: Data
+}
+
+/// Why a batch is refused: answered 400, which tells the SDK to drop it. `parameter` is the field's path in the batch,
+/// as its JSON names it (`logs[3].at`).
+public enum IngestRefusal: Error, Equatable, Sendable {
+  case notAUUID(parameter: String, value: String)
+  case unknownPlatform(String)
+  case noTime(parameter: String)
+  /// A time past what the server counts in (Int64 microseconds).
+  case timeOutOfRange(parameter: String, date: Date)
+  /// A field no batch is counted without, left out or empty: OneRPC reads a missing key as its zero value.
+  case empty(parameter: String)
+  case notBase64(parameter: String)
+  /// A number the platform keeps in 32 bits (Android's reason, status, importance and pid) past them.
+  case notInt32(parameter: String, value: Int)
+}
+
+public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPlan {
+  let launch = batch.launch
+  for (parameter, value) in [("launch.version", launch.version), ("launch.build", launch.build)]
+  where value.isEmpty {
+    throw .empty(parameter: parameter)
+  }
+  let release = ReleaseName(version: launch.version, build: launch.build)
+  let installID = try lowercaseUUID(launch.installID, parameter: "launch.installID")
+  let counts = launch.environment == .production
+  let debugIDs: [DebugID]
+  let appBinaries: [String]
+  switch launch.platform {
+  case .ios:
+    let executable = try lowercaseUUID(
+      launch.iosExecutableUUID ?? "", parameter: "launch.iosExecutableUUID")
+    debugIDs = [DebugID(kind: .machO, id: executable)]
+    appBinaries = launch.iosAppBinaries
+  case .android:
+    debugIDs = launch.androidR8MapID.map { [DebugID(kind: .r8Mapping, id: $0)] } ?? []
+    appBinaries = []
+  default:
+    throw .unknownPlatform(launch.platform.rawValue)
+  }
+  var lines: [Line] = []
+  var unreadable = 0
+  for (index, log) in batch.logs.enumerated() {
+    let at = try milliseconds(log.at, parameter: "logs[\(index)].at")
+    guard let severity = Severity(rawValue: log.severity.rawValue) else {
+      unreadable += 1
+      continue
+    }
+    lines.append(Line(atMilliseconds: at, severity: severity, message: log.message))
+  }
+  var reports: [PlannedReport] = []
+  for (index, exit) in batch.androidExits.enumerated() {
+    let stored = try stored(exit, parameter: "androidExits[\(index)]")
+    reports.append(planExit(kept(stored), installID: installID, launchRelease: release))
+  }
+  for diagnostic in batch.metricKitDiagnostics {
+    reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
+  }
+  let ordered = lines.enumerated().sorted {
+    ($0.element.atMilliseconds, $0.offset) < ($1.element.atMilliseconds, $1.offset)
+  }
+  .map(\.element)
+  var lineTimes: ClosedRange<Timestamp>?
+  if let first = ordered.first.flatMap({ Timestamp(exactMilliseconds: $0.atMilliseconds) }),
+    let last = ordered.last.flatMap({ Timestamp(exactMilliseconds: $0.atMilliseconds) })
+  {
+    lineTimes = first...last
+  }
+  return IngestPlan(
+    batchID: try lowercaseUUID(batch.batchID, parameter: "batchID"), installID: installID,
+    release: release, counts: counts, startsSession: counts && batch.launchStart,
+    debugIDs: debugIDs, lines: ordered, lineTimes: lineTimes, reports: reports,
+    unreadable: unreadable,
+    launch: ReportLaunch(
+      counts: counts, osVersion: launch.osVersion, deviceModel: launch.deviceModel,
+      appBinaries: appBinaries))
+}
+
+/// A UUID the SDK wrote, in the lowercase the server keeps every id in.
+private func lowercaseUUID(_ text: String, parameter: String) throws(IngestRefusal) -> String {
+  guard let uuid = UUID(uuidString: text) else {
+    throw .notAUUID(parameter: parameter, value: text)
+  }
+  return uuid.uuidString.lowercased()
+}
+
+/// A time as the milliseconds since the epoch the server counts in.
+private func milliseconds(_ date: Date?, parameter: String) throws(IngestRefusal) -> Int64 {
+  guard let date else {
+    throw .noTime(parameter: parameter)
+  }
+  guard let milliseconds = Int64(exactly: (date.timeIntervalSince1970 * 1000).rounded()),
+    Timestamp(exactMilliseconds: milliseconds) != nil
+  else {
+    throw .timeOutOfRange(parameter: parameter, date: date)
+  }
+  return milliseconds
+}
+
+/// The exit record as the server keeps it, `parameter` naming it in the batch: its time in milliseconds, its trace
+/// decoded and its numbers in Android's 32 bits.
+private func stored(_ exit: API.AndroidExit, parameter: String) throws(IngestRefusal) -> AndroidExit
+{
+  func int32(_ value: Int, _ field: String) throws(IngestRefusal) -> Int32 {
+    guard let narrow = Int32(exactly: value) else {
+      throw .notInt32(parameter: "\(parameter).\(field)", value: value)
+    }
+    return narrow
+  }
+  var trace: Data?
+  if let text = exit.traceBase64 {
+    guard let bytes = Data(base64Encoded: text) else {
+      throw .notBase64(parameter: "\(parameter).traceBase64")
+    }
+    trace = bytes
+  }
+  return AndroidExit(
+    releaseVersion: exit.releaseVersion, releaseBuild: exit.releaseBuild,
+    reason: try int32(exit.reason, "reason"), status: try int32(exit.status, "status"),
+    importance: try int32(exit.importance, "importance"), pssKB: exit.pssKB, rssKB: exit.rssKB,
+    atMilliseconds: try milliseconds(exit.at, parameter: "\(parameter).at"),
+    description: exit.description, processName: exit.processName, pid: try int32(exit.pid, "pid"),
+    trace: trace, javaStackTrace: exit.javaStackTrace)
+}
+
+private func planExit(_ exit: AndroidExit, installID: String, launchRelease: ReleaseName)
+  -> PlannedReport
+{
+  var release = launchRelease
+  if let version = exit.releaseVersion, let build = exit.releaseBuild {
+    release = ReleaseName(version: version, build: build)
+  }
+  let body: Data
+  do {
+    body = try makeJSONEncoder().encode(exit)
+  } catch {
+    preconditionFailure("an exit record always encodes, its fields plain values: \(error)")
+  }
+  return PlannedReport(
+    kind: .androidExit, release: release,
+    dedupeKey: "exit:\(installID):\(exit.pid):\(exit.atMilliseconds)", body: body)
+}
+
+/// The fields of a MetricKit payload ingest reads: the app version and build its first diagnostic names.
+private struct DiagnosticPayload: Decodable {
+  struct Diagnostic: Decodable {
+    struct MetaData: Decodable {
+      var appVersion: String?
+      var appBuildVersion: String?
+    }
+    var diagnosticMetaData: MetaData?
+  }
+  var crashDiagnostics: [Diagnostic]?
+  var hangDiagnostics: [Diagnostic]?
+  var cpuExceptionDiagnostics: [Diagnostic]?
+  var diskWriteExceptionDiagnostics: [Diagnostic]?
+  var appLaunchDiagnostics: [Diagnostic]?
+
+  var release: ReleaseName? {
+    let all = [
+      crashDiagnostics, hangDiagnostics, cpuExceptionDiagnostics, diskWriteExceptionDiagnostics,
+      appLaunchDiagnostics,
+    ].compactMap { $0 }.flatMap { $0 }
+    for diagnostic in all {
+      if let version = diagnostic.diagnosticMetaData?.appVersion,
+        let build = diagnostic.diagnosticMetaData?.appBuildVersion
+      {
+        return ReleaseName(version: version, build: build)
+      }
+    }
+    return nil
+  }
+}
+
+private func planDiagnostic(_ payloadJSON: String, launchRelease: ReleaseName) -> PlannedReport {
+  let body = Data(payloadJSON.utf8)
+  // a payload whose fields cannot be read is still stored: the worker reports what it cannot read
+  let named = (try? JSONDecoder().decode(DiagnosticPayload.self, from: body))?.release
+  let digest = lowercaseHex(SHA256.hash(data: body))
+  return PlannedReport(
+    kind: .metricKitDiagnostic, release: named ?? launchRelease, dedupeKey: "diagnostic:\(digest)",
+    body: body)
+}

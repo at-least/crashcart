@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at foo.a.a(Unknown Source)
+	at foo.a.b(Unknown Source)
+	at foo.a.c(Unknown Source)
+	at foo.a.d(Unknown Source)

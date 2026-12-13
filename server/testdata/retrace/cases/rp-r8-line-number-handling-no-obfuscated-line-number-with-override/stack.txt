@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at com.android.tools.r8.naming.retrace.Main.main(Unknown Source)
+	at com.android.tools.r8.naming.retrace.Main.overload(Unknown Source)
+	at com.android.tools.r8.naming.retrace.Main.definedOverload(Unknown Source)
+	at com.android.tools.r8.naming.retrace.Main.mainPC(SourceFile:3)

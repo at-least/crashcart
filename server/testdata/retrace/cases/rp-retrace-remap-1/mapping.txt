@@ -1,0 +1,5 @@
+some.Class -> obfuscated:
+    7:8:void method3(long):78:79 -> main
+    7:8:void method2(int):87 -> main
+    7:8:void method1(java.lang.String):95 -> main
+    7:8:void main(java.lang.String[]):101 -> main

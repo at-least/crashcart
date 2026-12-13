@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at foo.a(Bar.dummy:0)
+	at foo.b(Foo.dummy:2)
+	at foo.c(Baz.dummy:8)
+	at foo.d(Qux.dummy:7)

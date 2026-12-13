@@ -1,0 +1,4 @@
+com.example.Main -> a:
+    1:5:void outer():10:14 -> a
+    6:10:void inner():20:24 -> a
+    6:10:void outer():15 -> a

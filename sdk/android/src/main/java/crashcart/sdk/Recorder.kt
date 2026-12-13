@@ -1,0 +1,333 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
+package crashcart.sdk
+
+import crashcart.sdk.Crashcart.Severity
+import crashcart.sdk.api.AndroidExit
+import crashcart.sdk.api.Launch
+import crashcart.sdk.api.Log
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import kotlin.time.Instant
+
+/**
+ * One launch's lines, kept on the device and sent in batches. [log] returns at once; the one thread
+ * of [executor] writes, seals and sends, so nothing here is locked.
+ *
+ * A disk failure (a full disk is reported from the field) stops the recorder for the rest of the
+ * launch and is written to System.err, which Android sends to logcat: the app it runs in must not
+ * fail over its logging. Without [run] the executor would keep a disk failure in a Future nobody
+ * reads and, for the tick, stop calling it, both silently.
+ */
+internal class Recorder(
+    private val dir: File,
+    private val launch: Launch,
+    private val sender: Sender,
+    private val now: () -> Long,
+    private val executor: ScheduledExecutorService,
+) {
+    private val queue = LogQueue(dir, BATCH_LIMIT_BYTES)
+    private var failures = 0
+    private var nextSendAtMs = 0L
+    private var stopped = false
+
+    val installId: String
+        get() = launch.installID
+
+    private fun run(work: () -> Unit) {
+        if (stopped) return
+        try {
+            work()
+        } catch (e: IOException) {
+            halt(e)
+        } catch (e: RuntimeException) {
+            // Android throws one across IPC (the sender answers HttpURLConnection's as a failed
+            // send): an exception left in the executor's Future would stop the tick for good,
+            // saying nothing
+            halt(e)
+        }
+    }
+
+    private fun halt(cause: Exception) {
+        stopped = true
+        System.err.println("crashcart stopped recording: $cause")
+    }
+
+    fun start() {
+        executor.execute {
+            run {
+                val left = queue.open(launch, nowMs = now())
+                if (left.unreadableLines > 0) {
+                    append(
+                        Severity.WARN,
+                        "crashcart.queue status=unreadable dropped_lines=${left.unreadableLines}",
+                        null,
+                        now(),
+                    )
+                }
+                // a launch that dies before its first tick (an app crashing at start) still sends
+                // its start and what earlier launches left, and trims what they grew past the cap
+                send()
+            }
+        }
+        executor.scheduleWithFixedDelay(
+            { run(::tick) },
+            TICK_SECONDS,
+            TICK_SECONDS,
+            TimeUnit.SECONDS,
+        )
+    }
+
+    /** [diskFailure] was met before [start] and in its place: the same line, the same stop. */
+    fun stop(diskFailure: IOException) {
+        executor.execute { run { throw diskFailure } }
+    }
+
+    /**
+     * Queues what Android recorded of the processes before this one. [read] runs on the recorder's
+     * thread, not the caller's: Android answers it over IPC with traces of megabytes, and the
+     * caller is the app's main thread at launch. An exception leaving this thread would end the
+     * app, so what Android throws is one line and no records. [read] is given the records already
+     * queued, whose traces it need not read.
+     */
+    fun reportExits(read: (Set<ExitKey>) -> List<AndroidExit>) {
+        executor.execute {
+            run {
+                val exits =
+                    try {
+                        read(queue.queuedExits())
+                    } catch (e: RuntimeException) {
+                        System.err.println("crashcart could not read Android's exit records: $e")
+                        return@run
+                    }
+                queue.appendExits(exits.map(::withItsStack))
+                forgetKeptStacks(exits)
+                // a crash is sent at once, not at the first tick, which a launch crashing again
+                // never reaches
+                send()
+            }
+        }
+    }
+
+    /**
+     * Keeps an uncaught exception's stack for the record Android writes of this process, which
+     * holds none. Called on the crashing thread and written before it returns: the process ends
+     * next. The file's first line is the time, which with the pid finds the record at the next
+     * launch. It is written whole (beside, then renamed): this launch's recorder thread may be
+     * reading the kept stacks at that moment, and one it read half written was taken for one that
+     * cannot be read and deleted.
+     */
+    fun keepCrash(pid: Long, throwable: Throwable) = keepCrash(dir, pid, now(), throwable)
+
+    /**
+     * [exit] with the stack its process kept, if it kept one. The record of the process that kept a
+     * stack is the one of its pid that died after the crash; an older record of a pid Android gave
+     * out twice is another process's. Whatever its reason: a crashed process that waits on
+     * Android's crash dialog can be killed for something else first, and its record then names that
+     * (on the API 34 emulator, REASON_EXCESSIVE_RESOURCE_USAGE, "excessive binder traffic during
+     * cached", 15 s after the exception).
+     */
+    private fun withItsStack(exit: AndroidExit): AndroidExit {
+        val kept = crashFile(exit.pid)
+        if (!kept.exists()) return exit
+        val text = kept.readText()
+        val crashedAt = text.substringBefore("\n").toLongOrNull() ?: return exit
+        return if (atMsOf(exit) >= crashedAt - CLOCK_SLACK_MS) {
+            // cut again: a stack an older SDK kept was cut at no bound
+            exit.copy(javaStackTrace = cut(text.substringAfter("\n"), MAX_STACK_CHARS))
+        } else {
+            exit
+        }
+    }
+
+    /**
+     * A kept stack whose record is not among [exits] stays: Android writes a record a moment after
+     * its process dies, and a launch right after a crash reads the history before the crash is in
+     * it (seen on the API 34 emulator, where deleting every kept stack here lost the crash's). One
+     * no record took in a day is of a process Android kept no record of.
+     */
+    private fun forgetKeptStacks(exits: List<AndroidExit>) {
+        for (kept in dir.listFiles { f -> f.name.startsWith("crash-") }.orEmpty()) {
+            // a stack being written is a file beside its own, crash-<pid>.tmp
+            val pid = kept.name.removePrefix("crash-").toLongOrNull() ?: continue
+            val crashedAt = kept.readText().substringBefore("\n").toLongOrNull()
+            val taken =
+                crashedAt != null &&
+                    exits.any { it.pid == pid && atMsOf(it) >= crashedAt - CLOCK_SLACK_MS }
+            if (taken || crashedAt == null || now() - crashedAt > KEPT_STACK_MAX_AGE_MS) {
+                kept.delete()
+            }
+        }
+    }
+
+    private fun crashFile(pid: Long) = crashFile(dir, pid)
+
+    fun log(severity: Severity, message: String, throwable: Throwable?) {
+        val at = now()
+        executor.execute { run { append(severity, message, throwable, at) } }
+    }
+
+    /**
+     * Waits up to [timeoutMs] for the lines logged so far to reach the disk: a crashing process
+     * ends after it. A timeout or an interrupt ends the wait and is not said: the process is
+     * ending.
+     */
+    fun drain(timeoutMs: Long) {
+        runCatching { executor.submit {}.get(timeoutMs, TimeUnit.MILLISECONDS) }
+    }
+
+    /**
+     * A throwable's stack rides in the line's message: a line is its message and nothing else, cut
+     * to [MAX_MESSAGE_CHARS].
+     */
+    private fun append(severity: Severity, message: String, throwable: Throwable?, at: Long) {
+        val text =
+            if (throwable == null) message else message + "\n" + throwable.stackTraceToString()
+        queue.append(
+            Log(
+                at = Instant.fromEpochMilliseconds(at),
+                severity = severity.wire,
+                message = cut(text, MAX_MESSAGE_CHARS),
+            ),
+        )
+        if (queue.pendingLines >= MAX_LINES_PER_BATCH || queue.pendingBytes >= SEAL_BYTES) {
+            queue.seal()
+        }
+    }
+
+    /** Runs a tick on the recorder's thread and waits for it, for tests. */
+    fun tickNow() {
+        executor.submit { run(::tick) }.get()
+    }
+
+    /** One line for the batches never sealed as past the cap, if any were since the last. */
+    private fun sayTooLarge() {
+        val dropped = queue.takeTooLarge()
+        if (dropped > 0) {
+            append(
+                Severity.WARN,
+                "crashcart.queue status=too_large dropped_batches=$dropped",
+                null,
+                now(),
+            )
+        }
+    }
+
+    /**
+     * Deletes the oldest batches past the cap while crashcart cannot take them, and says how many
+     * lines went: while it can, every batch is sent, a launch's two large exit records too.
+     */
+    private fun trimWhileUnsent() {
+        sayFull(queue.trim())
+    }
+
+    /**
+     * The words are the Swift SDK's, so one query reads both platforms' trims: Android's payloads
+     * are its exit records, as iOS's are its MetricKit payloads.
+     */
+    private fun sayFull(dropped: LogQueue.Dropped) {
+        if (!dropped.isEmpty()) {
+            append(
+                Severity.WARN,
+                "crashcart.queue status=full dropped_lines=${dropped.lines} " +
+                    "dropped_payloads=${dropped.exits} dropped_starts=${dropped.starts}",
+                null,
+                now(),
+            )
+        }
+    }
+
+    /** Seals the launch's lines and sends what is queued: lines wait for it, as a batch each. */
+    private fun tick() {
+        if (queue.pendingLines > 0) queue.seal()
+        send()
+    }
+
+    /**
+     * Sends the batches queued, oldest first, unless a failure's backoff waits; while crashcart
+     * cannot take them, the oldest past the cap are deleted.
+     */
+    private fun send() {
+        sayTooLarge()
+        sayFull(queue.dropPastCap())
+        if (now() < nextSendAtMs) {
+            trimWhileUnsent()
+            return
+        }
+        for (file in queue.batches()) {
+            // a file that holds no batch this SDK reads is answered as crashcart would answer it
+            val sent =
+                queue.read(file)?.let(sender::send)
+                    ?: Sent.Refused("the file holds no batch this SDK reads")
+            when (sent) {
+                Sent.Stored -> file.delete()
+
+                is Sent.Refused -> {
+                    file.delete()
+                    append(
+                        Severity.WARN,
+                        "crashcart.send status=refused reason=${sent.reason}",
+                        null,
+                        now(),
+                    )
+                }
+
+                is Sent.Later -> {
+                    if (failures == 0) {
+                        System.err.println("crashcart could not send, will retry: ${sent.reason}")
+                    }
+                    failures++
+                    nextSendAtMs =
+                        now() +
+                            minOf(
+                                MAX_BACKOFF_MS,
+                                TICK_SECONDS * 1000L shl minOf(failures - 1, BACKOFF_STEPS),
+                            )
+                    trimWhileUnsent()
+                    return
+                }
+            }
+        }
+        failures = 0
+    }
+
+    private companion object {
+        const val TICK_SECONDS = 30L
+        const val MAX_LINES_PER_BATCH = 500
+        /**
+         * A launch's lines are sealed once they pass this, so a batch of them, its last line at
+         * most [MAX_MESSAGE_CHARS] escaped six bytes a character, stays under [BATCH_LIMIT_BYTES].
+         */
+        const val SEAL_BYTES = 1L shl 20
+        const val MAX_MESSAGE_CHARS = 64 * 1024
+
+        const val MAX_BACKOFF_MS = 30 * 60 * 1000L
+        const val BACKOFF_STEPS = 6
+
+        /** Android stamps a record with the same clock a moment after the exception. */
+        const val CLOCK_SLACK_MS = 1_000L
+        const val KEPT_STACK_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+    }
+}
+
+private fun crashFile(dir: File, pid: Long) = File(dir, "crash-$pid")
+
+/** [Recorder.keepCrash]'s file, which another process of the app writes too. */
+internal fun keepCrash(dir: File, pid: Long, atMs: Long, throwable: Throwable) {
+    try {
+        writeAtomically(
+            crashFile(dir, pid),
+            "$atMs\n${cut(throwable.stackTraceToString(), MAX_STACK_CHARS)}".toByteArray(),
+        )
+    } catch (e: IOException) {
+        System.err.println("crashcart could not keep the crash's stack: $e")
+    }
+}
+
+/**
+ * The most characters of a kept stack: escaped, it fits beside [MAX_TRACE_BYTES] of trace in base64
+ * in one exit record's batch.
+ */
+internal const val MAX_STACK_CHARS = 128 * 1024

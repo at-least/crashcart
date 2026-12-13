@@ -1,0 +1,274 @@
+# swift-demangle --simplified of Apple Swift version 6.4.2: a name, an arrow and the answer a line
+$sBf32_ ---> Builtin.FPIEEE32
+$sBf64_ ---> Builtin.FPIEEE64
+$sBf80_ ---> Builtin.FPIEEE80
+$sBi32_ ---> Builtin.Int32
+$sBi8_Bv4_ ---> Builtin.Vec4xInt8
+$sBf16_Bv4_ ---> Builtin.Vec4xFPIEEE16
+$sBpBv4_ ---> Builtin.Vec4xRawPointer
+_T03foo3barC3basyAA3zimCAE_tFTo ---> @objc bar.bas(zim:)
+_T0SC3fooS2d_SdtFTO ---> @nonobjc foo(_:_:)
+_$s3foo3barC3bas3zimyAaEC_tFTo ---> @objc bar.bas(zim:)
+_$sSC3fooyS2d_SdtFTO ---> @nonobjc foo(_:_:)
+_$S3foo3barC3bas3zimyAaEC_tFTo ---> @objc bar.bas(zim:)
+_$SSC3fooyS2d_SdtFTO ---> @nonobjc foo(_:_:)
+_$sTA.123 ---> partial apply
+$s4main3fooyySiFyyXEfU_TA.1 ---> partial apply for closure #1 in foo(_:)
+$s4main8MyStructV3fooyyFAA1XV_Tg5.foo ---> specialized MyStruct.foo()
+_T013call_protocol1CCAA1PA2aDP3fooSiyFTW ---> protocol witness for P.foo() in conformance C
+_T0S2SSbIxxxd_S2SSbIxiid_TRTA ---> partial apply for thunk for @callee_owned (@owned String, @owned String) -> (@unowned Bool)
+_T0SPyxGAAs5Error_pIxydzo_A2AsAB_pIxirzo_lTRTa ---> partial apply for thunk for @callee_owned (@unowned UnsafePointer<A>) -> (@unowned UnsafePointer<A>, @error @owned Error)
+_T0s17MutableCollectionP1asAARzs012RandomAccessB0RzsAA11SubSequences013BidirectionalB0PRpzsAdHRQlE06rotatecD05Indexs01_A9IndexablePQzAM15shiftingToStart_tFAJs01_J4BasePQzAQcfU_ ---> closure #1 in MutableCollection<A>.rotateRandomAccess(shiftingToStart:)
+_$Ss17MutableCollectionP1asAARzs012RandomAccessB0RzsAA11SubSequences013BidirectionalB0PRpzsAdHRQlE06rotatecD015shiftingToStart5Indexs01_A9IndexablePQzAN_tFAKs01_M4BasePQzAQcfU_ ---> closure #1 in MutableCollection<A>.rotateRandomAccess(shiftingToStart:)
+_T03foo4_123ABTf3psbpsb_n ---> specialized foo
+_T04main5innerys5Int32Vz_yADctF25closure_with_box_argumentxz_Bi32__lXXTf1nc_n ---> specialized inner(_:_:)
+_$S4main5inneryys5Int32Vz_yADctF25closure_with_box_argumentxz_Bi32__lXXTf1nc_n ---> specialized inner(_:_:)
+$s3foo7closureSSTf1cC0_n ---> specialized foo
+$s3foo7closureSSTf1EC0_n ---> specialized foo
+_T03foo6testityyyc_yyctF1a1bTf3pfpf_n ---> specialized testit(_:_:)
+_$S3foo6testityyyyc_yyctF1a1bTf3pfpf_n ---> specialized testit(_:_:)
+_T0s10DictionaryV3t17E6Index2V1loiSbAEyxq__G_AGtFZ ---> static Dictionary.Index2.< infix(_:_:)
+_T08mangling14varargsVsArrayySi3arrd_SS1ntF ---> varargsVsArray(arr:n:)
+_T08mangling14varargsVsArrayySaySiG3arr_SS1ntF ---> varargsVsArray(arr:n:)
+_T08mangling14varargsVsArrayySaySiG3arrd_SS1ntF ---> varargsVsArray(arr:n:)
+_T08mangling14varargsVsArrayySi3arrd_tF ---> varargsVsArray(arr:)
+_T08mangling14varargsVsArrayySaySiG3arrd_tF ---> varargsVsArray(arr:)
+_$Ss10DictionaryV3t17E6Index2V1loiySbAEyxq__G_AGtFZ ---> static Dictionary.Index2.< infix(_:_:)
+_$S8mangling14varargsVsArray3arr1nySid_SStF ---> varargsVsArray(arr:n:)
+_$S8mangling14varargsVsArray3arr1nySaySiG_SStF ---> varargsVsArray(arr:n:)
+_$S8mangling14varargsVsArray3arr1nySaySiGd_SStF ---> varargsVsArray(arr:n:)
+_$S8mangling14varargsVsArray3arrySid_tF ---> varargsVsArray(arr:)
+_$S8mangling14varargsVsArray3arrySaySiGd_tF ---> varargsVsArray(arr:)
+_T0s13_UnicodeViewsVss22RandomAccessCollectionRzs0A8EncodingR_11SubSequence_5IndexQZAFRtzsAcERpzAE_AEQZAIRSs15UnsignedInteger8Iterator_7ElementRPzAE_AlMQZANRS13EncodedScalar_AlMQY_AORSr0_lE13CharacterViewVyxq__G ---> _UnicodeViews<A, B><A, B>.CharacterView
+_T010Foundation11MeasurementV12SimulatorKitSo9UnitAngleCRszlE11OrientationO2eeoiSbAcDEAGOyAF_G_AKtFZ ---> static Measurement<A>.Orientation.== infix(_:_:)
+_$S10Foundation11MeasurementV12SimulatorKitSo9UnitAngleCRszlE11OrientationO2eeoiySbAcDEAGOyAF_G_AKtFZ ---> static Measurement<A>.Orientation.== infix(_:_:)
+_T04main1_yyF ---> _()
+_T04test6testitSiyt_tF ---> testit(_:)
+_$S4test6testitySiyt_tF ---> testit(_:)
+_T08_ElementQzSbs5Error_pIxxdzo_ABSbsAC_pIxidzo_s26RangeReplaceableCollectionRzABRLClTR ---> thunk for @callee_owned (@owned A._Element) -> (@unowned Bool, @error @owned Error)
+_T0Ix_IyB_Tr ---> thunk for @callee_owned () -> ()
+_T0Rml ---> _T0Rml
+_T0Tk ---> _T0Tk
+_T0A8 ---> _T0A8
+_T0s30ReversedRandomAccessCollectionVyxGTfq3nnpf_nTfq1cn_nTfq4x_n ---> _T0s30ReversedRandomAccessCollectionVyxGTfq3nnpf_nTfq1cn_nTfq4x_n
+_T03abc6testitySiFTm ---> testit(_:)
+_T04main4TestCACSi1x_tc6_PRIV_Llfc ---> Test.init(x:)
+_$S3abc6testityySiFTm ---> testit(_:)
+_$S4main4TestC1xACSi_tc6_PRIV_Llfc ---> Test.init(x:)
+_T0SqWOy.17 ---> outlined copy of Optional
+_T0SqWOC ---> outlined init with copy of Optional
+_T0SqWOD ---> outlined assign with take of Optional
+_T0SqWOF ---> outlined assign with copy of Optional
+_T0SqWOH ---> outlined destroy of Optional
+_T0SqWOB ---> outlined init with take of Optional
+_T0SqWOb ---> outlined init with take of Optional
+_T03nix6testitSaySiGyFTv_ ---> outlined variable #0 of testit()
+_T03nix6testitSaySiGyFTv_r ---> outlined read-only object #0 of testit()
+_T03nix6testitSaySiGyFTv0_ ---> outlined variable #1 of testit()
+_T0So11UITextFieldC4textSSSgvgToTepb_ ---> outlined bridged method (pb) of @objc UITextField.text.getter
+_T0So11UITextFieldC4textSSSgvgToTeab_ ---> outlined bridged method (ab) of @objc UITextField.text.getter
+$sSo5GizmoC11doSomethingyypSgSaySSGSgFToTembgnn_ ---> outlined bridged method (mbgnn) of @objc Gizmo.doSomething(_:)
+_T04test1SVyxGAA1RA2A1ZRzAA1Y2ZZRpzl1A_AhaGPWT ---> associated type witness table accessor for A.ZZ : Y in <A> S<A>
+_T0s24_UnicodeScalarExceptions33_0E4228093681F6920F0AB2E48B4F1C69LLVACycfC ---> _UnicodeScalarExceptions.init()
+_T0D ---> _T0D
+_T0s18EnumeratedIteratorVyxGs8Sequencess0B8ProtocolRzlsADP5splitSay03SubC0QzGSi9maxSplits_Sb25omittingEmptySubsequencesSb7ElementQzKc14whereSeparatortKFTW ---> protocol witness for Sequence.split(maxSplits:omittingEmptySubsequences:whereSeparator:) in conformance <A> EnumeratedIterator<A>
+_T0s3SetVyxGs10CollectiotySivm ---> _T0s3SetVyxGs10CollectiotySivm
+_T0s18ReversedCollectionVyxGs04LazyB8ProtocolfC ---> _T0s18ReversedCollectionVyxGs04LazyB8ProtocolfC
+_T0iW ---> _T0iW
+_T0s5print_9separator10terminatoryypfC ---> _T0s5print_9separator10terminatoryypfC
+_T0So13GenericOptionas8HashableSCsACP9hashValueSivgTW ---> protocol witness for Hashable.hashValue.getter in conformance GenericOption
+_T0So11CrappyColorVs16RawRepresentableSCMA ---> reflection metadata associated type descriptor CrappyColor
+$S28protocol_conformance_records15NativeValueTypeVAA8RuncibleAAMc ---> protocol conformance descriptor for NativeValueType
+$ss6SimpleHr ---> protocol descriptor runtime record for Simple
+$ss5OtherVs6SimplesHc ---> protocol conformance descriptor runtime record for Other
+$ss5OtherVHn ---> nominal type descriptor runtime record for Other
+$s18opaque_return_type3fooQryFQOHo ---> opaque type descriptor runtime record for <<opaque return type of foo()>>
+$SSC9SomeErrorLeVD ---> related decl 'e' for SomeError
+$s20mangling_retroactive5test0yyAA1ZVy12RetroactiveB1XVSiAE1YVAG0D1A1PAAyHCg_AiJ1QAAyHCg1_GF ---> test0(_:)
+$s20mangling_retroactive5test0yyAA1ZVy12RetroactiveB1XVSiAE1YVAG0D1A1PHPyHCg_AiJ1QHPyHCg1_GF ---> test0(_:)
+$s20mangling_retroactive5test0yyAA1ZVy12RetroactiveB1XVSiAE1YVAG0D1A1PHpyHCg_AiJ1QHpyHCg1_GF ---> test0(_:)
+_T0LiteralAByxGxd_tcfC ---> _T0LiteralAByxGxd_tcfC
+_T0XZ ---> _T0XZ
+$SSD1BySSSBsg_G ---> $SSD1BySSSBsg_G
+_$S3BBBBf0602365061_ ---> _$S3BBBBf0602365061_
+_$S3BBBBi0602365061_ ---> _$S3BBBBi0602365061_
+_$S3BBBBv0602365061_ ---> _$S3BBBBv0602365061_
+_T0lxxxmmmTk ---> _T0lxxxmmmTk
+$s3Bar3FooVAA5DrinkVyxGs5Error_pSeRzSERzlyShy4AbcdAHO6MemberVGALSeHPAKSeAAyHC_HCg_ALSEHPAKSEAAyHC_HCg0_Iseggozo_SgWOe ---> outlined consume of (@escaping @callee_guaranteed @substituted <A> (@guaranteed Foo) -> (@owned Drink<A>, @error @owned Error) for <Set<Abcd.Member>>)?
+$s4Test5ProtoP8IteratorV10collectionAEy_qd__Gqd___tcfc ---> Proto.Iterator.init(collection:)
+$s4test3fooV4blahyAA1SV1fQryFQOy_Qo_AHF ---> foo.blah(_:)
+$S3nix8MystructV1xACyxGx_tcfc7MyaliasL_ayx__GD ---> Myalias #1 in Mystruct<A>.init(x:)
+$S3nix7MyclassCfd7MyaliasL_ayx__GD ---> Myalias #1 in Myclass<A>.deinit
+$S3nix8MystructVyS2icig7MyaliasL_ayx__GD ---> Myalias #1 in Mystruct<A>.subscript.getter
+$S3nix8MystructV1x1uACyxGx_qd__tclufc7MyaliasL_ayx_qd___GD ---> Myalias #1 in Mystruct<A>.<A1>(x:u:)
+$S3nix8MystructV6testit1xyx_tF7MyaliasL_ayx__GD ---> Myalias #1 in Mystruct<A>.testit(x:)
+$S3nix8MystructV6testit1x1u1vyx_qd__qd_0_tr0_lF7MyaliasL_ayx_qd__qd_0__GD ---> Myalias #1 in Mystruct<A>.testit<A1, B1>(x:u:v:)
+$S4blah8PatatinoaySiGD ---> Patatino<Int>
+$SSiSHsWP ---> protocol witness table for Int
+$S7TestMod5OuterV3Fooayx_SiGD ---> Outer<A>.Foo<Int>
+$Ss17_VariantSetBufferO05CocoaC0ayx_GD ---> _VariantSetBuffer<A>.CocoaBuffer
+$S2t21QP22ProtocolTypeAliasThingayAA4BlahV5SomeQa_GSgD ---> Blah.SomeQ as Q.ProtocolTypeAliasThing?
+$s1A1gyyxlFx_qd__t_Ti5 ---> specialized g<A>(_:)
+$S1T19protocol_resilience17ResilientProtocolPTl ---> associated type descriptor for ResilientProtocol.T
+$S18resilient_protocol21ResilientBaseProtocolTL ---> protocol requirements base descriptor for ResilientBaseProtocol
+$S1t1PP10AssocType2_AA1QTn ---> associated conformance descriptor for P.AssocType2: Q
+$S1t1PP10AssocType2_AA1QTN ---> default associated conformance accessor for P.AssocType2: Q
+$s4mini3SeqPxAA06BorrowB0TN ---> default associated conformance accessor for Seq.A: BorrowSeq
+$s4mini3SeqPxAA06BorrowB0Tn ---> associated conformance descriptor for Seq.A: BorrowSeq
+$s4Test6testityyxlFAA8MystructV_TB5 ---> specialized testit<A>(_:)
+$sSUss17FixedWidthIntegerRzrlEyxqd__cSzRd__lufCSu_SiTg5 ---> specialized UnsignedInteger<>.init<A>(_:)
+$s4test7genFuncyyx_q_tr0_lFSi_SbTtt1g5 ---> specialized genFunc<A, B>(_:_:)
+$sSD5IndexVy__GD ---> $sSD5IndexVy__GD
+$s4test3StrCACycfC ---> Str.__allocating_init()
+$s3red4testyAA3ResOyxSayq_GAEs5ErrorAAq_sAFHD1__HCg_GADyxq_GsAFR_r0_lF ---> test<A, B>(_:)
+$s3red4testyAA7OurTypeOy4them05TheirD0Vy5AssocQzGAjE0F8ProtocolAAxAA0c7DerivedH0HD1_AA0c4BaseH0HI1_AieKHA2__HCg_GxmAaLRzlF ---> test<A>(_:)
+$s17property_wrappers10WithTuplesV9fractionsSd_S2dtvpfP ---> property wrapper backing initializer of WithTuples.fractions
+$s16property_wrapper8MyStructV1xSivpfF ---> property wrapped field init accessor of MyStruct.x
+$s4main6myFuncyyF1xL_SivpfF ---> property wrapped field init accessor of x #1 in myFunc()
+$sSo17OS_dispatch_queueC4sync7executeyyyXE_tFTOTA ---> partial apply for @nonobjc OS_dispatch_queue.sync(execute:)
+$s4main1gyySiXCvp ---> g
+$s4main1gyySiXBvp ---> g
+$sxq_Ifgnr_D ---> @differentiable(_forward) @callee_guaranteed (@in_guaranteed A) -> (@out B)
+$sxq_Irgnr_D ---> @differentiable(reverse) @callee_guaranteed (@in_guaranteed A) -> (@out B)
+$sxq_Idgnr_D ---> @differentiable @callee_guaranteed (@in_guaranteed A) -> (@out B)
+$sxq_Ilgnr_D ---> @differentiable(_linear) @callee_guaranteed (@in_guaranteed A) -> (@out B)
+$sS3fIedgyywd_D ---> @escaping @differentiable @callee_guaranteed (@unowned Float, @unowned @noDerivative Float) -> (@unowned Float)
+$sS5fIertyyywddw_D ---> @escaping @differentiable(reverse) @convention(thin) (@unowned Float, @unowned Float, @unowned @noDerivative Float) -> (@unowned Float, @unowned @noDerivative Float)
+$syQo ---> $syQo
+$s0059xxxxxxxxxxxxxxx_ttttttttBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBee ---> $s0059xxxxxxxxxxxxxxx_ttttttttBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBee
+$sx1td_t ---> (t: A...)
+$s7example1fyyYaF ---> f()
+$s7example1fyyYaKF ---> f()
+$s4main20receiveInstantiationyySo34__CxxTemplateInst12MagicWrapperIiEVzF ---> receiveInstantiation(_:)
+$s4main19returnInstantiationSo34__CxxTemplateInst12MagicWrapperIiEVyF ---> returnInstantiation()
+$s4main6testityyYaFTu ---> async function pointer to testit()
+$s13test_mangling3fooyS2f_S2ftFTJfUSSpSr ---> forward-mode derivative of foo(_:_:_:)
+$s13test_mangling4foo21xq_x_t16_Differentiation14DifferentiableR_AA1P13TangentVectorRp_r0_lFAdERzAdER_AafGRpzAafHRQr0_lTJrSpSr ---> reverse-mode derivative of foo2<A, B>(x:)
+$s13test_mangling4foo21xq_x_t16_Differentiation14DifferentiableR_AA1P13TangentVectorRp_r0_lFAdERzAdER_AafGRpzAafHRQr0_lTJVrSpSr ---> vtable thunk for reverse-mode derivative of foo2<A, B>(x:)
+$s13test_mangling3fooyS2f_xq_t16_Differentiation14DifferentiableR_r0_lFAcDRzAcDR_r0_lTJpUSSpSr ---> pullback of foo<A, B>(_:_:_:)
+$s13test_mangling4foo21xq_x_t16_Differentiation14DifferentiableR_AA1P13TangentVectorRp_r0_lFTSAdERzAdER_AafGRpzAafHRQr0_lTJrSpSr ---> reverse-mode derivative of protocol self-conformance witness for foo2<A, B>(x:)
+$s13test_mangling3fooyS2f_xq_t16_Differentiation14DifferentiableR_r0_lFAcDRzAcDR_r0_lTJpUSSpSrTj ---> dispatch thunk of pullback of foo<A, B>(_:_:_:)
+$s13test_mangling3fooyS2f_xq_t16_Differentiation14DifferentiableR_r0_lFAcDRzAcDR_r0_lTJpUSSpSrTq ---> method descriptor for pullback of foo<A, B>(_:_:_:)
+$s13TangentVector16_Differentiation14DifferentiablePQzAaDQy_SdAFIegnnnr_TJSdSSSpSrSUSP ---> autodiff subset parameters thunk for differential from @escaping @callee_guaranteed (@in_guaranteed A.Differentiable.TangentVector, @in_guaranteed B.Differentiable.TangentVector, @in_guaranteed Double) -> (@out B.Differentiable.TangentVector)
+$s13TangentVector16_Differentiation14DifferentiablePQy_AaDQzAESdIegnrrr_TJSpSSSpSrSUSP ---> autodiff subset parameters thunk for pullback from @escaping @callee_guaranteed (@in_guaranteed B.Differentiable.TangentVector) -> (@out A.Differentiable.TangentVector, @out B.Differentiable.TangentVector, @out Double)
+$s39differentiation_subset_parameters_thunk19inoutIndirectCalleryq_x_q_q0_t16_Differentiation14DifferentiableRzAcDR_AcDR0_r1_lFxq_Sdq_xq_Sdr0_ly13TangentVectorAcDPQy_AeFQzIsegnrr_Iegnnnro_TJSrSSSpSrSUSP ---> autodiff subset parameters thunk for reverse-mode derivative from inoutIndirectCaller<A, B, C>(_:_:_:)
+$sS2f8mangling3FooV13TangentVectorVIegydd_SfAESfIegydd_TJOp ---> autodiff self-reordering reabstraction thunk for @escaping @callee_guaranteed (@unowned Float) -> (@unowned Float, @unowned Foo.TangentVector)
+$s13test_mangling3fooyS2f_S2ftFWJrSpSr ---> reverse-mode differentiability witness for foo(_:_:_:) with respect to parameters {0} and results {0}
+$s13test_mangling3fooyS2f_xq_t16_Differentiation14DifferentiableR_r0_lFAcDRzAcDR_r0_lWJrUSSpSr ---> reverse-mode differentiability witness for foo<A, B>(_:_:_:) with respect to parameters {1, 2} and results {0} with <A, B>
+$s5async1hyyS2iYbXEF ---> h(_:)
+$s5Actor02MyA0C17testAsyncFunctionyyYaKFTY0_ ---> MyActor.testAsyncFunction()
+$s5Actor02MyA0C17testAsyncFunctionyyYaKFTQ1_ ---> MyActor.testAsyncFunction()
+$s4diff1hyyS2iYjfXEF ---> h(_:)
+$s4diff1hyyS2iYjrXEF ---> h(_:)
+$s4diff1hyyS2iYjdXEF ---> h(_:)
+$s4diff1hyyS2iYjlXEF ---> h(_:)
+$s4test3fooyyS2f_SfYkztYjrXEF ---> foo(_:)
+$s4test3fooyyS2f_SfYkntYjrXEF ---> foo(_:)
+$s4test3fooyyS2f_SfYktYjrXEF ---> foo(_:)
+$s4test3fooyyS2f_SfYktYaYbYjrXEF ---> foo(_:)
+$SSSTf4pd44444_n ---> specialized String
+$sScA ---> Actor
+$sScGySiG ---> TaskGroup<Int>
+$s4test10returnsOptyxycSgxyScMYccSglF ---> returnsOpt<A>(_:)
+$sSvSgA3ASbIetCyyd_SgSbIetCyyyd_SgD ---> (@escaping @convention(thin) @convention(c) (@unowned UnsafeMutableRawPointer?, @unowned UnsafeMutableRawPointer?, @unowned (@escaping @convention(thin) @convention(c) (@unowned UnsafeMutableRawPointer?, @unowned UnsafeMutableRawPointer?) -> (@unowned Bool))?) -> (@unowned Bool))?
+$s1t10globalFuncyyAA7MyActorCYiF ---> globalFunc(_:)
+$sSIxip6foobarP ---> foobar in DefaultIndices.subscript
+$s13__lldb_expr_110$10016c2d8yXZ1B10$10016c2e0LLC ---> B
+$s__TJO ---> $s__TJO
+$s6Foobar7Vector2VAASdRszlE10simdMatrix5scale6rotate9translateSo0C10_double3x3aACySdG_SdAJtFZ0D4TypeL_aySd__GD ---> MatrixType #1 in static Vector2<Double><A>.simdMatrix(scale:rotate:translate:)
+$s17distributed_thunk2DAC1fyyFTE ---> DA.f()
+$s16distributed_test1XC7computeyS2iFTF ---> X.compute(_:)
+$s27distributed_actor_accessors7MyActorC7simple2ySSSiFTETFHF ---> MyActor.simple2(_:)
+$s1A3bar1aySSYt_tF ---> bar(a:)
+$s1t1fyyFSiAA3StrVcs7KeyPathCyADSiGcfu_SiADcfu0_33_556644b740b1b333fecb81e55a7cce98ADSiTf3npk_n ---> specialized implicit closure #2 in implicit closure #1 in f()
+$s3foo4main1SVs5Int32VSbTf3npSSi3Si0_n ---> specialized foo
+$e4test4BaseCyxGAA1PA2aEP3fooyyFTWTfr9 ---> specialized protocol witness for P.foo() in conformance Base<A>
+$s21back_deploy_attribute0A12DeployedFuncyyFTwb ---> backDeployedFunc()
+$s21back_deploy_attribute0A12DeployedFuncyyFTwB ---> back deployment fallback for backDeployedFunc()
+$s4test3fooyyAA1P_px1TRts_XPlF ---> foo<A>(_:)
+$s4test3fooyyAA1P_pSS1TAaCPRts_Si1UAERtsXPF ---> foo(_:)
+$s4test3FooVAAyyAA1P_pF ---> Foo.test(_:)
+$sxxxIxzCXxxxesy ---> $sxxxIxzCXxxxesy
+$Sxxx_x_xxIxzCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC$x ---> $Sxxx_x_xxIxzCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC$x
+$sxIeghHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTATQ0_ ---> partial apply for thunk for @escaping @callee_guaranteed @Sendable @async () -> (@out A)
+$sxIeghHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTQ0_ ---> thunk for @escaping @callee_guaranteed @Sendable @async () -> (@out A)
+$sxIeghHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTY0_ ---> thunk for @escaping @callee_guaranteed @Sendable @async () -> (@out A)
+$sxIeghHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTY_ ---> thunk for @escaping @callee_guaranteed @Sendable @async () -> (@out A)
+$sxIeghHr_xs5Error_pIegHrzo_s8SendableRzs5NeverORs_r0_lTRTQ12_ ---> thunk for @escaping @callee_guaranteed @Sendable @async () -> (@out A)
+$s7Library3fooyyFTwS ---> #_hasSymbol query for foo()
+$s7Library5KlassCTwS ---> #_hasSymbol query for Klass
+$s14swift_ide_test14myColorLiteral3red5green4blue5alphaAA0E0VSf_S3ftcfm ---> myColorLiteral(red:green:blue:alpha:)
+$s14swift_ide_test10myFilenamexfm ---> myFilename
+$s9MacroUser13testStringify1a1bySi_SitF9stringifyfMf1_ ---> freestanding macro expansion #3 of stringify in testStringify(a:b:)
+$s9MacroUser016testFreestandingA9ExpansionyyF4Foo3L_V23bitwidthNumberedStructsfMf_6methodfMu0_ ---> unique name #2 of method in freestanding macro expansion #1 of bitwidthNumberedStructs in Foo3 #1 in testFreestandingMacroExpansion()
+@__swiftmacro_18macro_expand_peers1SV1f20addCompletionHandlerfMp_ ---> peer macro @addCompletionHandler expansion #1 of f in S
+@__swiftmacro_9MacroUser16MemberNotCoveredV33_4361AD9339943F52AE6186DD51E04E91Ll0dE0fMf0_ ---> freestanding macro expansion #2 of NotCovered in MemberNotCovered
+$sxSo8_NSRangeVRlzCRl_Cr0_llySo12ModelRequestCyxq_GIsPetWAlYl_TC ---> coroutine continuation prototype for @escaping @convention(thin) @convention(witness_method) @yield_once <A, B> @substituted <A> (@inout A) -> (@yields @inout _NSRange) for <ModelRequest<A, B>>
+$SyyySGSS_IIxxxxx____xsIyFSySIxx_@xIxx____xxI ---> $SyyySGSS_IIxxxxx____xsIyFSySIxx_@xIxx____xxI
+$s12typed_throws15rethrowConcreteyyAA7MyErrorOYKF ---> rethrowConcrete()
+$s3red3use2fnySiyYAXE_tF ---> use(fn:)
+$s4testAAyAA5KlassC_ACtACnYTF ---> test(_:)
+$s5test24testyyAA5KlassCnYuF ---> test(_:)
+$s7ElementSTQzqd__s5Error_pIgnrzo_ABqd__sAC_pIegnrzr_SlRzr__lTR ---> thunk for @callee_guaranteed (@in_guaranteed A.Sequence.Element) -> (@out A1, @error @owned Error)
+$sS3fIedgyywTd_D ---> @escaping @differentiable @callee_guaranteed (@unowned Float, @unowned @noDerivative sending Float) -> (@unowned Float)
+$sS3fIedgyyTd_D ---> @escaping @differentiable @callee_guaranteed (@unowned Float, @unowned sending Float) -> (@unowned Float)
+$s4testA2A5KlassCyYTF ---> test()
+$s4main5KlassCACYTcMD ---> demangling cache variable for type metadata for (_:)
+$s4null19transferAsyncResultAA16NonSendableKlassCyYaYTF ---> transferAsyncResult()
+$s4null16NonSendableKlassCIegHo_ACs5Error_pIegHTrzo_TR ---> thunk for @escaping @callee_guaranteed @async () -> (@owned NonSendableKlass)
+$sSRyxG15Synchronization19AtomicRepresentableABRi_zrlMc ---> protocol conformance descriptor for <> UnsafeBufferPointer<A>
+$sSRyxG15Synchronization19AtomicRepresentableABRi0_zrlMc ---> protocol conformance descriptor for <> UnsafeBufferPointer<A>
+$sSRyxG15Synchronization19AtomicRepresentableABRi1_zrlMc ---> protocol conformance descriptor for <> UnsafeBufferPointer<A>
+$s5assoc9ncElementyyxAA1PRz0C0Rj_zlF ---> ncElement<A>(_:)
+$s5assoc6ncIteryyxAA1PRzlF ---> ncIter<A>(_:)
+$s5assoc6ncBothyyxAA1PRz7ElementRj_zlF ---> ncBoth<A>(_:)
+$s5assoc12bothCopyableyyxAA1PRzs0C08IteratorRpzlF ---> bothCopyable<A>(_:)
+$s5assoc6HolderVAARi_z7ElementRj_zrlE02ncC0yyqd__AA1PRd__ADRj_d__lF ---> Holder<>.ncElement<A>(_:)
+$s5assoc6HolderVAA7ElementRj_zrlE19forceIntoInterface5yyF ---> Holder<>.forceIntoInterface5()
+$s5assoc6HolderVAARi_z7ElementRj_zrlE12copyableIteryyqd__AA1PRd__s8Copyable8IteratorRpd__lF ---> Holder<>.copyableIter<A>(_:)
+$s23variadic_generic_opaque2G2VyAA2S1V_AA2S2VQPGAA1PHPAeA1QHPyHC_AgaJHPyHCHX_HC ---> concrete protocol conformance G2<Pack{S1, S2}> to protocol conformance ref (type's module) P with conditional requirements: (pack protocol conformance (concrete protocol conformance S1 to protocol conformance ref (type's module) Q, concrete protocol conformance S2 to protocol conformance ref (type's module) Q))
+$s9MacroUser0023macro_expandswift_elFCffMX436_4_23bitwidthNumberedStructsfMf_ ---> freestanding macro expansion #1 of bitwidthNumberedStructs in module MacroUser file macro_expand.swift line 437 column 5
+$sxq_IyXd_D ---> @callee_unowned (@in_cxx A) -> (@unowned B)
+$s2hi1SV1iSivx ---> S.i.yielding_mutate
+$s2hi1SV1iSivy ---> S.i.yielding_borrow
+$s4main4SlabVy$1_SiG ---> Slab<2, Int>
+$s$n3_SSBV ---> Builtin.FixedArray<-4, String>
+$s3red7MyActorC3runyxxyYaKACYcYTXEYaKlFZ ---> static MyActor.run<A>(_:)
+$s3red7MyActorC3runyxxyYaKYAYTXEYaKlFZ ---> static MyActor.run<A>(_:)
+$s7ToolKit10TypedValueOACs5Error_pIgHTnTrzo_A2CsAD_pIegHiTrzr_TR ---> thunk for @callee_guaranteed @async (@in_guaranteed sending TypedValue) -> sending (@out TypedValue, @error @owned Error)
+$s16sending_mangling16NonSendableKlassCACIegTiTr_A2CIegTxTo_TR ---> thunk for @escaping @callee_guaranteed (@in sending NonSendableKlass) -> sending (@out NonSendableKlass)
+$s3red7MyActorC3runyxxyYaKYCXEYaKlFZ ---> static MyActor.run<A>(_:)
+$s5thing1PP1sAA1SVvxTwc ---> coro function pointer to P.s.yielding_mutate
+_$s15raw_identifiers0020foospace_liaADEDGcjayyF ---> `foo space`()
+_$s15raw_identifiers0018_3times_pgaIGJCFbhayyF ---> `3 times`()
+_$s15raw_identifiers0019test_yeaIIBCEapkagayyF ---> `test +`()
+_$s15raw_identifiers0020pathfoo_yuEHaaCiJskayyF ---> `path://foo`()
+_$s15raw_identifiers10FontWeightO009_100_FpEpdyyFZ ---> static FontWeight.`100`()
+$s7Library1BC1iSivxTwd ---> default override of B.i.yielding_mutate
+$s7Library1BC1iSivxTwdTwc ---> coro function pointer to default override of B.i.yielding_mutate
+$s3use1xAA3OfPVy3lib1GVyAA1fQryFQOyQo_GAjE1PAAxAeKHD1_AIHO_HCg_Gvp ---> x
+$sBAIgHgIL_BAIegHgIL_TR ---> thunk for @callee_guaranteed @async (@guaranteed Builtin.ImplicitActor) -> ()
+$sBAD ---> Builtin.ImplicitActor
+$sIeg_BAIegHgIL_TR ---> thunk for @escaping @callee_guaranteed () -> ()
+$sSiBW ---> Builtin.Borrow<Int>
+$sBAIeNghHgIL_BAytIeNghHgILr_TR ---> thunk for @escaping @caller_isolated @callee_guaranteed @Sendable @async (@guaranteed Builtin.ImplicitActor) -> ()
+_T0So13SKPhysicsBodyCSC7CGPointVSC8CGVectorVSpy10ObjectiveC8ObjCBoolVGIxxyyy_AbdFSpyAIGIyByyyy_TR ---> thunk for @callee_owned (@owned SKPhysicsBody, @unowned CGPoint, @unowned CGVector, @unowned UnsafeMutablePointer<ObjCBool>) -> ()
+_$s4main1fSiyYaFTQ0_ ---> f()
+_$s4main1fSiyYaFTY0_ ---> f()
+_$sBAIgHgIL_BAIegHgIL_TR ---> thunk for @callee_guaranteed @async (@guaranteed Builtin.ImplicitActor) -> ()
+$sRvs ---> <no answer>
+$sSS1-fMb_ ---> <no answer>
+$syxD4oE0F ---> $syxD4oE0F
+$syTB3TJdSpSrQri ---> $syTB3TJdSpSrQri
+$sly_Is ---> $sly_Is
+$ssSVRVsLcSQQrSQF ---> <no answer>
+$ss$MXYTJdSpSrQri ---> $ss$MXYTJdSpSrQri
+$sSS8SS9SP__PSS8SrQriSP__RPTJdSpSrQri ---> $sSS8SS9SP__PSS8SrQriSP__RPTJdSpSrQri
+$sSSSu1%RcTJdSpSrQri ---> $sSSSu1%RcTJdSpSrQri
+$s1E2sACST7EmlrQriRtTJdSpSrQri ---> $s1E2sACST7EmlrQriRtTJdSpSrQri
+$STf0p ---> <no answer>
+$STf2spp ---> <no answer>
+_$sTJSdSpSSSrSPS144z ---> <no answer>
+$sSiSgSDyAAAAGSDyABABGSDyACACGSDyADADGSDyAEAEGSDyAFAFGSDyAGAGGSDyAHAHGSDyAIAIGSDyAJAJGSDyAKAKGSDyALALGSDyAMAMGSDyANANGSDyAOAOGSDyAPAPGSDyAQAQGSDyARARGSDyASASGSDyATATGSDyAUAUGSDyAVAVGSDyAWAWGSDyAXAXGSDyAYAYGSDyAZAZGSDyAZAZGSDyA0_A0_GSDyA1_A1_GSDyA2_A2_G ---> <no answer>
+$s4main1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AVy_______________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________G ---> <<too complex>>.<<too complex>>.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A
+$s4main1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AV1AVy________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________________G ---> <<too complex>>.<<too complex>>.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A.A

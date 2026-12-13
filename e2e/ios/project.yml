@@ -1,0 +1,24 @@
+# The iOS end-to-end app, generated into CrashcartE2E.xcodeproj here by xcodegen on each run (server/Tests/AcceptanceTests/
+# IOSEndToEndTests.swift), and ignored by git, so no generated project is committed or read stale. It takes the SDK as an app does: the root Package.swift.
+name: CrashcartE2E
+packages:
+  CrashcartSDK:
+    path: ../..
+targets:
+  CrashcartE2E:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources]
+    dependencies:
+      - package: CrashcartSDK
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.crashcart.e2e
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+        SWIFT_VERSION: "6.0"
+        CODE_SIGNING_ALLOWED: NO

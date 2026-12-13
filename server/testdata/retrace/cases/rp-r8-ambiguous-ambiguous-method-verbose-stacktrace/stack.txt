@@ -1,0 +1,4 @@
+java.lang.NullPointerException: message
+	at a.a.c(Foo.java)
+	at a.a.b(Bar.java)
+	at a.a.a(Baz.java)

@@ -1,0 +1,2 @@
+com.example.Main -> a:
+    1:5:void foo():10:14 -> a

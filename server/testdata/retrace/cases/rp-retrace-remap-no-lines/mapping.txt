@@ -1,0 +1,2 @@
+original.class.name -> a:
+    void originalMethodName() -> b

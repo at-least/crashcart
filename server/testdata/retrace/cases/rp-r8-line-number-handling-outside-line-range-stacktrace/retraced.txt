@@ -1,0 +1,5 @@
+java.io.IOException: message
+	at some.other.Class.method1(Class.java:42)
+	at some.other.Class.method1(Class.java:42)
+	at some.Class.a(Class.java:27)
+	at some.Class.method2(Class.java)

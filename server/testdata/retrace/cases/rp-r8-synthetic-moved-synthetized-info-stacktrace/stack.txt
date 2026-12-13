@@ -1,0 +1,2 @@
+java.lang.RuntimeException: message
+	at foo.bar.inlinee$synthetic(BaseCommand.java:2)

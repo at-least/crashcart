@@ -1,0 +1,134 @@
+import CrashcartWire
+import Foundation
+import Testing
+
+@testable import CrashcartSDK
+
+private final class StubProtocol: URLProtocol, @unchecked Sendable {
+  nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "{}")
+  nonisolated(unsafe) static var failure: URLError?
+  nonisolated(unsafe) static var request: URLRequest?
+  nonisolated(unsafe) static var body = Data()
+
+  override class func canInit(with _: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+  override func startLoading() {
+    Self.request = request
+    // URLSession hands a protocol the body as a stream
+    if let stream = request.httpBodyStream {
+      stream.open()
+      var data = Data()
+      var buffer = [UInt8](repeating: 0, count: 4096)
+      while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 {
+        data.append(buffer, count: n)
+      }
+      Self.body = data
+    }
+    if let failure = Self.failure {
+      client?.urlProtocol(self, didFailWithError: failure)
+      return
+    }
+    guard let url = request.url,
+      let response = HTTPURLResponse(
+        url: url, statusCode: Self.answer.status, httpVersion: nil, headerFields: nil)
+    else {
+      client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+      return
+    }
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    client?.urlProtocol(self, didLoad: Data(Self.answer.body.utf8))
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}
+
+/// The stub's answer is shared: these run one at a time.
+@Suite(.serialized) struct HTTPSenderTests {
+  init() {
+    StubProtocol.answer = (200, "{}")
+    StubProtocol.failure = nil
+  }
+
+  private func sender() throws -> HTTPSender {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [StubProtocol.self]
+    return HTTPSender(
+      url: try #require(URL(string: "https://crashcart.example.com")), key: "key-1",
+      session: URLSession(configuration: configuration))
+  }
+
+  private let batch = API.SendBatch.Input(
+    batchID: "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b", launch: launch("2.2"), launchStart: true,
+    logs: [line("nav login")], androidExits: [], metricKitDiagnostics: [])
+
+  /// The API's one method as ingest reads it: plain JSON, the ingest key as a bearer.
+  @Test func aStoredBatchIsPostedWholeAsPlainJSONWithTheBearerKey() throws {
+    #expect(try sender().send(batch) == .stored)
+    let request = try #require(StubProtocol.request)
+    #expect(request.url?.absoluteString == "https://crashcart.example.com/v1/SendBatch")
+    #expect(request.httpMethod == "POST")
+    #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+    #expect(request.value(forHTTPHeaderField: "Content-Encoding") == nil)
+    #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer key-1")
+    #expect(try JSONDecoder().decode(API.SendBatch.Input.self, from: StubProtocol.body) == batch)
+  }
+
+  @Test func a400IsRefusedWithCrashcartsDetail() throws {
+    StubProtocol.answer = (
+      400,
+      #"{"errors":[{"code":"PARAMETER_ERROR.INVALID","detail":"the body is no batch","status":"400","title":"Bad Request"}]}"#
+    )
+    #expect(try sender().send(batch) == .refused("the body is no batch"))
+  }
+
+  /// Only a 400 says the batch itself is wrong; a wrong key or a busy crashcart must not cost the device its lines.
+  @Test func everyOtherStatusIsLater() throws {
+    StubProtocol.answer = (503, #"{"errors":[{"code":"UNAVAILABLE","detail":"ingest is behind"}]}"#)
+    #expect(try sender().send(batch) == .later("http 503: ingest is behind"))
+    StubProtocol.answer = (
+      429, #"{"errors":[{"code":"TOO_MANY_REQUESTS","detail":"rate limited"}]}"#
+    )
+    #expect(try sender().send(batch) == .later("http 429: rate limited"))
+    StubProtocol.answer = (
+      401, #"{"errors":[{"code":"NOT_AUTHORIZED","detail":"unknown ingest key"}]}"#
+    )
+    #expect(try sender().send(batch) == .later("http 401: unknown ingest key"))
+  }
+
+  /// `sendBatch` encodes a sealed batch again: its bytes must be the file's, or a batch the cap let through could pass
+  /// it as sent, and the queue measures the cap by the client's encoding (a `/` written `\/`).
+  @Test func aSealedBatchIsSentAsTheBytesItWasSealedAs() throws {
+    let queue = LogQueue(dir: try temporaryDirectory())
+    _ = try queue.open(launch: launch("2.2"))
+    _ = try queue.append(line("player.select path=/music/a"))
+    _ = try queue.seal()
+    let file = try #require(try queue.batches().first)
+    #expect(try sender().send(#require(try queue.read(file))) == .stored)
+    #expect(StubProtocol.body == (try Data(contentsOf: file)))
+  }
+
+  /// The status decides whatever the body holds: a 200 is stored, and a 400 that names no error is refused with its
+  /// body, cut short.
+  @Test func anAnswerThatIsNoErrorBodyIsJudgedByItsStatus() throws {
+    StubProtocol.answer = (200, "<html>Welcome</html>")
+    #expect(try sender().send(batch) == .stored)
+    StubProtocol.answer = (400, "<html>" + String(repeating: "x", count: 300))
+    #expect(try sender().send(batch) == .refused("<html>" + String(repeating: "x", count: 194)))
+    StubProtocol.answer = (400, #"{"errors":[]}"#)
+    #expect(try sender().send(batch) == .refused(#"{"errors":[]}"#))
+  }
+
+  @Test func aProxysErrorPageIsLaterAndSaidAsItIs() throws {
+    StubProtocol.answer = (502, "<html>Bad Gateway</html>")
+    #expect(try sender().send(batch) == .later("http 502: <html>Bad Gateway</html>"))
+  }
+
+  @Test func aRequestTheNetworkFailsIsLater() throws {
+    StubProtocol.failure = URLError(.notConnectedToInternet)
+    guard case .later(let reason) = try sender().send(batch) else {
+      Issue.record("a batch that never reached crashcart is kept for later")
+      return
+    }
+    #expect(!reason.isEmpty)
+  }
+}

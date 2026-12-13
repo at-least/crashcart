@@ -1,0 +1,5 @@
+UnknownException: message
+	at foo.bar.Baz.qux(Baz.java:27)
+	at foo.bar.Baz.qux(Baz.java:42)
+	at foo.bar.Baz.quux(Baz.java:113)
+	at foo.bar.Baz.quuz(Baz.java:72)

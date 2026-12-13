@@ -1,0 +1,5 @@
+foo.bar.Baz -> a:
+    1:10:void qux():27:27 -> a
+    11:15:void qux():42 -> a
+    1337:1400:void foo.bar.Baz.quux():113:113 -> b
+    1337:1400:void quuz():72 -> b

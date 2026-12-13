@@ -1,0 +1,635 @@
+# llvm-symbolizer of the Android NDK 29.0.14206865 (21.0.0) on libnames.so
+0x536c
+	main	/build/names/main.c:3
+0x5370
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5374
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5378
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x537c
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5380
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5384
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5388
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x538c
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5390
+	_ZN3app6WidgetC1Ei	/build/names/names.cpp:45
+0x5394
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x5398
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x539c
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53a0
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53a4
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53a8
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53ac
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53b0
+	_ZN3app6WidgetD1Ev	/build/names/names.cpp:46
+0x53b4
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53b8
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53bc
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53c0
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53c4
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53c8
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53cc
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53d0
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53d4
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53d8
+	_ZN3app6WidgetD0Ev	/build/names/names.cpp:46
+0x53dc
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53e0
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53e4
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53e8
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53ec
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53f0
+	_ZNK3app6Widget3getEv	/build/names/names.cpp:47
+0x53f4
+	_ZN3app6WidgetpLERKS0_	/build/names/names.cpp:49
+0x53f8
+	_ZN3app6WidgetpLERKS0_	/build/names/names.cpp:49
+0x53fc
+	_ZN3app6WidgetpLERKS0_	/build/names/names.cpp:49
+0x5400
+	_ZN3app6WidgetpLERKS0_	/build/names/names.cpp:49
+0x5404
+	_ZN3app6WidgetpLERKS0_	/build/names/names.cpp:50
+0x5408
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x540c
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5410
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5414
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5418
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x541c
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5420
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5424
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x5428
+	_ZNK3app6WidgeteqERKS0_	/build/names/names.cpp:52
+0x542c
+	_ZN3app6Widget5countEv	/build/names/names.cpp:53
+0x5430
+	_ZN3app6Widget5countEv	/build/names/names.cpp:53
+0x5434
+	_ZN3app6Widget5countEv	/build/names/names.cpp:53
+0x5438
+	_ZN3app6Widget5countEv	/build/names/names.cpp:53
+0x543c
+	_ZN3app6Widget5countEv	/build/names/names.cpp:53
+0x5440
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x5444
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x5448
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x544c
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x5450
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x5454
+	_ZN3app6Widget4drawEv	/build/names/names.cpp:54
+0x5458
+	_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE	/build/names/names.cpp:66
+0x545c
+	_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE	/build/names/names.cpp:66
+0x5460
+	_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE	/build/names/names.cpp:66
+0x5464
+	_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE	/build/names/names.cpp:66
+0x5468
+	_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE	/build/names/names.cpp:66
+0x546c
+	_ZN3app9make_pairEil	/build/names/names.cpp:69
+0x5470
+	_ZN3app9make_pairEil	/build/names/names.cpp:69
+0x5474
+	_ZN3app9make_pairEil	/build/names/names.cpp:69
+0x5478
+	_ZN3app9make_pairEil	/build/names/names.cpp:69
+0x547c
+	_ZN3app9make_pairEil	/build/names/names.cpp:69
+0x5480
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x5484
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x5488
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x548c
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x5490
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x5494
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x5498
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x549c
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x54a0
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x54a4
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x54a8
+	_ZN3app5applyEPFiiEi	/build/names/names.cpp:71
+0x54ac
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:77
+0x54b0
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:77
+0x54b4
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:77
+0x54b8
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:78
+0x54bc
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:79
+0x54c0
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:79
+0x54c4
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:79
+0x54c8
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:79
+0x54cc
+	_ZN3app11with_lambdaEi	/build/names/names.cpp:79
+0x54d0
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54d4
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54d8
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54dc
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54e0
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54e4
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54e8
+	_ZZN3app11with_lambdaEiENK3$_0clEi	/build/names/names.cpp:78
+0x54ec
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:83
+0x54f0
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:83
+0x54f4
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:83
+0x54f8
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:83
+0x54fc
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5500
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5504
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5508
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x550c
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5510
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5514
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5518
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x551c
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:0
+0x5520
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5524
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5528
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x552c
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5530
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5534
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5538
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x553c
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5540
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5544
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x5548
+	_ZN3app4wideEhawDsfde	/build/names/names.cpp:84
+0x554c
+	_ZN3app4leafEi	/build/names/names.cpp:88
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5550
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5554
+	_ZN3app4leafEi	/build/names/names.cpp:88
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5558
+	_ZN3app4leafEi	/build/names/names.cpp:88
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x555c
+	_ZN3app4leafEi	/build/names/names.cpp:89
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5560
+	_ZN3app4leafEi	/build/names/names.cpp:89
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5564
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5568
+	_ZN3app4leafEi	/build/names/names.cpp:89
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x556c
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5570
+	_ZN3app6middleEi	/build/names/names.cpp:92
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5574
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x5578
+	_ZN3app5outerEi	/build/names/names.cpp:94
+0x557c
+	_ZN3app12ends_in_callEv	/build/names/names.cpp:98
+0x5580
+	_ZN3app12ends_in_callEv	/build/names/names.cpp:98
+0x5584
+	_ZN3app12ends_in_callEv	/build/names/names.cpp:98
+0x5588
+	_ZN3app18after_ends_in_callEi	/build/names/names.cpp:100
+0x558c
+	_ZN3app18after_ends_in_callEi	/build/names/names.cpp:100
+0x5590
+	_ZN3app18after_ends_in_callEi	/build/names/names.cpp:100
+0x5594
+	_ZN3app18after_ends_in_callEi	/build/names/names.cpp:100
+0x5598
+	_ZN3app18after_ends_in_callEi	/build/names/names.cpp:100
+0x559c
+	c_entry	/build/names/names.cpp:106
+0x55a0
+	c_entry	/build/names/names.cpp:106
+0x55a4
+	c_entry	/build/names/names.cpp:106
+0x55a8
+	c_entry	/build/names/names.cpp:106
+0x55ac
+	c_entry	/build/names/names.cpp:106
+0x55b0
+	c_entry	/build/names/names.cpp:106
+0x55b4
+	c_entry	/build/names/names.cpp:106
+0x55b8
+	c_entry	/build/names/names.cpp:106
+0x55bc
+	c_entry	/build/names/names.cpp:106
+0x55c0
+	c_entry	/build/names/names.cpp:106
+0x55c4
+	c_entry	/build/names/names.cpp:107
+0x55c8
+	c_entry	/build/names/names.cpp:107
+0x55cc
+	c_entry	/build/names/names.cpp:107
+0x55d0
+	c_entry	/build/names/names.cpp:108
+0x55d4
+	c_entry	/build/names/names.cpp:108
+0x55d8
+	c_entry	/build/names/names.cpp:108
+0x55dc
+	c_entry	/build/names/names.cpp:109
+0x55e0
+	c_entry	/build/names/names.cpp:109
+0x55e4
+	c_entry	/build/names/names.cpp:109
+0x55e8
+	c_entry	/build/names/names.cpp:110
+0x55ec
+	c_entry	/build/names/names.cpp:111
+0x55f0
+	c_entry	/build/names/names.cpp:111
+0x55f4
+	c_entry	/build/names/names.cpp:0
+0x55f8
+	c_entry	/build/names/names.cpp:111
+0x55fc
+	c_entry	/build/names/names.cpp:111
+0x5600
+	c_entry	/build/names/names.cpp:111
+0x5604
+	c_entry	/build/names/names.cpp:0
+0x5608
+	c_entry	/build/names/names.cpp:111
+0x560c
+	c_entry	/build/names/names.cpp:0
+0x5610
+	c_entry	/build/names/names.cpp:112
+0x5614
+	c_entry	/build/names/names.cpp:112
+0x5618
+	c_entry	/build/names/names.cpp:112
+0x561c
+	c_entry	/build/names/names.cpp:112
+0x5620
+	c_entry	/build/names/names.cpp:112
+0x5624
+	c_entry	/build/names/names.cpp:112
+0x5628
+	c_entry	/build/names/names.cpp:112
+0x562c
+	c_entry	/build/names/names.cpp:112
+0x5630
+	c_entry	/build/names/names.cpp:112
+0x5634
+	c_entry	/build/names/names.cpp:112
+0x5638
+	c_entry	/build/names/names.cpp:113
+0x563c
+	c_entry	/build/names/names.cpp:112
+0x5640
+	c_entry	/build/names/names.cpp:114
+0x5644
+	c_entry	/build/names/names.cpp:113
+0x5648
+	c_entry	/build/names/names.cpp:114
+0x564c
+	c_entry	/build/names/names.cpp:114
+0x5650
+	c_entry	/build/names/names.cpp:117
+0x5654
+	c_entry	/build/names/names.cpp:117
+0x5658
+	c_entry	/build/names/names.cpp:117
+0x565c
+	c_entry	/build/names/names.cpp:116
+0x5660
+	c_entry	/build/names/names.cpp:117
+0x5664
+	c_entry	/build/names/names.cpp:117
+0x5668
+	c_entry	/build/names/names.cpp:117
+0x566c
+	c_entry	/build/names/names.cpp:117
+0x5670
+	c_entry	/build/names/names.cpp:117
+0x5674
+	c_entry	/build/names/names.cpp:117
+0x5678
+	c_entry	/build/names/names.cpp:118
+0x567c
+	c_entry	/build/names/names.cpp:118
+0x5680
+	c_entry	/build/names/names.cpp:118
+0x5684
+	c_entry	/build/names/names.cpp:118
+0x5688
+	c_entry	/build/names/names.cpp:0
+0x568c
+	c_entry	/build/names/names.cpp:118
+0x5690
+	c_entry	/build/names/names.cpp:118
+0x5694
+	c_entry	/build/names/names.cpp:0
+0x5698
+	c_entry	/build/names/names.cpp:119
+0x569c
+	c_entry	/build/names/names.cpp:119
+0x56a0
+	c_entry	/build/names/names.cpp:119
+0x56a4
+	c_entry	/build/names/names.cpp:118
+0x56a8
+	c_entry	/build/names/names.cpp:119
+0x56ac
+	c_entry	/build/names/names.cpp:119
+0x56b0
+	c_entry	/build/names/names.cpp:119
+0x56b4
+	c_entry	/build/names/names.cpp:119
+0x56b8
+	c_entry	/build/names/names.cpp:119
+0x56bc
+	c_entry	/build/names/names.cpp:119
+0x56c0
+	c_entry	/build/names/names.cpp:120
+0x56c4
+	c_entry	/build/names/names.cpp:120
+0x56c8
+	c_entry	/build/names/names.cpp:120
+0x56cc
+	c_entry	/build/names/names.cpp:120
+0x56d0
+	c_entry	/build/names/names.cpp:120
+0x56d4
+	c_entry	/build/names/names.cpp:120
+0x56d8
+	c_entry	/build/names/names.cpp:120
+0x56dc
+	c_entry	/build/names/names.cpp:120
+0x56e0
+	c_entry	/build/names/names.cpp:0
+0x56e4
+	c_entry	/build/names/names.cpp:0
+0x56e8
+	c_entry	/build/names/names.cpp:111
+0x56ec
+	c_entry	/build/names/names.cpp:120
+0x56f0
+	c_entry	/build/names/names.cpp:112
+0x56f4
+	c_entry	/build/names/names.cpp:120
+0x56f8
+	c_entry	/build/names/names.cpp:111
+0x56fc
+	c_entry	/build/names/names.cpp:118
+0x5700
+	c_entry	/build/names/names.cpp:112
+0x5704
+	c_entry	/build/names/names.cpp:117
+0x5708
+	c_entry	/build/names/names.cpp:114
+0x570c
+	c_entry	/build/names/names.cpp:112
+0x5710
+	c_entry	/build/names/names.cpp:117
+0x5714
+	c_entry	/build/names/names.cpp:112
+0x5718
+	c_entry	/build/names/names.cpp:118
+0x571c
+	c_entry	/build/names/names.cpp:111
+0x5720
+	c_entry	/build/names/names.cpp:119
+0x5724
+	c_entry	/build/names/names.cpp:120
+0x5728
+	c_entry	/build/names/names.cpp:0
+0x572c
+	c_entry	/build/names/names.cpp:121
+0x5730
+	c_entry	/build/names/names.cpp:121
+0x5734
+	c_entry	/build/names/names.cpp:124
+0x5738
+	c_entry	/build/names/names.cpp:124
+0x573c
+	c_entry	/build/names/names.cpp:124
+0x5740
+	c_entry	/build/names/names.cpp:124
+0x5744
+	c_entry	/build/names/names.cpp:124
+0x5748
+	c_entry	/build/names/names.cpp:124
+0x574c
+	c_entry	/build/names/names.cpp:124
+0x5750
+	c_entry	/build/names/names.cpp:124
+0x5754
+	c_entry	/build/names/names.cpp:124
+0x5758
+	c_entry	/build/names/names.cpp:124
+0x575c
+	c_entry	/build/names/names.cpp:124
+0x5760
+	c_entry	/build/names/names.cpp:124
+0x5764
+	c_entry	/build/names/names.cpp:124
+0x5768
+	c_entry	/build/names/names.cpp:124
+0x576c
+	c_entry	/build/names/names.cpp:122
+0x5770
+	c_entry	/build/names/names.cpp:0
+0x5774
+	c_entry	/build/names/names.cpp:0
+0x5778
+	c_entry	/build/names/names.cpp:0
+0x577c
+	c_entry	/build/names/names.cpp:124
+0x5780
+	c_entry	/build/names/names.cpp:124
+0x5784
+	c_entry	/build/names/names.cpp:124
+0x5788
+	c_entry	/build/names/names.cpp:124
+0x578c
+	c_entry	/build/names/names.cpp:0
+0x5790
+	c_entry	/build/names/names.cpp:0
+0x5794
+	_ZL11file_statici	/build/names/names.cpp:104
+0x5798
+	_ZL11file_statici	/build/names/names.cpp:104
+0x579c
+	_ZL11file_statici	/build/names/names.cpp:104
+0x57a0
+	_ZL11file_statici	/build/names/names.cpp:104
+0x57a4
+	_ZL11file_statici	/build/names/names.cpp:104
+0x57a8
+	_ZL11file_statici	/build/names/names.cpp:104
+0x57ac
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57b0
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57b4
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57b8
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57bc
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57c0
+	_ZN3app12_GLOBAL__N_16hiddenEi	/build/names/names.cpp:74
+0x57c4
+	_ZN3app5twiceIiEET_S1_	/build/names/names.cpp:56
+0x57c8
+	_ZN3app5twiceIiEET_S1_	/build/names/names.cpp:56
+0x57cc
+	_ZN3app5twiceIiEET_S1_	/build/names/names.cpp:56
+0x57d0
+	_ZN3app5twiceIiEET_S1_	/build/names/names.cpp:56
+0x57d4
+	_ZN3app5twiceIiEET_S1_	/build/names/names.cpp:56
+0x57d8
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57dc
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57e0
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57e4
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57e8
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57ec
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57f0
+	_ZN3app5twiceIdEET_S1_	/build/names/names.cpp:56
+0x57f4
+	_ZN3app10count_argsIJicdEEEiDpT_	/build/names/names.cpp:58
+0x57f8
+	_ZN3app10count_argsIJicdEEEiDpT_	/build/names/names.cpp:58
+0x57fc
+	_ZN3app10count_argsIJicdEEEiDpT_	/build/names/names.cpp:58
+0x5800
+	_ZN3app10count_argsIJicdEEEiDpT_	/build/names/names.cpp:58
+0x5804
+	_ZN3app10count_argsIJicdEEEiDpT_	/build/names/names.cpp:58
+0x5808
+	_ZNK3app3BoxIlE6unwrapEv	/build/names/names.cpp:62
+0x580c
+	_ZNK3app3BoxIlE6unwrapEv	/build/names/names.cpp:62
+0x5810
+	nodebug_helper	??:0
+0x5814
+	nodebug_helper	??:0
+0x5818
+	nodebug_helper	??:0
+0x581c
+	nodebug_helper	??:0
+0x5820
+	nodebug_helper	??:0
+0x5824
+	nodebug_helper	??:0
+0x5828
+	nodebug_abort	??:0
+0x582c
+	nodebug_abort	??:0
+0x5830
+	nodebug_abort	??:0
+0x5834
+	nodebug_abort	??:0
+0x5838
+	nodebug_abort	??:0
+0x583c
+	nodebug_abort	??:0

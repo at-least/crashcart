@@ -1,0 +1,12 @@
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+com.android.tools.r8.BaseCommand$Builder -> foo.bar:
+    1:1:void inlinee(java.util.Collection):0:0 -> inlinee$synthetic
+    1:1:void inlinee$synthetic(java.util.Collection):0:0 -> inlinee$synthetic
+    2:2:void inlinee(java.util.Collection):206:206 -> inlinee$synthetic
+    2:2:void inlinee$synthetic(java.util.Collection):0:0 -> inlinee$synthetic
+      # {"id":"com.android.tools.r8.synthesized"}
+    4:4:void inlinee(java.util.Collection):208:208 -> inlinee$synthetic
+    4:4:void inlinee$synthetic(java.util.Collection):0 -> inlinee$synthetic
+    7:7:void error(origin.Origin,java.lang.Throwable):363:363 -> inlinee$synthetic
+    7:7:void inlinee(java.util.Collection):210 -> inlinee$synthetic
+    7:7:void inlinee$synthetic(java.util.Collection):0:0 -> inlinee$synthetic

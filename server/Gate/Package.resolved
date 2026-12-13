@@ -1,0 +1,24 @@
+{
+  "originHash" : "0b0405f546d5c9d64c271d80449b6911e626c8c42970e17c56a954e5aba4d547",
+  "pins" : [
+    {
+      "identity" : "onerpc",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/at-least/OneRPC.git",
+      "state" : {
+        "revision" : "aa8e49ddda32f299c36bd233b345914a9a273120",
+        "version" : "0.5.1"
+      }
+    },
+    {
+      "identity" : "swift-syntax",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/swiftlang/swift-syntax.git",
+      "state" : {
+        "revision" : "050f1a346fbbac0ca2cfb15a95274f7bd1cf0ccf",
+        "version" : "604.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

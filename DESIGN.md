@@ -1,0 +1,47 @@
+# crashcart
+
+For agents. crashcart is a post-deploy verifier for iOS and Android apps: after every deploy it answers "did this
+release break anything", and hands each answer to a coding agent as a unit of work. Agents are its users; a person is
+told only what no agent can act on.
+
+server/SPEC.md is the server's design: the concepts and their names, the API, the data, the rules and why each is what
+it is. This file holds what is beside the server: how an app is set up to send what the rules read, and what the
+platforms were seen to do. A constant's value, a route or a flag is read in code, never here; when this file and the
+code disagree, the code is right and this file is the bug.
+
+No SDK, service or wire format of Sentry's is used, in an app, in CI or here (the open-source code symbolication is
+ported from is in THIRD_PARTY_NOTICES.md).
+
+## An app's setup
+
+An agent configuring an app follows this; `crashcart-admin project create` prints the calls with the project's key.
+
+- The app starts crashcart's SDK once, first thing at launch. It takes the SDK at a tag of this repository
+  (`v<major>.<minor>.<patch>`, one tag for both platforms), fetched by git and pinned in the app's repository:
+  `sdk/android`, a Gradle source dependency `crashcart:crashcart-sdk:<tag>` (how is in its build.gradle), and
+  `sdk/swift`, a Swift package which the root Package.swift exposes as a remote package.
+- The release step runs in the job that builds a release, from the checkout it was built from: each symbol file, then
+  the release (`e2e/android/release.sh` is a whole one). `version` and `build` are what the SDK reads from the build; a
+  second spelling is a release nothing reports.
+- The release step registers the release with the commits the build holds, its own first: the commit is what reported
+  data cannot carry, and fixes are matched by it. A shallow checkout leaves the range unknown.
+- An error the app caught is a line at ERROR, read with `logs`, and opens no finding.
+- crashcart takes the platform's report as correct and runs nothing beside it,
+  and it reaches as far back as the platform's own reporting: a collector of its own for an older system is not one a
+  project this size keeps stable.
+
+### Android
+
+- Symbol files: `app/build/outputs/mapping/release/mapping.txt`, and each unstripped library under
+  `app/build/intermediates/merged_native_libs/release/`, for an app that has any.
+- An app adds nothing to its build for crashcart: R8 names each build itself (seen with R8 9.4.14). A uuid a Gradle
+  task writes into an asset was rejected for that. R8 rules with `-renamesourcefileattribute` remove the map id, and
+  the app's Java crashes then find no mapping.
+- A process has one state summary (`setProcessStateSummary`), where the SDK plants the release: an app that sets its
+  own loses the release of its exit records.
+
+### iOS
+
+- Symbol files: `DEBUG_INFORMATION_FORMAT = dwarf-with-dsym` for Release, and each file under the archive's
+  `dSYMs/*.dSYM/Contents/Resources/DWARF/`. A vendor's binary framework may ship no dSYM, and is found at a crash only.
+- MetricKit needs a device: a simulator delivers no payload (what was measured is in server/SPEC.md section 2).

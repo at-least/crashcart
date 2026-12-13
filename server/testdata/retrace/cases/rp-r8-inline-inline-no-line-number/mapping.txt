@@ -1,0 +1,10 @@
+com.android.tools.r8.naming.retrace.Main -> com.android.tools.r8.naming.retrace.Main:
+    1:1:void method1(java.lang.String):0:0 -> main
+    1:1:void main(java.lang.String[]):0 -> main
+    2:2:void method2(int):0:0 -> main
+    2:2:void method1(java.lang.String):0 -> main
+    2:2:void main(java.lang.String[]):0 -> main
+    3:3:void method3(long):0:0 -> main
+    3:3:void method2(int):0 -> main
+    3:3:void method1(java.lang.String):0 -> main
+    3:3:void main(java.lang.String[]):0 -> main

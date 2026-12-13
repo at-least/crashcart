@@ -1,0 +1,2 @@
+	at some.Class.cancel(Class.java)
+	<OR> at some.Class.select(Class.java)

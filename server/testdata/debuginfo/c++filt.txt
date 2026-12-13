@@ -1,0 +1,33 @@
+# GNU c++filt (GNU Binutils) 2.46: a name, an arrow and the answer a line
+c_entry ---> c_entry
+main ---> main
+nodebug_abort ---> nodebug_abort
+nodebug_helper ---> nodebug_helper
+_ZL11file_statici ---> file_static(int)
+_ZN3app10count_argsIJicdEEEiDpT_ ---> int app::count_args<int, char, double>(int, char, double)
+_ZN3app11take_stringERKNSt3__112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE ---> app::take_string(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&, std::__1::vector<int, std::__1::allocator<int> >*)
+_ZN3app11take_stringERKNSt6__ndk112basic_stringIcNS0_11char_traitsIcEENS0_9allocatorIcEEEEPNS0_6vectorIiNS4_IiEEEE ---> app::take_string(std::__ndk1::basic_string<char, std::__ndk1::char_traits<char>, std::__ndk1::allocator<char> > const&, std::__ndk1::vector<int, std::__ndk1::allocator<int> >*)
+_ZN3app11with_lambdaEi ---> app::with_lambda(int)
+_ZN3app12ends_in_callEv ---> app::ends_in_call()
+_ZN3app12_GLOBAL__N_16hiddenEi ---> app::(anonymous namespace)::hidden(int)
+_ZN3app18after_ends_in_callEi ---> app::after_ends_in_call(int)
+_ZN3app4leafEi ---> app::leaf(int)
+_ZN3app4wideEhawDsfde ---> app::wide(unsigned char, signed char, wchar_t, char16_t, float, double, long double)
+_ZN3app5applyEPFiiEi ---> app::apply(int (*)(int), int)
+_ZN3app5outerEi ---> app::outer(int)
+_ZN3app5twiceIdEET_S1_ ---> double app::twice<double>(double)
+_ZN3app5twiceIiEET_S1_ ---> int app::twice<int>(int)
+_ZN3app6middleEi ---> app::middle(int)
+_ZN3app6Widget4drawEv ---> app::Widget::draw()
+_ZN3app6Widget5countEv ---> app::Widget::count()
+_ZN3app6WidgetC1Ei ---> app::Widget::Widget(int)
+_ZN3app6WidgetC2Ei ---> app::Widget::Widget(int)
+_ZN3app6WidgetD0Ev ---> app::Widget::~Widget()
+_ZN3app6WidgetD1Ev ---> app::Widget::~Widget()
+_ZN3app6WidgetD2Ev ---> app::Widget::~Widget()
+_ZN3app6WidgetpLERKS0_ ---> app::Widget::operator+=(app::Widget const&)
+_ZN3app9make_pairEil ---> app::make_pair(int, long)
+_ZNK3app3BoxIlE6unwrapEv ---> app::Box<long>::unwrap() const
+_ZNK3app6Widget3getEv ---> app::Widget::get() const
+_ZNK3app6WidgeteqERKS0_ ---> app::Widget::operator==(app::Widget const&) const
+_ZZN3app11with_lambdaEiENK3$_0clEi ---> app::with_lambda(int)::$_0::operator()(int) const

@@ -1,0 +1,5 @@
+java.io.IOException: message
+	at a.a(SourceFile:2)
+	at a.a(Unknown Source)
+	at b.a(SourceFile:27)
+	at b.a(Unknown Source)

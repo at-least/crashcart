@@ -1,0 +1,70 @@
+import CrashcartSDK
+import MetricKit
+import SwiftUI
+
+/// Saves each diagnostic payload MetricKit delivers to Documents, and crashes as its launch argument says:
+/// `recurse` (unbounded recursion), `null` (a write through null), or nothing (only receive).
+@main struct MXProbe: App {
+  init() {
+    // nothing listens there: the probe takes the SDK as an app does, and reads MetricKit itself
+    Crashcart.start(url: URL(string: "https://127.0.0.1:9")!, key: "probe")
+    MXMetricManager.shared.add(Saver.shared)
+    for payload in MXMetricManager.shared.pastDiagnosticPayloads {
+      Saver.save(payload, prefix: "past")
+    }
+    let mode = CommandLine.arguments.dropFirst().first ?? ""
+    Saver.note("launch mode=\(mode)")
+    DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+      switch mode {
+      case "recurse": print(recurse(0))
+      case "null": writeThroughNull()
+      default: break
+      }
+    }
+  }
+
+  var body: some Scene {
+    WindowGroup { Text("mxprobe") }
+  }
+}
+
+final class Saver: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
+  static let shared = Saver()
+  static let documents = URL.documentsDirectory
+
+  func didReceive(_ payloads: [MXDiagnosticPayload]) {
+    for payload in payloads { Saver.save(payload, prefix: "live") }
+  }
+
+  static func save(_ payload: MXDiagnosticPayload, prefix: String) {
+    let name = "\(prefix)-\(Int(Date().timeIntervalSince1970 * 1000))-\(UUID().uuidString.prefix(8)).json"
+    try? payload.jsonRepresentation().write(to: documents.appending(path: name))
+    note("saved \(name)")
+  }
+
+  static func note(_ line: String) {
+    let file = documents.appending(path: "notes.txt")
+    let text = "\(Date()) \(line)\n"
+    if let handle = try? FileHandle(forWritingTo: file) {
+      handle.seekToEndOfFile()
+      handle.write(Data(text.utf8))
+      try? handle.close()
+    } else {
+      try? Data(text.utf8).write(to: file)
+    }
+  }
+}
+
+// unoptimized: the optimizer turned the recursion into a loop that spun until the CPU limit killed it
+@_optimize(none) @inline(never) func recurse(_ depth: Int) -> Int {
+  var frame = (depth, depth &+ 1, depth &+ 2, depth &+ 3)
+  let size = withUnsafeMutableBytes(of: &frame) { $0.count }
+  // the addition after the call keeps it from being a tail call
+  return recurse(depth &+ 1) &+ size &+ frame.0
+}
+
+@inline(never) func writeThroughNull() {
+  // page zero is unmapped: a write to address 8 is EXC_BAD_ACCESS, as a field of a null object is
+  let pointer = UnsafeMutablePointer<Int>(bitPattern: 8 &+ Int(ProcessInfo.processInfo.processIdentifier & 0))!
+  pointer.pointee = 1
+}

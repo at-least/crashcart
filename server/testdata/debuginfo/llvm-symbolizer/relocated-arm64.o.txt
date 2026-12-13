@@ -1,0 +1,41 @@
+# llvm-symbolizer of the Android NDK 29.0.14206865 (21.0.0) on relocated-arm64.o
+0x0
+	square	/build/names/relocated.c:3
+	sum_of_squares	/build/names/relocated.c:5
+0x4
+	sum_of_squares	/build/names/relocated.c:5
+0x8
+	sum_of_squares	/build/names/relocated.c:5
+0xc
+	square	/build/names/relocated.c:3
+	cube	/build/names/relocated.c:7
+0x10
+	cube	/build/names/relocated.c:7
+0x14
+	cube	/build/names/relocated.c:7
+0x18
+	relocated_entry	/build/names/relocated.c:9
+0x1c
+	relocated_entry	/build/names/relocated.c:9
+0x20
+	relocated_entry	/build/names/relocated.c:9
+0x24
+	relocated_entry	/build/names/relocated.c:9
+0x28
+	relocated_entry	/build/names/relocated.c:9
+0x2c
+	relocated_entry	/build/names/relocated.c:9
+0x30
+	relocated_entry	/build/names/relocated.c:9
+0x34
+	relocated_entry	/build/names/relocated.c:9
+0x38
+	relocated_entry	/build/names/relocated.c:9
+0x3c
+	relocated_entry	/build/names/relocated.c:9
+0x40
+	relocated_entry	/build/names/relocated.c:9
+0x44
+	relocated_entry	/build/names/relocated.c:9
+0x48
+	relocated_entry	/build/names/relocated.c:9

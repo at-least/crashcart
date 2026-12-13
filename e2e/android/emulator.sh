@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Starts (or reuses) crashcart's emulator and prints its adb serial on stdout.
+# Progress goes to stderr. Android is built and tested on lab: a headless
+# google_apis image of the host's own architecture, under KVM.
+#
+# The port is crashcart's alone; adb lists it as
+# emulator-5580. Not `adb connect host:port`: AGP's connectedAndroidTest
+# mishandles a network serial. -read-only: an unclean stop otherwise leaves
+# *.avd/*.lock behind, and every later start dies with "Running multiple
+# emulators with the same AVD".
+set -euo pipefail
+
+sdk="${ANDROID_HOME:-$HOME/Android/sdk}"
+adb="$sdk/platform-tools/adb"
+port=5580
+serial="emulator-$port"
+avd=crashcart-api34
+case "$(uname -m)" in
+  x86_64) abi=x86_64 ;;
+  aarch64 | arm64) abi=arm64-v8a ;;
+  *) echo "no Android system image for $(uname -m)" >&2; exit 1 ;;
+esac
+image="system-images;android-34;google_apis;$abi"
+
+[ -d "$sdk/system-images/android-34/google_apis/$abi" ] \
+  || "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" >&2
+"$sdk/emulator/emulator" -list-avds | grep -x "$avd" >/dev/null \
+  || echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "$avd" -k "$image" -d pixel_6 >&2
+
+booted() { [ "$("$adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+if ! booted; then
+  log="${TMPDIR:-/tmp}/crashcart-emulator.log"
+  echo "starting $avd as $serial (log: $log)" >&2
+  nohup "$sdk/emulator/emulator" -avd "$avd" -read-only -port "$port" -no-window -no-audio \
+    -no-boot-anim -no-snapshot -memory 3072 -cores 4 >"$log" 2>&1 &
+  emu=$!
+  for _ in $(seq 150); do
+    kill -0 "$emu" 2>/dev/null || { tail -20 "$log" >&2; echo "$avd exited during boot" >&2; exit 1; }
+    booted && break
+    sleep 2
+  done
+  booted || { echo "$avd did not boot in 300 s (log: $log)" >&2; exit 1; }
+fi
+# a booted emulator-5580 proves nothing: whatever else listens on the adb
+# port (an SSH tunnel left on it) answers as one
+running_avd="$("$adb" -s "$serial" emu avd name 2>/dev/null | head -1 | tr -d '\r')"
+[ "$running_avd" = "$avd" ] || { echo "$serial is not $avd (it reports \"$running_avd\")" >&2; exit 1; }
+# an AVD made for another architecture keeps its name: it is the wrong one
+running_abi="$("$adb" -s "$serial" shell getprop ro.product.cpu.abi | tr -d '\r')"
+[ "$running_abi" = "$abi" ] || { echo "$avd runs $running_abi, not this host's $abi: avdmanager delete avd -n $avd" >&2; exit 1; }
+echo "$serial"

@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at example.Foo.lambda$main$0(Foo.java:225)
+	at example.Foo.runIt(Foo.java:218)
+	at example.Foo.main(Foo.java:223)
+	at example.Main.main(Main.java:123)

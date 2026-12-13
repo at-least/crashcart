@@ -1,0 +1,16 @@
+com.android.tools.r8.retrace.Retrace -> com.android.tools.r8.retrace.Retrace:
+    boolean $assertionsDisabled -> a
+    1:5:void <clinit>():34:38 -> <clinit>
+    1:1:void <init>():35:35 -> <init>
+com.android.tools.r8.retrace.RetraceCore$StackTraceNode -> com.android.tools.r8.retrace.h:
+    java.util.List lines -> a
+    boolean $assertionsDisabled -> b
+    1:1:void <clinit>():24:24 -> <clinit>
+    1:4:void <init>(java.util.List):28:31 -> <init>
+com.android.tools.r8.retrace.RetraceCore -> com.android.tools.r8.retrace.f:
+    1:3:com.android.tools.r8.retrace.RetraceCore$RetraceResult retrace():106:108 -> a
+    4:7:void retraceLine(java.util.List,int,java.util.List):112:115 -> a
+    8:8:void retraceLine(java.util.List,int,java.util.List):115 -> a
+    47:50:void retraceLine(java.util.List,int,java.util.List):116:119 -> a
+com.android.tools.r8.retrace.Retrace -> com.android.tools.r8.retrace.Retrace:
+    1:9:void run(com.android.tools.r8.retrace.RetraceCommand):112:120 -> run

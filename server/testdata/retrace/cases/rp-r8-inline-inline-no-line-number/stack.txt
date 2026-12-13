@@ -1,0 +1,2 @@
+java.lang.NullPointerException: message
+	at com.android.tools.r8.naming.retrace.Main.main(SourceFile:3)

@@ -1,0 +1,2 @@
+java.lang.RuntimeException: message
+	at com.android.tools.r8.BaseCommand$Builder.inlinee(BaseCommand.java:206)

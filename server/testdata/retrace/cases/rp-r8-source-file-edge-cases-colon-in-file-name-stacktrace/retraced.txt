@@ -1,0 +1,2 @@
+	at some.Class.strawberry(Class.kt:99)
+	at some.Class.passionFruit(Class.kt:121)

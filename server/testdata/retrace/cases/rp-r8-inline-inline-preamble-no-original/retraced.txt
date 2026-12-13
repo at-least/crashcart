@@ -1,0 +1,3 @@
+	at some.Class.caller(Class.java:10)
+	at some.Class.inlined(Class.java:21)
+	at some.Class.caller(Class.java:11)

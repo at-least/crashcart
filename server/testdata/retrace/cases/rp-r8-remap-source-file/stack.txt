@@ -1,0 +1,8 @@
+java.lang.Exception: message
+	at a.a.a(SourceFile:12)
+	at io.wzieba.r8fullmoderenamessources.MainActivity.b(SourceFile:6)
+	at io.wzieba.r8fullmoderenamessources.MainActivity.a(SourceFile:1)
+	at a.c.onClick(SourceFile:1)
+	at android.view.View.performClick(View.java:7659)
+	at android.view.View.performClickInternal(View.java:7636)
+	at android.view.View.-$$Nest$mperformClickInternal(Unknown Source:0)

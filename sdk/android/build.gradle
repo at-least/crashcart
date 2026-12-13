@@ -1,0 +1,55 @@
+// An app takes the SDK at a tag of this repository, as a Gradle source dependency
+// (its settings.gradle: sourceControl { gitRepository(<this repository's git URL>) {
+// producesModule('crashcart:crashcart-sdk'); rootDir = 'sdk/android' } }), and depends on
+// 'crashcart:crashcart-sdk:<tag>': the group is set here and the module is rootProject.name.
+// A source dependency is an included build; with AGP 9.4.0, Gradle 9.7.1 and the configuration
+// cache on it builds and the cache is reused. AGP 9 compiles Kotlin itself: no kotlin-android
+// plugin. kotlinx.serialization's compiler plugin writes the encoders of the API's types (Api.generated.kt).
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.plugin.serialization'
+}
+
+group = 'crashcart'
+
+android {
+    namespace 'crashcart.sdk'
+    compileSdk = 37
+    defaultConfig {
+        minSdk 24
+    }
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(17)
+        }
+    }
+}
+
+dependencies {
+    // the SDK's one dependency, Kotlin's own serialization, which depends on the Kotlin standard library alone
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0'
+    testImplementation 'junit:junit:4.13.2'
+}
+
+kotlin {
+    // every public declaration says it is public and its type: an app calls only what was written to be called
+    explicitApi()
+    // scripts/kotlin-gate.sh builds with -Pcrashcart.gate. An app compiles these sources too (a source dependency,
+    // or e2e/android's module), and a warning a later Kotlin or AGP adds must not fail its build.
+    if (providers.gradleProperty('crashcart.gate').isPresent()) {
+        compilerOptions {
+            allWarningsAsErrors = true
+            extraWarnings = true
+        }
+    }
+}
+
+// scripts/kotlin-gate.sh runs gradlew -q, which names no failed test by itself
+tasks.withType(Test).configureEach {
+    testLogging {
+        quiet {
+            events 'failed'
+            exceptionFormat = 'full'
+        }
+    }
+}

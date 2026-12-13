@@ -1,0 +1,3 @@
+	at io.sentry.samples.instrumentation.ui.TestSourceContext.test2(TestSourceContext.java:10)
+	at io.sentry.samples.instrumentation.ui.TestSourceContext.test(TestSourceContext.java:6)
+	at io.sentry.samples.instrumentation.ui.EditActivity.onCreate$lambda$1(EditActivity.java:38)

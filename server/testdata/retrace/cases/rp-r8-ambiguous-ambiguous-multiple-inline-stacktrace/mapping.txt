@@ -1,0 +1,6 @@
+com.android.tools.r8.Internal -> com.android.tools.r8.Internal:
+    10:10:void some.inlinee1(int):10:10 -> zza
+    10:10:void foo(int):10 -> zza
+    11:12:void foo(int):11:12 -> zza
+    10:10:void some.inlinee2(int, int):20:20 -> zza
+    10:10:void foo(int, int):42 -> zza

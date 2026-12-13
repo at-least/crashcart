@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at a.b.a(Unknown Source:4)
+	at a.a.b(a.java:3)
+	at a.a.c(a.java:2)
+	at example.Main.main(Main.java:1)

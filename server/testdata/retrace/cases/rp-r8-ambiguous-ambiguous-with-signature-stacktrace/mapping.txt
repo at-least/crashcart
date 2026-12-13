@@ -1,0 +1,5 @@
+com.android.tools.r8.Internal -> com.android.tools.r8.Internal:
+    10:10:void foo(int):10:10 -> zza
+    11:11:void foo(int, int):11:11 -> zza
+    12:12:void foo(int, boolean):12:12 -> zza
+    13:13:boolean foo(int, int):13:13 -> zza

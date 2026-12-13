@@ -1,0 +1,161 @@
+import CrashcartHarness
+import CrashcartWire
+import Foundation
+import Testing
+
+@Test func everyRouteAnswersTheErrorShape() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let ci = try await createToken(server, "release-step", scope: "ci")
+    let agent = try await createToken(server, "daily-agent")
+    func bearer(_ secret: String) -> [(name: String, value: String)] {
+      [(name: "Authorization", value: "Bearer \(secret)")]
+    }
+    let cases: [(RequestMethod, String, [(name: String, value: String)], Data?, Int, String)] = [
+      (.get, "/nowhere", [], nil, 404, "NOT_FOUND"),
+      (.post, "/health", [], nil, 405, "METHOD_NOT_ALLOWED"),
+      (.get, "/v1/SendBatch", [], nil, 405, "METHOD_NOT_ALLOWED"),
+      (.post, "/v1/SendBatch", [], Data("{}".utf8), 401, "NOT_AUTHORIZED"),
+      (.post, "/v1/SendBatch", bearer("not-a-key"), Data("{}".utf8), 401, "NOT_AUTHORIZED"),
+      (.post, "/v1/SendBatch", bearer(key), Data("{".utf8), 400, "PARAMETER_ERROR.INVALID"),
+      (
+        .post, "/v1/SendBatch", bearer(key) + [(name: "Content-Encoding", value: "br")],
+        Data("{}".utf8),
+        415, "UNSUPPORTED_MEDIA_TYPE"
+      ),
+      (.get, "/api/v1/projects", [], nil, 401, "NOT_AUTHORIZED"),
+      (.get, "/api/v1/projects", bearer(ci), nil, 403, "FORBIDDEN_ERROR"),
+      (.post, "/api/v1/projects", bearer(agent), nil, 405, "METHOD_NOT_ALLOWED"),
+      (
+        .get, "/api/v1/logs?project=shop&color=red", bearer(agent), nil, 400,
+        "PARAMETER_ERROR.ILLEGAL"
+      ),
+      (
+        .get, "/api/v1/logs?project=shop&from_ms=soon", bearer(agent), nil, 400,
+        "PARAMETER_ERROR.INVALID"
+      ),
+      (
+        .get, "/api/v1/logs?project=shop&to_ms=1000", bearer(agent), nil, 400,
+        "PARAMETER_ERROR.OUT_OF_RETENTION"
+      ),
+      (.get, "/api/v1/logs?project=nosuch", bearer(agent), nil, 404, "NOT_FOUND"),
+      (.post, "/mcp", [], Data("{}".utf8), 401, "NOT_AUTHORIZED"),
+      (.get, "/api/v1/symbols?project=shop", bearer(ci), nil, 405, "METHOD_NOT_ALLOWED"),
+      (.post, "/api/v1/symbols?project=shop", [], Data(), 401, "NOT_AUTHORIZED"),
+      (.post, "/api/v1/symbols?project=shop", bearer(agent), Data(), 403, "FORBIDDEN_ERROR"),
+      (.post, "/api/v1/symbols", bearer(ci), Data(), 400, "PARAMETER_ERROR.REQUIRED"),
+      (.post, "/api/v1/symbols?project=nosuch", bearer(ci), Data(), 404, "NOT_FOUND"),
+      (
+        .post, "/api/v1/symbols?project=shop", bearer(ci), Data("x".utf8), 400,
+        "PARAMETER_ERROR.INVALID"
+      ),
+    ]
+    for (method, path, headers, body, status, code) in cases {
+      let response = try await server.send(method, path, headers: headers, body: body)
+      #expect(response.status == status, "\(method) \(path)")
+      #expect(response.header("Content-Type") == "application/json", "\(method) \(path)")
+      let items = try errors(response.body)
+      #expect(items.map(\.code) == [code], "\(method) \(path)")
+      #expect(items.map(\.status) == [String(status)], "\(method) \(path)")
+      let unworded = items.filter { $0.title.isEmpty || $0.detail.isEmpty }
+      #expect(unworded.isEmpty, "\(method) \(path)")
+    }
+  }
+}
+
+@Test func aMissingParameterIsRequiredOnEveryPath() async throws {
+  try await withServer { server in
+    let token = try await createToken(server, "daily-agent")
+    let http = try await server.send(
+      .get, "/api/v1/logs", headers: [(name: "Authorization", value: "Bearer \(token)")])
+    #expect(http.status == 400)
+    let cli = try await server.run(["logs"], environment: ["CRASHCART_TOKEN=\(token)"])
+    #expect(cli.end == .exited(2))
+    let mcp = try await mcpCall(
+      server, token: token, #"{"name":"logs","arguments":{"project":"  "}}"#)
+    #expect(mcp.isError)
+    for body in [http.body, Data(cli.stdout.utf8), Data(mcp.text.utf8)] {
+      let refusal = try errors(body)
+      #expect(refusal.map(\.code) == ["PARAMETER_ERROR.REQUIRED"])
+      #expect(refusal.map(\.source) == [ErrorItem.Source(parameter: "project")])
+      #expect(refusal.first?.detail.hasPrefix("logs: project is required") == true)
+    }
+  }
+}
+
+@Test func mcpKeepsNumbersAsWritten() async throws {
+  try await withServer { server in
+    _ = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let call = try await mcpCall(
+      server, token: token,
+      #"{"name":"logs","arguments":{"project":"shop","from_ms":1000000,"to_ms":9007199254740993}}"#)
+    #expect(!call.isError, "\(call.text)")
+    #expect(call.text.contains(#""from_ms":1000000,"#))
+    #expect(call.text.contains(#""to_ms":9007199254740993}"#))
+    let about = try answer(call.text).about
+    #expect(about.fromMs == 1_000_000)
+    #expect(about.toMs == 9_007_199_254_740_993)
+    #expect(about.noData)
+    #expect(about.partialFromMs != nil)
+  }
+}
+
+@Test func everyToolCallIsCounted() async throws {
+  try await withServer { server in
+    _ = try await createProject(server, "shop")
+    let cli = try await createToken(server, "cli-agent")
+    let mcp = try await createToken(server, "mcp-agent")
+    #expect(
+      try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(cli)"]).end == .exited(0))
+    #expect(
+      try await server.run(["logs"], environment: ["CRASHCART_TOKEN=\(cli)"]).end == .exited(2))
+    let call = try await mcpCall(
+      server, token: mcp, #"{"name":"logs","arguments":{"project":"shop"}}"#)
+    #expect(!call.isError)
+    let counts = try await server.run(["tool-calls"])
+    #expect(counts.end == .exited(0))
+    #expect(
+      counts.stdout
+        == "attention  0\nbrief  0\ndeploys  0\ndismiss  0\nescalate  0\nevent  0\nevents  0\nfindings  0\nfix  0\ngroups  0\n"
+        + "logs  2  (cli-agent 1, mcp-agent 1)\nnote  0\n"
+        + "projects  1  (cli-agent 1)\nreopen  0\ntimeline  0\n")
+    let outcomes = try server.journal().filter { $0.contains(#""msg":"tool""#) }
+    #expect(outcomes.count == 3)
+    let required = outcomes.filter { $0.contains(#""outcome":"PARAMETER_ERROR.REQUIRED""#) }
+    #expect(!required.isEmpty)
+  }
+}
+
+@Test func logsPageWithoutRepeatingLinesOfOneMillisecond() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let at = nowMilliseconds - 1_000
+    let lines = (0..<600).map { log(at, .info, "\($0)") }
+    #expect(try await sendBatch(server, key: key, makeBatch(logs: lines)).status == 200)
+    struct Page: Decodable {
+      struct About: Decodable { var cut: String? }
+      struct Row: Decodable {
+        var untrustedMessage: String
+        enum CodingKeys: String, CodingKey { case untrustedMessage = "untrusted_message" }
+      }
+      var about: About
+      var rows: [Row]
+    }
+    let first = try await server.run(
+      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+    let page = try JSONDecoder().decode(Page.self, from: Data(first.stdout.utf8))
+    #expect(page.rows.count == 500)
+    #expect(
+      page.about.cut?.hasSuffix("ask again with from_ms \(at) and skip 500") == true,
+      "\(page.about)")
+    let second = try await server.run(
+      ["logs", "--project", "shop", "--from_ms", String(at), "--skip", "500"],
+      environment: ["CRASHCART_TOKEN=\(token)"])
+    let next = try JSONDecoder().decode(Page.self, from: Data(second.stdout.utf8))
+    #expect(next.about.cut == nil)
+    let messages = (page.rows + next.rows).map(\.untrustedMessage)
+    #expect(messages == (0..<600).map(String.init))
+  }
+}

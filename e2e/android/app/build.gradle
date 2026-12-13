@@ -1,0 +1,38 @@
+// The app AcceptanceTests' anAndroidAppsCrashesAreBriefedWithTheirFrames
+// crashes. Built as an app's release is (crashcart's SDK, R8), so
+// the test exercises what a shipped app sends.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'app.crashcart.e2e'
+    compileSdk = 37
+    ndkVersion = '29.0.14206865'
+
+    defaultConfig {
+        applicationId 'app.crashcart.e2e'
+        minSdk 24
+        targetSdk 37
+        versionCode 1
+        versionName '1.0'
+        // the emulator's ABI, which the test reads from it (server/Tests/AcceptanceTests/AndroidEndToEndTests.swift)
+        ndk { abiFilters providers.gradleProperty('abi').get() }
+    }
+    // ndk-build, not CMake: which is a package of its own in the Android SDK that nothing else here needs
+    externalNativeBuild {
+        ndkBuild { path 'src/main/jni/Android.mk' }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // installable without a release key
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+dependencies {
+    implementation project(':crashcart-sdk')
+}

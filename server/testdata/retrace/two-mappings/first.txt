@@ -1,0 +1,16 @@
+# compiler: R8
+# {"id":"com.android.tools.r8.mapping","version":"2.2"}
+com.example.Shop -> a:
+# {"id":"sourceFile","fileName":"Shop.kt"}
+    1:3:void checkout(java.lang.String):20:22 -> a
+    4:4:void lambda$checkout$0(java.lang.String):30:30 -> a
+    # {"id":"com.android.tools.r8.synthesized"}
+    5:5:void pay():40:40 -> b
+    void bridge() -> c
+    # {"id":"com.android.tools.r8.synthesized"}
+com.example.Shop$Cart -> a$a:
+    1:1:int count():50:50 -> a
+Root -> b:
+    1:1:void run():7:7 -> a
+com.example.Overlap -> c:
+    1:1:void first():1:1 -> a

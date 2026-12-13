@@ -1,0 +1,3 @@
+java.lang.NullPointerException: message
+	at A.a(SourceFile:1)
+	at A.main(SourceFile:1)

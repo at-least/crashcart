@@ -1,0 +1,10 @@
+# {"id":"com.android.tools.r8.mapping","version":"1.0"}
+example.Main -> example.Main:
+    1:1:void main(java.lang.String[]):123 -> main
+example.Foo -> a.a:
+    3:3:void runIt():218 -> b
+    2:2:void main():223 -> c
+example.Foo$$ExternalSyntheticLambda0 -> a.b:
+    4:4:void example.Foo.lambda$main$0():225 -> a
+    4:4:void run(example.Foo):0 -> a
+      # {"id":"com.android.tools.r8.synthesized"}

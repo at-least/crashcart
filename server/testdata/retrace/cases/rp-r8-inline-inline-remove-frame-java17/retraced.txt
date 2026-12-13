@@ -1,0 +1,4 @@
+java.lang.NullPointerException: message
+	at foo.Class.caller(Class.java:97)
+	at foo.Class.outerCaller(Class.java:107)
+	at foo.Class.main(Class.java:111)

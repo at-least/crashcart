@@ -1,0 +1,3 @@
+	at com.example.Main.foo(Main.java:10)
+	at com.example.Main.bar(Main.java:20)
+	at com.example.Main.foo(Main.java:11)

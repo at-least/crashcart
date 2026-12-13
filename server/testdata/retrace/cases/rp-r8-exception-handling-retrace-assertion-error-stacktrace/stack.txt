@@ -1,0 +1,6 @@
+java.lang.AssertionError: message
+	at com.android.tools.r8.retrace.h.<init>(SourceFile:4)
+	at com.android.tools.r8.retrace.f.a(SourceFile:48)
+	at com.android.tools.r8.retrace.f.a(SourceFile:2)
+	at com.android.tools.r8.retrace.Retrace.run(SourceFile:5)
+	at com.android.tools.r8.retrace.RetraceTests.testNullLineTrace(RetraceTests.java:73)

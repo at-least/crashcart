@@ -1,0 +1,10 @@
+# {"id":"com.android.tools.r8.mapping","version":"2.0"}
+outline.Class -> a:
+    1:2:int outline():0 -> a
+# {"id":"com.android.tools.r8.outline"}
+some.Class -> b:
+    1:1:void foo.bar.Baz.qux():42:42 -> s
+    4:5:int foo.bar.baz.outlineCaller(int):98:99 -> s
+    4:5:int outlineCaller(int):24 -> s
+    27:27:int outlineCaller(int):0:0 -> s
+# {"id":"com.android.tools.r8.outlineCallsite","positions":{"1":4,"2":5}}

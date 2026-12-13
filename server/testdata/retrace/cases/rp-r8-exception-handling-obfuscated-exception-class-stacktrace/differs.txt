@@ -1,0 +1,4 @@
+foo.bar.baz: message
+	at r8.main(App:800)
+Caused by: foo.bar.baz: message
+	at r8.retrace(App:184)

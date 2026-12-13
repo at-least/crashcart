@@ -1,0 +1,3 @@
+com.example.Main -> a:
+    1:1:void main():0:0 -> a
+    1:1:void caller():10 -> a

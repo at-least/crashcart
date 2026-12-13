@@ -1,0 +1,7 @@
+com.android.tools.r8.naming.retrace.Main -> com.android.tools.r8.naming.retrace.Main:
+    void main(java.lang.String):3 -> main
+    void definedOverload():7 -> definedOverload
+    void definedOverload(java.lang.String):11 -> definedOverload
+    void overload1():7 -> overload
+    void overload2(java.lang.String):11 -> overload
+    void mainPC(java.lang.String[]):42 -> mainPC

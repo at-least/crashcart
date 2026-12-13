@@ -1,0 +1,4 @@
+	at some.Class.method3(Class.java:79)
+	at some.Class.method2(Class.java:87)
+	at some.Class.method1(Class.java:95)
+	at some.Class.main(Class.java:101)

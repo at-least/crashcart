@@ -1,0 +1,2 @@
+	at io.sentry.samples.instrumentation.ui.EditActivity$InnerEditActivityClass.testInner(EditActivity.kt:19)
+	at io.sentry.samples.instrumentation.ui.EditActivity.onCreate$lambda$1(EditActivity.java:45)

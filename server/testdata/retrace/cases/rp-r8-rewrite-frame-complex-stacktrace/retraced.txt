@@ -1,0 +1,9 @@
+java.lang.NullPointerException: message
+	at com.example.flow.Initializer.start(Initializer.java:42)
+	at com.example.flow.StreamRouter$Inline.internalDispatch(StreamRouter.java:30)
+	at com.example.flow.StreamRouter.dispatch(StreamRouter.java:12)
+	at com.example.flow.UiBridge.render(UiBridge.java:200)
+Caused by: java.lang.IllegalStateException: message
+	at com.example.flow.StreamRouter$Inline.internalDispatch(StreamRouter.java:30)
+	at com.example.flow.StreamRouter.dispatch(StreamRouter.java:12)
+	at com.example.flow.UiBridge.render(UiBridge.java:200)

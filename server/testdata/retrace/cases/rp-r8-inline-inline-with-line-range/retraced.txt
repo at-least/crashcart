@@ -1,0 +1,3 @@
+	at com.example.Main.outer(Main.java:12)
+	at com.example.Main.inner(Main.java:22)
+	at com.example.Main.outer(Main.java:15)

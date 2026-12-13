@@ -1,0 +1,5 @@
+java.lang.IndexOutOfBoundsException: message
+	at some.inlinee1(some.java:10)
+	<OR> at some.inlinee2(some.java:20)
+	at com.android.tools.r8.Internal.foo(Internal.java:10)
+	<OR> at com.android.tools.r8.Internal.foo(Internal.java:42)

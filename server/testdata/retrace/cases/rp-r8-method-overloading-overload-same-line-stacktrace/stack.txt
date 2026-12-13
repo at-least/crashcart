@@ -1,0 +1,2 @@
+java.lang.NullPointerException: message
+	at foo.a.overload(Main.java:1)

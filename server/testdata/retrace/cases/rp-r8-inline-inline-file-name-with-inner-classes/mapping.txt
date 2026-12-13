@@ -1,0 +1,6 @@
+# {"id":"com.android.tools.r8.mapping","version":"2.0"}
+com.android.tools.r8.naming.retrace.Main -> a.a:
+# {"id":"sourceFile","fileName":"Main.kt"}
+    1:1:void main(java.lang.String[]):101:101 -> a
+    2:2:void foo.bar.Baz$Quux.inlinee():42:42 -> a
+    2:2:void main(java.lang.String[]):102 -> a

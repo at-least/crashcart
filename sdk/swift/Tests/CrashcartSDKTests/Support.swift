@@ -1,0 +1,79 @@
+import CrashcartWire
+import Foundation
+import Testing
+
+@testable import CrashcartSDK
+
+func temporaryDirectory() throws -> URL {
+  let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+    "crashcart-\(UUID().uuidString)")
+  try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+  return dir
+}
+
+let installA = "01020304-0506-0708-090a-0b0c0d0e0f10"
+
+func launch(_ version: String, install: String = installA) -> API.Launch {
+  API.Launch(
+    installID: install, version: version, build: "227", environment: .production,
+    osVersion: "18.2",
+    deviceModel: "iPad16,10", platform: .ios, iosExecutableUUID: installA, iosAppBinaries: ["Shop"]
+  )
+}
+
+func line(_ message: String, at: Date = Date(timeIntervalSince1970: 0.001)) -> API.Log {
+  API.Log(at: at, severity: .info, message: message)
+}
+
+extension API.SendBatch.Input {
+  var version: String { launch.version }
+  var messages: [String] { logs.map(\.message) }
+  var payloads: [String] { metricKitDiagnostics.map(\.payloadJSON) }
+}
+
+func sealed(_ queue: LogQueue) throws -> [API.SendBatch.Input] {
+  try queue.batches().map { try #require(try queue.read($0)) }
+}
+
+/// What a process killed mid-write leaves at the end of `current.items`.
+func cutLineAtTheEnd(of dir: URL, _ bytes: [UInt8]) throws {
+  let handle = try FileHandle(forWritingTo: dir.appendingPathComponent("current.items"))
+  try handle.seekToEnd()
+  try handle.write(contentsOf: Data(bytes))
+  try handle.close()
+}
+
+final class FakeSender: Sender, @unchecked Sendable {
+  private let lock = NSLock()
+  private var _sent: [API.SendBatch.Input] = []
+  private var _answer = Sent.stored
+
+  var sent: [API.SendBatch.Input] { lock.withLock { _sent } }
+  var answer: Sent {
+    get { lock.withLock { _answer } }
+    set { lock.withLock { _answer = newValue } }
+  }
+
+  func send(_ batch: API.SendBatch.Input) -> Sent {
+    lock.withLock {
+      _sent.append(batch)
+      return _answer
+    }
+  }
+}
+
+final class Clock: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _now = Date(timeIntervalSince1970: 1000)
+  var now: Date {
+    get { lock.withLock { _now } }
+    set { lock.withLock { _now = newValue } }
+  }
+}
+
+final class Said: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _lines: [String] = []
+  var lines: [String] { lock.withLock { _lines } }
+  func append(_ line: String) { lock.withLock { _lines.append(line) } }
+}

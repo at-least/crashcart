@@ -1,0 +1,2 @@
+	at android.arch.core.internal.SafeIterableMap.access$100(SafeIterableMap.java:35)
+	at android.arch.core.internal.SafeIterableMap.eldest(SafeIterableMap.java:168)

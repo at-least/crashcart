@@ -1,0 +1,5 @@
+java.lang.IllegalStateException: message
+	at a.a(SourceFile:2)
+	at a.b(SourceFile:5)
+	at a.d(SourceFile:4)
+	at a.c(SourceFile)

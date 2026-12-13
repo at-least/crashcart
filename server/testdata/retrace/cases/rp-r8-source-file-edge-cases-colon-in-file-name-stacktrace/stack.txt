@@ -1,0 +1,2 @@
+	at a.s(:foo::bar:1)
+	at a.t(:foo::bar:)

@@ -1,0 +1,3 @@
+host.LocalKt$$ExternalSyntheticLambda0 -> a.b:
+# {"id":"sourceFile","fileName":"R8$$SyntheticClass"}
+    1:1:kotlin.Unit io.example.ComposableSingletons$MyScreenKt.lambda_1$lambda$2():42:42 -> a

@@ -1,0 +1,4 @@
+com.android.tools.r8.naming.retrace.Main -> foo.a:
+    0:0:void method1(java.lang.String):42:42 -> a
+    0:0:void main(java.lang.String[]):28 -> a
+    1:1:void main(java.lang.String[]):153 -> a

@@ -1,0 +1,6 @@
+b: message
+	at a.a(SourceFile:1)
+	at a$a.a(SourceFile:1)
+	at b.a(SourceFile:1)
+	at d.a(SourceFile:1)
+	at java.lang.Thread.run(Thread.java:1012)

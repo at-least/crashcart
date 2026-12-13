@@ -1,0 +1,8 @@
+com.exmaple.app.MainActivity -> com.exmaple.app.MainActivity:
+    com.example1.domain.MyBean myBean -> p
+    1:1:void <init>():11:11 -> <init>
+    1:1:void buttonClicked(android.view.View):29:29 -> buttonClicked
+    2:2:void com.example1.domain.MyBean.doWork():16:16 -> buttonClicked
+    2:2:void buttonClicked(android.view.View):29 -> buttonClicked
+    1:1:void onCreate(android.os.Bundle):17:17 -> onCreate
+    2:5:void onCreate(android.os.Bundle):22:25 -> onCreate

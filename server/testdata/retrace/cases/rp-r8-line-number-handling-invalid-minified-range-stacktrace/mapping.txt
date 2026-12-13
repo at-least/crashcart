@@ -1,0 +1,2 @@
+com.android.tools.r8.naming.retrace.Main -> com.android.tools.r8.naming.retrace.Main:
+    5:3:void main(java.lang.String[]) -> main

@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at kotlin.t.a(SourceFile)
+	at kotlin.t.a(SourceFile:0)
+	at kotlin.t.a(SourceFile:1)
+	at kotlin.t.a(SourceFile:2)

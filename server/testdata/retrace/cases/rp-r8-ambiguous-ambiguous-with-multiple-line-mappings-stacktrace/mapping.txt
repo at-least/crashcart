@@ -1,0 +1,4 @@
+com.android.tools.r8.Internal -> com.android.tools.r8.Internal:
+    10:10:void foo(int):10:10 -> zza
+    11:11:void foo(int):11:11 -> zza
+    12:12:void foo(int):12:12 -> zza

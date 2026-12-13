@@ -1,0 +1,1 @@
+	at obfuscated.main(Foo.java:8)

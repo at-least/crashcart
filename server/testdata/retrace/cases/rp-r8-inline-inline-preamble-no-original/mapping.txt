@@ -1,0 +1,5 @@
+# {"id":"com.android.tools.r8.mapping","version":"2.0"}
+some.Class -> a:
+    1:3:void caller():10 -> a
+    4:5:void inlined():20:21 -> a
+    4:5:void caller():11 -> a

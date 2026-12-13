@@ -1,0 +1,39 @@
+import Foundation
+import MetricKit
+import UIKit
+
+final class Subscriber: NSObject, MXMetricManagerSubscriber {
+    let out: URL
+    init(out: URL) { self.out = out }
+    func write(_ name: String, _ data: Data) {
+        let file = out.appendingPathComponent("\(name)-\(Int(Date().timeIntervalSince1970 * 1000)).json")
+        try! data.write(to: file)
+        NSLog("MXPROBE wrote %@ %d", file.lastPathComponent, data.count)
+    }
+    func didReceive(_ payloads: [MXDiagnosticPayload]) { for p in payloads { write("diagnostic", p.jsonRepresentation()) } }
+    func didReceive(_ payloads: [MXMetricPayload]) { for p in payloads { write("metric", p.jsonRepresentation()) } }
+}
+
+@inline(never) func writeThroughNull() { UnsafeMutablePointer<Int>(bitPattern: 8)!.pointee = 42 }
+@inline(never) func loadCart() { writeThroughNull() }
+
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?
+    var sub: Subscriber!
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        sub = Subscriber(out: docs)
+        MXMetricManager.shared.add(sub)
+        for p in MXMetricManager.shared.pastDiagnosticPayloads { sub.write("past-diagnostic", p.jsonRepresentation()) }
+        for p in MXMetricManager.shared.pastPayloads { sub.write("past-metric", p.jsonRepresentation()) }
+        NSLog("MXPROBE subscribed past=%d,%d args=%@", MXMetricManager.shared.pastDiagnosticPayloads.count, MXMetricManager.shared.pastPayloads.count, CommandLine.arguments.joined(separator: " "))
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window?.rootViewController = UIViewController()
+        window?.makeKeyAndVisible()
+        if CommandLine.arguments.contains("crash") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { loadCart() }
+        }
+        return true
+    }
+}
+UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))

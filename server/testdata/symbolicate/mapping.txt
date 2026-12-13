@@ -1,0 +1,9 @@
+# compiler: R8
+com.example.CartFragment -> a.b.c:
+    void onCreateView(android.os.Bundle) -> a
+    12:15:void loadCart(java.lang.String):45:48 -> b
+com.example.Api -> a.d:
+    fetch() -> x
+com.example.Ui -> a.b.d:
+    20:20:void click():5:5 -> b
+com.example.CartException -> com.example.b.a:

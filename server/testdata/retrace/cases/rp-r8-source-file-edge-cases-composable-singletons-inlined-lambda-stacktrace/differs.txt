@@ -1,0 +1,1 @@
+	at io.example.ComposableSingletons$MyScreenKt.lambda_1$lambda$2(MyScreen.kt:42)

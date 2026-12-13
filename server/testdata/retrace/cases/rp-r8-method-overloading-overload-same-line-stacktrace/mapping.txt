@@ -1,0 +1,4 @@
+com.android.tools.r8.naming.retrace.Main -> foo.a:
+    1:1:void overload():7:7 -> overload
+    1:1:void overload(java.lang.String):13:13 -> overload
+    1:1:void overload(int):15:15 -> overload

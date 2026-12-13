@@ -1,0 +1,5 @@
+java.lang.NullPointerException: message
+	at kotlin.ResultKt.createFailure(Result.kt)
+	at kotlin.ResultKt.createFailure(Result.kt)
+	at kotlin.ResultKt.createFailure(Result.kt:122)
+	at kotlin.ResultKt.createFailure(Result.kt:124)

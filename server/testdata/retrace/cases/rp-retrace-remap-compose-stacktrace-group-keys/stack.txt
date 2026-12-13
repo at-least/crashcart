@@ -1,0 +1,3 @@
+androidx.compose.runtime.ComposeTraceException: message
+	at $$compose.m$1125598679(SourceFile:1)
+	at $$compose.m$1125708605(SourceFile:1)

@@ -1,0 +1,155 @@
+import Domain
+import Foundation
+import OneDB
+
+/// An open or fixed finding with what its person reasons are read from.
+public struct PersonCandidate: Sendable {
+  public var finding: StoredFinding
+  public var project: String
+  /// When it last became open: opened, reopened or recurred.
+  public var openSince: Timestamp
+  /// The deploys whose releases registered its fix's commit, by id.
+  public var fixDeploys: [FixDeploy]
+  /// When a person was told, by reason, oldest first.
+  public var told: [(reason: PersonReason, at: Timestamp)]
+}
+
+/// A notification due to a chat, with what its text says.
+public struct DueNotification: Equatable, Sendable {
+  public var id: Int64
+  public var chat: Int64
+  public var reason: PersonReason
+  public var finding: FindingID
+  public var project: String
+  public var subject: FindingSubject
+  public var state: FindingState
+  public var escalation: Escalation?
+  /// Of a stale fix, filled at the claim: the deploys that held its commit and settled nothing.
+  public var unsettled: [UnsettledFix] = []
+}
+
+extension ReadTx {
+  /// Every open or fixed finding, by id.
+  public func personCandidates() throws -> [PersonCandidate] {
+    let reopened = try storedJSON(FindingLogEntry.moved(.open))
+    let rows = try db.rows(
+      """
+      SELECT findings.id, findings.project_id, findings.subject, findings.state, findings.evidence,
+      findings.opened_at, findings.escalation, projects.slug,
+      COALESCE((SELECT MAX(at) FROM finding_log WHERE finding_id = findings.id AND entry = \(reopened)),
+      findings.opened_at) AS open_since FROM findings
+      JOIN projects ON projects.id = findings.project_id
+      WHERE json_extract(state, '$.open') IS NOT NULL OR json_extract(state, '$.fixed') IS NOT NULL
+      ORDER BY findings.id
+      """)
+    return try rows.map { row in
+      let finding = try StoredFinding(row: row)
+      var fixDeploys: [FixDeploy] = []
+      if case .fixed(let commit, _, _) = finding.state {
+        fixDeploys = try deploys(holding: commit, project: finding.projectID)
+      }
+      let told = try db.rows(
+        """
+        SELECT at, entry FROM finding_log WHERE finding_id = \(finding.id.rawValue)
+        AND json_extract(entry, '$.told') IS NOT NULL ORDER BY id
+        """
+      ).compactMap { told -> (reason: PersonReason, at: Timestamp)? in
+        guard case .told(let reason, _) = try told.json("entry") as FindingLogEntry else {
+          return nil
+        }
+        return (reason, try told.raw("at"))
+      }
+      return PersonCandidate(
+        finding: finding, project: try row["slug"], openSince: try row.raw("open_since"),
+        fixDeploys: fixDeploys, told: told)
+    }
+  }
+}
+
+extension ReadTx {
+  /// Whether a notification is due at `now`.
+  public func hasDueNotification(now: Timestamp) throws -> Bool {
+    try db.value(
+      """
+      SELECT EXISTS (SELECT 1 FROM notifications WHERE sent_at IS NULL AND due_at <= \(now.rawValue))
+      """) ?? false
+  }
+
+  /// The notifications due at `now`, at most `limit` by id.
+  public func dueNotifications(now: Timestamp, limit: Int) throws -> [DueNotification] {
+    let rows = try db.rows(
+      """
+      SELECT notifications.id AS notification, notifications.chat, notifications.reason,
+      findings.id, findings.project_id, findings.subject, findings.state, findings.evidence,
+      findings.opened_at, findings.escalation, projects.slug FROM notifications
+      JOIN findings ON findings.id = notifications.finding_id
+      JOIN projects ON projects.id = findings.project_id
+      WHERE notifications.sent_at IS NULL AND notifications.due_at <= \(now.rawValue) ORDER BY notifications.id
+      LIMIT \(limit)
+      """)
+    return try rows.map { row in
+      let finding = try StoredFinding(row: row)
+      return DueNotification(
+        id: try row["notification"], chat: try row["chat"], reason: try row.raw("reason"),
+        finding: finding.id,
+        project: try row["slug"], subject: finding.subject, state: finding.state,
+        escalation: finding.escalation)
+    }
+  }
+}
+
+extension WriteTx {
+  /// Logs that a person is told of `reason`, and queues it to each chat.
+  public func tell(
+    _ reason: PersonReason, unsettled: [UnsettledFix], of finding: FindingID, chats: [Int64],
+    at now: Timestamp
+  ) throws {
+    try log(.told(reason, unsettled: unsettled), on: finding, by: "crashcart", at: now)
+    for chat in chats {
+      try db.execute(
+        """
+        INSERT INTO notifications (finding_id, reason, chat, due_at)
+        VALUES (\(finding.rawValue), \(reason.rawValue), \(chat), \(now.rawValue))
+        """)
+      try db.execute("INSERT INTO chats (chat) VALUES (\(chat)) ON CONFLICT DO NOTHING")
+    }
+  }
+
+  /// Claims a notification: it is not due again before `until`, so a send that ends with no word is sent again then,
+  /// at least once.
+  public func claim(_ notification: Int64, until: Timestamp) throws {
+    try db.execute(
+      """
+      UPDATE notifications SET due_at = \(until.rawValue) WHERE id = \(notification)
+      """)
+  }
+
+  /// Deletes a notification whose reason passed before it was sent.
+  public func deleteNotification(_ notification: Int64) throws {
+    try db.execute("DELETE FROM notifications WHERE id = \(notification)")
+  }
+
+  /// The chat took the notification.
+  public func delivered(_ notification: Int64, chat: Int64, at now: Timestamp) throws {
+    try db.execute(
+      """
+      UPDATE notifications SET sent_at = \(now.rawValue) WHERE id = \(notification)
+      """)
+    try db.execute(
+      """
+      UPDATE chats SET last_delivered_at = \(now.rawValue) WHERE chat = \(chat)
+      """)
+  }
+
+  /// Telegram refused the chat or the message: the notification is done, and the chat says so.
+  public func refused(_ notification: Int64, chat: Int64, at now: Timestamp) throws {
+    try db.execute(
+      """
+      UPDATE notifications SET sent_at = \(now.rawValue) WHERE id = \(notification)
+      """)
+    try db.execute(
+      """
+      UPDATE chats SET last_refused_at = \(now.rawValue) WHERE chat = \(chat)
+      """)
+  }
+}

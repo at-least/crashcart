@@ -1,0 +1,6 @@
+com.android.tools.r8.CompilationException: message
+	at a.a.a(Unknown Source:7)
+	at a.a.a(Unknown Source:8)
+	at com.android.tools.r8.R8.main(Unknown Source)
+Caused by: com.android.tools.r8.CompilationException: message
+	at a.a.a(Unknown Source:9)

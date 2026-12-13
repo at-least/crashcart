@@ -1,0 +1,7 @@
+	at io.sentry.sample.KotlinSampleKt.fun3(KotlinSample.kt:16)
+	at io.sentry.sample.KotlinSample.fun2(KotlinSample.java:11)
+	at io.sentry.sample.KotlinSample.fun1(KotlinSample.java:7)
+	at io.sentry.sample.MainActivity.bar(MainActivity.java:56)
+	at io.sentry.sample.MainActivity.foo(MainActivity.java:44)
+	at io.sentry.sample.MainActivity.onClickHandler(MainActivity.java:40)
+	at io.sentry.sample.-$$Lambda$r3Avcbztes2hicEObh02jjhQqd4.onClick(-.java)

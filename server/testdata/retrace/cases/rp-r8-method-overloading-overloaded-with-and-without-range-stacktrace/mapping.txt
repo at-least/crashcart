@@ -1,0 +1,4 @@
+some.Class -> A:
+    java.util.List select(java.util.List) -> a
+    3:3:void sync():425:425 -> a
+    void cancel(java.lang.String[]) -> a

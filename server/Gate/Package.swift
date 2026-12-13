@@ -1,0 +1,34 @@
+// swift-tools-version: 6.2
+// The checks no compiler or formatter holds, run by scripts/server-gate.sh: those of server/SPEC.md section 7 over the
+// server's sources and its manifest, and the repository's (section 8) over the files git lists; and GenerateAPI, which
+// writes the SDKs' API from sdk/api with OneRPC. Its own package, so neither the server's build nor its test binary
+// links swift-syntax or OneRPC.
+import PackageDescription
+
+let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+
+let package = Package(
+  name: "crashcart-gate",
+  platforms: [.macOS(.v15)],
+  dependencies: [
+    // the release that parses the Swift of the toolchain the gate runs (6.4)
+    .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
+    // writes both sides of the SDKs' API from one schema
+    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.5.1"),
+  ],
+  targets: [
+    .target(
+      name: "GateChecks",
+      dependencies: [
+        .product(name: "SwiftSyntax", package: "swift-syntax"),
+        .product(name: "SwiftParser", package: "swift-syntax"),
+      ],
+      swiftSettings: strict),
+    .executableTarget(name: "RunGateChecks", dependencies: ["GateChecks"], swiftSettings: strict),
+    .testTarget(name: "GateChecksTests", dependencies: ["GateChecks"], swiftSettings: strict),
+    .executableTarget(
+      name: "GenerateAPI", dependencies: [.product(name: "OneRPC", package: "OneRPC")],
+      swiftSettings: strict),
+    .testTarget(name: "GenerateAPITests", dependencies: ["GenerateAPI"], swiftSettings: strict),
+  ]
+)

@@ -1,0 +1,6 @@
+com.android.tools.r8.CompilationException: message
+	at com.android.tools.r8.R8.foo(R8.java:42)
+	<OR> at com.android.tools.r8.R8.foo(R8.java:43)
+	<OR> at com.android.tools.r8.R8.foo(R8.java:44)
+	at com.android.tools.r8.R8.bar(R8.java:32)
+	at com.android.tools.r8.R8.baz(R8.java:10)

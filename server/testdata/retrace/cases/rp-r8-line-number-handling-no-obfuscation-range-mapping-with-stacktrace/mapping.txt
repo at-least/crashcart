@@ -1,0 +1,5 @@
+com.android.tools.r8.naming.retrace.Main -> foo:
+    void foo(long):1:1 -> a
+    void bar(int):3 -> b
+    void baz():0:0 -> c
+    void main(java.lang.String[]):0 -> d

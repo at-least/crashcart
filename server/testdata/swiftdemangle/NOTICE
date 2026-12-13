@@ -1,0 +1,27 @@
+manglings.txt, simplified-manglings.txt, manglings-with-clang-types.txt,
+bigtype.txt and bigtype-demangle.txt
+are copied from test/Demangle/Inputs in
+https://github.com/swiftlang/swift at tag swift-6.4.2-RELEASE
+(83eb12448e4323abbf81b0153dced2faff02d22f), unchanged except that the lines
+of old-mangling names ("_T…", not "_T0…") are removed from manglings.txt
+and simplified-manglings.txt.
+
+Copyright (c) 2014 - 2025 Apple Inc. and the Swift project authors.
+Licensed under the Apache License v2.0 with Runtime Library Exception;
+see https://swift.org/LICENSE.txt.
+
+names.txt is the mangled names of those files, each section under the name
+of the file it is taken from, and names written here under the two last
+headings; record-swift-demangle.sh gives them to swift-demangle.
+
+The licences' texts are in THIRD_PARTY_NOTICES.md at the repository's root.
+
+toolchain/names.txt samples the Swift symbol names of Swift 6.4.3's own Linux
+libraries and programs (swift.org's toolchain; compare/collect.sh lists them,
+compare/sample.sh chooses), then names written here under the two last
+headings; toolchain/simplified.txt and toolchain/no-sugar.txt are
+swift-demangle 6.4.3's answers for them, which compare/record.sh wrote on
+Linux. compare/compare.sh compares the module with swift-demangle on a whole
+corpus kept outside the repository. differs.txt holds what the module answers
+for the names that SwiftDemangleTests' knownDifference lets differ from
+swift-demangle.

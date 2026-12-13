@@ -1,0 +1,2 @@
+com.android.tools.r8.naming.retrace.Main -> a:
+    void method1(java.lang.String):42:44 -> a
