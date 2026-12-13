@@ -38,11 +38,11 @@ func releaseSmoke(inDebian: Bool) throws {
 private func checkLibraries(of binary: String, packages: [String]) throws {
   for library in try libraries(inLdd: answer(["env", "-i", "ldd", binary])) {
     let real = URL(fileURLWithPath: library).resolvingSymlinksInPath().path
-    let owner = try answer(["dpkg", "-S", real]).prefix { $0 != ":" }
-    guard packages.contains(String(owner)) else {
+    let holder = try answer(["dpkg", "-S", real]).prefix { $0 != ":" }
+    guard packages.contains(String(holder)) else {
       throw Refused(
-        "\(binary) loads \(library) of the package \(owner), which the run section of debian/packages.txt does not "
-          + "name: build with make linux (--static-swift-stdlib), or add \(owner) there")
+        "\(binary) loads \(library) of the package \(holder), which the run section of debian/packages.txt does not "
+          + "name: build with make linux (--static-swift-stdlib), or add \(holder) there")
     }
   }
   try refuseNewerGlibc(inObjdump: answer(["objdump", "-T", binary]))
