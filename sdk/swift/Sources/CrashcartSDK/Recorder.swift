@@ -14,16 +14,16 @@ final class Recorder: @unchecked Sendable {
   private let queue = DispatchQueue(label: "crashcart")
   private let items: LogQueue
   private let launch: API.Launch
-  private let sender: Sender
+  private let sender: any Sender
   private let now: @Sendable () -> Date
   private let say: @Sendable (String) -> Void
-  private var timer: DispatchSourceTimer?
+  private var timer: (any DispatchSourceTimer)?
   private var failures = 0
   private var nextSendAt = Date.distantPast
   private var stopped = false
 
   init(
-    dir: URL, launch: API.Launch, sender: Sender, now: @escaping @Sendable () -> Date,
+    dir: URL, launch: API.Launch, sender: any Sender, now: @escaping @Sendable () -> Date,
     say: @escaping @Sendable (String) -> Void, cap: Int = batchLimitBytes
   ) {
     items = LogQueue(dir: dir, cap: cap)
@@ -62,7 +62,7 @@ final class Recorder: @unchecked Sendable {
 
   /// Stops recording for the launch and says `diskFailure` once: called in place of `start` when the disk failed
   /// before the recorder could.
-  func stop(_ diskFailure: Error) {
+  func stop(_ diskFailure: any Error) {
     queue.async { self.run { throw diskFailure } }
   }
 

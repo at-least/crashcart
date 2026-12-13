@@ -167,10 +167,9 @@ final class LogQueue {
     guard body.count <= cap else { return false }
     sealedCount += 1
     let held = Dropped(lines: logs.count, payloads: diagnostics.count, starts: start ? 1 : 0)
-    let name = String(
-      format: "%013lld-%04d-%d-%d-%d-%@.batch", Int64(Date().timeIntervalSince1970 * 1000),
-      sealedCount,
-      held.lines, held.payloads, held.starts, id.uuidString.lowercased())
+    let name =
+      "\(zeroPadded(Int64(Date().timeIntervalSince1970 * 1000), to: 13))-\(zeroPadded(sealedCount, to: 4))-"
+      + "\(held.lines)-\(held.payloads)-\(held.starts)-\(id.uuidString.lowercased()).batch"
     try body.write(to: dir.appendingPathComponent(name), options: .atomic)
     return true
   }
@@ -209,4 +208,10 @@ final class LogQueue {
     pendingLines = 0
     pendingBytes = 0
   }
+}
+
+/// `value` in decimal, led by zeros to `width` digits, so names sort as their numbers do.
+private func zeroPadded(_ value: some BinaryInteger, to width: Int) -> String {
+  let digits = String(value)
+  return String(repeating: "0", count: max(0, width - digits.count)) + digits
 }

@@ -1,5 +1,5 @@
 import CrashcartWire
-import Foundation
+public import Foundation
 import MachO
 import MetricKit
 import os
@@ -114,12 +114,12 @@ public enum Crashcart {
   /// The disk work of `start`, apart from it so that a test runs it without an app's bundle: `launch` makes the
   /// launch for the install's id.
   static func open(
-    dir: URL, launch: (String) -> API.Launch, sender: Sender,
+    dir: URL, launch: (String) -> API.Launch, sender: any Sender,
     say: @escaping @Sendable (String) -> Void
   ) -> Recorder {
     var installID = UUID().uuidString.lowercased()
     var replaced = false
-    var diskFailure: Error?
+    var diskFailure: (any Error)?
     do {
       (installID, replaced) = try storedInstallID(in: dir)
     } catch {
@@ -244,17 +244,22 @@ public enum Crashcart {
   /// The process's executable, as dyld loaded it, and its LC_UUID: the id the build's dSYM is uploaded under. nil
   /// for an executable linked without one (`-no_uuid`).
   static func executable() -> (path: String, uuid: UUID)? {
+    // unsafe: dyld's own image list, whose headers stay mapped for the process's life; each load command is read
+    // within the header's ncmds and advanced by its own cmdsize, as dyld lays them out
     for i in 0..<_dyld_image_count() {
-      guard let header = _dyld_get_image_header(i), header.pointee.filetype == UInt32(MH_EXECUTE),
-        let name = _dyld_get_image_name(i)
+      guard let header = unsafe _dyld_get_image_header(i),
+        unsafe header.pointee.filetype == UInt32(MH_EXECUTE),
+        let name = unsafe _dyld_get_image_name(i)
       else { continue }
-      var command = UnsafeRawPointer(header).advanced(by: MemoryLayout<mach_header_64>.size)
-      for _ in 0..<header.pointee.ncmds {
-        let load = command.load(as: load_command.self)
+      var command = unsafe UnsafeRawPointer(header).advanced(by: MemoryLayout<mach_header_64>.size)
+      for _ in unsafe 0..<header.pointee.ncmds {
+        let load = unsafe command.load(as: load_command.self)
         if load.cmd == UInt32(LC_UUID) {
-          return (String(cString: name), UUID(uuid: command.load(as: uuid_command.self).uuid))
+          return unsafe (
+            String(cString: name), UUID(uuid: command.load(as: uuid_command.self).uuid)
+          )
         }
-        command = command.advanced(by: Int(load.cmdsize))
+        unsafe command = command.advanced(by: Int(load.cmdsize))
       }
       return nil
     }
@@ -264,9 +269,10 @@ public enum Crashcart {
   /// The device's hw.machine, such as iPad16,10.
   private static func deviceModel() -> String {
     var system = utsname()
-    uname(&system)
+    // unsafe: uname fills the struct it is given, and machine is read within its own fixed size, to its first NUL
+    unsafe uname(&system)
     return withUnsafeBytes(of: &system.machine) {
-      String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self)
+      unsafe String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self)
     }
   }
 }

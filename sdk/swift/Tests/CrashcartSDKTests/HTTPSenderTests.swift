@@ -1,16 +1,39 @@
 import CrashcartWire
 import Foundation
 import Testing
+import os
 
 @testable import CrashcartSDK
 
-private final class StubProtocol: URLProtocol, @unchecked Sendable {
-  nonisolated(unsafe) static var answer: (status: Int, body: String) = (
+/// What the stub answers and what it was sent, behind one lock: URLSession calls the stub on its own queue.
+private struct Stubbed {
+  var answer: (status: Int, body: String) = (
     200, #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#
   )
-  nonisolated(unsafe) static var failure: URLError?
-  nonisolated(unsafe) static var request: URLRequest?
-  nonisolated(unsafe) static var body = Data()
+  var failure: URLError?
+  var request: URLRequest?
+  var body = Data()
+}
+
+private let stubbed = OSAllocatedUnfairLock(initialState: Stubbed())
+
+private final class StubProtocol: URLProtocol, @unchecked Sendable {
+  static var answer: (status: Int, body: String) {
+    get { stubbed.withLock { $0.answer } }
+    set { stubbed.withLock { $0.answer = newValue } }
+  }
+  static var failure: URLError? {
+    get { stubbed.withLock { $0.failure } }
+    set { stubbed.withLock { $0.failure = newValue } }
+  }
+  static var request: URLRequest? {
+    get { stubbed.withLock { $0.request } }
+    set { stubbed.withLock { $0.request = newValue } }
+  }
+  static var body: Data {
+    get { stubbed.withLock { $0.body } }
+    set { stubbed.withLock { $0.body = newValue } }
+  }
 
   override class func canInit(with _: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -22,8 +45,9 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
       stream.open()
       var data = Data()
       var buffer = [UInt8](repeating: 0, count: 4096)
-      while case let n = stream.read(&buffer, maxLength: buffer.count), n > 0 {
-        data.append(buffer, count: n)
+      // unsafe: read writes at most maxLength bytes, the buffer's own count
+      while case let n = unsafe stream.read(&buffer, maxLength: buffer.count), n > 0 {
+        data.append(contentsOf: buffer.prefix(n))
       }
       Self.body = data
     }

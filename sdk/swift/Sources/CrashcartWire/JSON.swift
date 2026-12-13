@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 
 /// The one JSONEncoder of the SDK and the server: keys sorted, so output never follows a Dictionary's seeded order, and
 /// `/` written bare, so a path or a URL the server stores reads as it was written.

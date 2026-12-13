@@ -2,7 +2,14 @@
 import PackageDescription
 
 // the gate refuses a warning as it does an error; the root Package.swift an app takes leaves its warnings to the app
-let warningsAreErrors: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+// and takes the language features alone, so the same sources compile alike in both
+let languageFeatures: [SwiftSetting] = [
+  .enableUpcomingFeature("ExistentialAny"),
+  .enableUpcomingFeature("MemberImportVisibility"),
+  .enableUpcomingFeature("InternalImportsByDefault"),
+]
+let strict: [SwiftSetting] =
+  [.treatAllWarnings(as: .error), .strictMemorySafety()] + languageFeatures
 
 let package = Package(
   name: "CrashcartSDK",
@@ -15,11 +22,10 @@ let package = Package(
   ],
   // no dependencies, as the root Package.swift an app takes has none: these are the same sources
   targets: [
-    .target(name: "CrashcartWire", swiftSettings: warningsAreErrors),
-    .target(
-      name: "CrashcartSDK", dependencies: ["CrashcartWire"], swiftSettings: warningsAreErrors),
+    .target(name: "CrashcartWire", swiftSettings: strict),
+    .target(name: "CrashcartSDK", dependencies: ["CrashcartWire"], swiftSettings: strict),
     .testTarget(
       name: "CrashcartSDKTests", dependencies: ["CrashcartSDK", "CrashcartWire"],
-      swiftSettings: warningsAreErrors),
+      swiftSettings: strict),
   ]
 )
