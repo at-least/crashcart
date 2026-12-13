@@ -1,5 +1,5 @@
-import Domain
-import Foundation
+public import Domain
+public import Foundation
 import OneDB
 
 extension IngestKey {
@@ -27,14 +27,14 @@ extension WriteTx {
 
   /// Answers whether a key was there to delete.
   public func deleteIngestKey(_ key: String) throws -> Bool {
-    return try db.execute("DELETE FROM ingest_keys WHERE key = \(key)") > 0
+    try db.execute("DELETE FROM ingest_keys WHERE key = \(key)") > 0
   }
 
   /// Adds a token by its hash, or answers false when one has the name.
   public func insertAPIToken(name: TokenName, hash: Data, scope: TokenScope, at now: Timestamp)
     throws -> Bool
   {
-    return try db.execute(
+    try db.execute(
       """
       INSERT INTO api_tokens (name, hash, scope, created_at)
       VALUES (\(name.rawValue), \(hash), \(scope.rawValue), \(now.rawValue))
@@ -43,14 +43,14 @@ extension WriteTx {
   }
 
   public func deleteAPIToken(name: TokenName) throws -> Bool {
-    return try db.execute("DELETE FROM api_tokens WHERE name = \(name.rawValue)") > 0
+    try db.execute("DELETE FROM api_tokens WHERE name = \(name.rawValue)") > 0
   }
 
   /// Declares the project's binary symbol-less, answering false when it is declared already.
   public func declareSymbolless(
     _ name: String, project: ProjectID, reason: String, at time: Timestamp
   ) throws -> Bool {
-    return try db.execute(
+    try db.execute(
       """
       INSERT INTO symbolless_binaries (project_id, name, reason, declared_at)
       VALUES (\(project.rawValue), \(name), \(reason), \(time.rawValue)) ON CONFLICT DO NOTHING
@@ -59,7 +59,7 @@ extension WriteTx {
 
   /// Takes the declaration back, answering false when the binary was not declared.
   public func undeclareSymbolless(_ name: String, project: ProjectID) throws -> Bool {
-    return try db.execute(
+    try db.execute(
       """
       DELETE FROM symbolless_binaries WHERE project_id = \(project.rawValue) AND name = \(name)
       """) > 0

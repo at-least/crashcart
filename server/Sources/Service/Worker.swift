@@ -1,7 +1,7 @@
 import Blobs
 import Budget
-import Domain
-import Foundation
+public import Domain
+public import Foundation
 import Grouping
 import Keep
 import Reports

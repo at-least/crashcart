@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// What a production release's release step left: what the gaps are computed from.
 public struct ReleaseFacts: Equatable, Sendable {

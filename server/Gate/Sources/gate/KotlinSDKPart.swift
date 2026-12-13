@@ -61,8 +61,8 @@
         throw Refused("\(url) is not the file its sha256 names, but \(sum)")
       }
       // in place of one another run fetched meanwhile, as mv does
-      guard rename(part, kept) == 0 else {
-        throw Refused("cannot keep \(kept): \(String(cString: strerror(errno)))")
+      guard unsafe rename(part, kept) == 0 else {
+        throw Refused(unsafe "cannot keep \(kept): \(String(cString: strerror(errno)))")
       }
       return kept
     }

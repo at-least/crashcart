@@ -1,5 +1,5 @@
 import CZlib
-import Foundation
+public import Foundation
 import Outbound
 
 /// The built `crashcart` binary: swift build (or swift test) puts it beside the server's other products.
@@ -239,28 +239,29 @@ extension Server {
 
 /// The gzip stream of `bytes`, by the system's zlib, as Android's SDK sends a batch.
 public func gzip(_ bytes: Data) throws -> Data {
-  var stream = z_stream()
+  var stream = unsafe z_stream()
   // 16 + MAX_WBITS: a gzip header and trailer around the deflate stream
   guard
-    deflateInit2_(
+    unsafe deflateInit2_(
       &stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 16 + MAX_WBITS, 8, Z_DEFAULT_STRATEGY,
       ZLIB_VERSION,
       Int32(MemoryLayout<z_stream>.size)) == Z_OK
   else { throw HarnessError(description: "zlib's deflate did not start") }
-  defer { deflateEnd(&stream) }
+  defer { unsafe deflateEnd(&stream) }
   var input = [UInt8](bytes)
-  var output = [UInt8](repeating: 0, count: Int(deflateBound(&stream, UInt(input.count))) + 64)
+  var output = unsafe [UInt8](
+    repeating: 0, count: Int(deflateBound(&stream, UInt(input.count))) + 64)
   let status = input.withUnsafeMutableBufferPointer { source in
     output.withUnsafeMutableBufferPointer { target in
-      stream.next_in = source.baseAddress
-      stream.avail_in = UInt32(source.count)
-      stream.next_out = target.baseAddress
-      stream.avail_out = UInt32(target.count)
-      return deflate(&stream, Z_FINISH)
+      unsafe stream.next_in = source.baseAddress
+      unsafe stream.avail_in = UInt32(source.count)
+      unsafe stream.next_out = target.baseAddress
+      unsafe stream.avail_out = UInt32(target.count)
+      return unsafe deflate(&stream, Z_FINISH)
     }
   }
   guard status == Z_STREAM_END else {
     throw HarnessError(description: "zlib's deflate ended with \(status)")
   }
-  return Data(output[..<Int(stream.total_out)])
+  return unsafe Data(output[..<Int(stream.total_out)])
 }

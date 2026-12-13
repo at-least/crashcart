@@ -1,6 +1,6 @@
 import Budget
 import Domain
-import Foundation
+public import Foundation
 import Tombstone
 
 /// An `ApplicationExitInfo` record as the server keeps it: ingest writes this JSON as the report's body, from the

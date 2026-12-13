@@ -33,13 +33,13 @@ struct SystemdNotifier: Sendable {
       let pathOffset = MemoryLayout<sockaddr_un>.offset(of: \.sun_path)
     else { return false }
     withUnsafeMutableBytes(of: &address.sun_path) { buffer in
-      buffer.copyBytes(from: path)
+      unsafe buffer.copyBytes(from: path)
     }
     let length = socklen_t(pathOffset + path.count)
     let bytes = Array(state.utf8)
     let sent = withUnsafePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-        sendto(socket, bytes, bytes.count, 0, target, length)
+      unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+        unsafe sendto(socket, bytes, bytes.count, 0, target, length)
       }
     }
     return sent == bytes.count

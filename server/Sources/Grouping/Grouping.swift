@@ -1,5 +1,5 @@
 import Crypto
-import Domain
+public import Domain
 
 /// The errors with one fingerprint in a project are one group.
 public struct GroupKey: Equatable, Sendable {

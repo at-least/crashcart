@@ -3,6 +3,7 @@ import Domain
 import Foundation
 import Ingest
 import Reports
+import SwiftProtobuf
 import Testing
 
 @testable import Tombstone

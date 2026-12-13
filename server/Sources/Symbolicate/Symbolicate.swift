@@ -1,7 +1,7 @@
-import Budget
+public import Budget
 import DebugInfo
-import Domain
-import Reports
+public import Domain
+public import Reports
 import Retrace
 
 /// The symbol files of the app's own a report's frames name: each R8 mapping a Java frame's file name carries, and

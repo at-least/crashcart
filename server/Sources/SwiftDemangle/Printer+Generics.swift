@@ -62,15 +62,13 @@ extension Printer {
           break
         }
         let depthOfParameter = UInt32(parameterDepth)
-        for marker in markers {
-          if try markedType(
-            marker, kind: .dependentGenericParamPackMarker, parameterDepth: depthOfParameter,
-            index: index)
-            != nil
-          {
-            output.write("each ")
-            break
-          }
+        for marker in markers
+        where try markedType(
+          marker, kind: .dependentGenericParamPackMarker, parameterDepth: depthOfParameter,
+          index: index) != nil
+        {
+          output.write("each ")
+          break
         }
         var valueType: Node?
         var isValue = false

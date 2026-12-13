@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// Past the daily agent run: a finding that run has not reached is not yet a person's.
 public let agentWait: Int64 = 25 * 3_600_000_000

@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// The deploy before a release's, as a range reads it.
 public enum PreviousDeploy: Equatable, Sendable {

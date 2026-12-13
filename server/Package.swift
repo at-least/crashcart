@@ -3,7 +3,13 @@
 // git URL.
 import PackageDescription
 
-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+let strict: [SwiftSetting] = [
+  .treatAllWarnings(as: .error),
+  .enableUpcomingFeature("ExistentialAny"),
+  .enableUpcomingFeature("MemberImportVisibility"),
+  .enableUpcomingFeature("InternalImportsByDefault"),
+  .strictMemorySafety(),
+]
 
 // The demanglers are built optimized in every configuration, so their depth bounds hold on the stack of the
 // cooperative pool in the tests as in the server: SwiftDemangle's deepest accepted names take 16 to 32 MiB unoptimized
@@ -18,12 +24,15 @@ let package = Package(
     .package(url: "https://github.com/facebook/zstd.git", exact: "1.5.7"),
     // CrashcartWire, the batch's types, compiled by the Swift SDK and the server alike
     .package(path: "../sdk/swift"),
-    // the owner's SQLite package, which carries SQLite itself; only Store imports it
+    // the owner's SQLite package, which carries SQLite itself; only Store and its tests import it
     .package(url: "https://github.com/at-least/OneDB.git", exact: "0.9.0"),
     // Swift has no official HTTP server library; Hummingbird 2 on SwiftNIO, and only the HTTP target imports it
     .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0"),
-    // Hummingbird's base, named for NIOCore's types the HTTP target reads (a body past its limit, the bound port)
+    // the base of Hummingbird and AsyncHTTPClient, named for its types HTTP reads (a body past its limit, the bound
+    // port) and Outbound does (an answer's headers, status and bytes)
     .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.0"),
+    // the types of Hummingbird's requests and answers, whose members HTTP reads
+    .package(url: "https://github.com/apple/swift-http-types.git", exact: "1.8.0"),
     .package(url: "https://github.com/apple/swift-argument-parser.git", exact: "1.8.2"),
     // the Swift Server Workgroup's client, the same on Linux and macOS; only the Outbound target imports it
     .package(url: "https://github.com/swift-server/async-http-client.git", exact: "1.37.1"),
@@ -57,12 +66,19 @@ let package = Package(
         .product(name: "OneDB", package: "OneDB"),
       ],
       swiftSettings: strict),
-    .testTarget(name: "StoreTests", dependencies: ["Store", "Domain"], swiftSettings: strict),
+    .testTarget(
+      name: "StoreTests",
+      dependencies: ["Store", "Domain", .product(name: "OneDB", package: "OneDB")],
+      swiftSettings: strict),
     .target(name: "Blobs", dependencies: ["Domain"], swiftSettings: strict),
     .testTarget(name: "BlobsTests", dependencies: ["Blobs", "Domain"], swiftSettings: strict),
     .target(
       name: "Outbound",
-      dependencies: [.product(name: "AsyncHTTPClient", package: "async-http-client")],
+      dependencies: [
+        .product(name: "AsyncHTTPClient", package: "async-http-client"),
+        .product(name: "NIOCore", package: "swift-nio"),
+        .product(name: "NIOHTTP1", package: "swift-nio"),
+      ],
       swiftSettings: strict),
     .target(
       name: "Ingest",
@@ -75,6 +91,7 @@ let package = Package(
       name: "IngestTests",
       dependencies: [
         "Ingest", "Domain", "Reports", "Tombstone",
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
         .product(name: "CrashcartWire", package: "swift"),
       ],
       swiftSettings: strict),
@@ -105,6 +122,7 @@ let package = Package(
         "CZlib",
         .product(name: "Logging", package: "swift-log"),
         .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Hummingbird", package: "hummingbird"),
         .product(name: "NIOCore", package: "swift-nio"),
       ],
@@ -113,6 +131,7 @@ let package = Package(
       name: "crashcart",
       dependencies: [
         "HTTP", "Service", "Store", "Blobs", "Domain", "Tools", "Outbound", "Journal", "CVersion",
+        "Verify",
         .product(name: "Logging", package: "swift-log"),
         .product(name: "CrashcartWire", package: "swift"),
         "Symbolicate", "Findings",
@@ -172,7 +191,11 @@ let package = Package(
       dependencies: ["Budget", .product(name: "SwiftProtobuf", package: "swift-protobuf")],
       exclude: ["tombstone.proto"], swiftSettings: strict),
     .testTarget(
-      name: "TombstoneTests", dependencies: ["Tombstone", "Budget", "CraftedInputs"],
+      name: "TombstoneTests",
+      dependencies: [
+        "Tombstone", "Budget", "CraftedInputs",
+        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+      ],
       swiftSettings: strict),
     .target(
       name: "Reports",

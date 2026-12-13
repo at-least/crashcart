@@ -5,7 +5,8 @@ import SwiftUI
 @main struct E2EApp: App {
   init() {
     let environment = ProcessInfo.processInfo.environment
-    guard let url = environment["CRASHCART_URL"].flatMap(URL.init(string:)), let key = environment["CRASHCART_KEY"]
+    guard let url = environment["CRASHCART_URL"].flatMap(URL.init(string:)),
+      let key = environment["CRASHCART_KEY"]
     else {
       preconditionFailure("launch the e2e app with CRASHCART_URL and CRASHCART_KEY")
     }

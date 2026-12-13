@@ -1,5 +1,5 @@
 import Blobs
-import Domain
+public import Domain
 import Foundation
 import Store
 

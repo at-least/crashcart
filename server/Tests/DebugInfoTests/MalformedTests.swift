@@ -37,7 +37,7 @@ func aCorruptFileOpensOrIsRefused(_ fixture: Fixture) throws {
 }
 
 func littleEndian<T: FixedWidthInteger>(_ value: T) -> [UInt8] {
-  withUnsafeBytes(of: value.littleEndian) { Array($0) }
+  withUnsafeBytes(of: value.littleEndian) { unsafe Array($0) }
 }
 
 /// The functions of one DWARF 4 unit holding `entries`, read as an object file's.

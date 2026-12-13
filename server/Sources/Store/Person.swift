@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 import Foundation
 import OneDB
 

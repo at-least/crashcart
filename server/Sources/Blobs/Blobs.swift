@@ -1,5 +1,5 @@
-import Domain
-import Foundation
+public import Domain
+public import Foundation
 
 /// Where a body lives, relative to `BLOB_DIR`.
 public struct BlobKey: RawRepresentable, Hashable, Sendable, Codable {
@@ -95,7 +95,7 @@ public struct Blobs: Sendable {
       try handle.write(contentsOf: bytes)
       try handle.synchronize()
       try handle.close()
-      guard rename(temporary.path, target.path) == 0 else {
+      guard unsafe rename(temporary.path, target.path) == 0 else {
         throw RenameFailed(path: target.path, errno: errno)
       }
     } catch {
@@ -188,7 +188,7 @@ public struct Blobs: Sendable {
   /// The names in a folder, sorted; none when it does not exist.
   private func names(in folder: URL) throws -> [String] {
     var isFolder: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder),
+    guard unsafe FileManager.default.fileExists(atPath: folder.path, isDirectory: &isFolder),
       isFolder.boolValue
     else { return [] }
     return try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()

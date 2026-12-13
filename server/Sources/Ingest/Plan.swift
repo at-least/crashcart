@@ -1,7 +1,7 @@
-import CrashcartWire
+public import CrashcartWire
 import Crypto
-import Domain
-import Foundation
+public import Domain
+public import Foundation
 import Reports
 
 /// A release as the client names it.

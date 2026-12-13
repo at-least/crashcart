@@ -53,35 +53,35 @@ func cutLineAtTheEnd(of dir: URL, _ bytes: [UInt8]) throws {
 
 final class FakeSender: Sender, @unchecked Sendable {
   private let lock = NSLock()
-  private var _sent: [API.SendBatch.Input] = []
-  private var _answer = Sent.stored
+  private var keptSent: [API.SendBatch.Input] = []
+  private var keptAnswer = Sent.stored
 
-  var sent: [API.SendBatch.Input] { lock.withLock { _sent } }
+  var sent: [API.SendBatch.Input] { lock.withLock { keptSent } }
   var answer: Sent {
-    get { lock.withLock { _answer } }
-    set { lock.withLock { _answer = newValue } }
+    get { lock.withLock { keptAnswer } }
+    set { lock.withLock { keptAnswer = newValue } }
   }
 
   func send(_ batch: API.SendBatch.Input) -> Sent {
     lock.withLock {
-      _sent.append(batch)
-      return _answer
+      keptSent.append(batch)
+      return keptAnswer
     }
   }
 }
 
 final class Clock: @unchecked Sendable {
   private let lock = NSLock()
-  private var _now = Date(timeIntervalSince1970: 1000)
+  private var keptNow = Date(timeIntervalSince1970: 1000)
   var now: Date {
-    get { lock.withLock { _now } }
-    set { lock.withLock { _now = newValue } }
+    get { lock.withLock { keptNow } }
+    set { lock.withLock { keptNow = newValue } }
   }
 }
 
 final class Said: @unchecked Sendable {
   private let lock = NSLock()
-  private var _lines: [String] = []
-  var lines: [String] { lock.withLock { _lines } }
-  func append(_ line: String) { lock.withLock { _lines.append(line) } }
+  private var keptLines: [String] = []
+  var lines: [String] { lock.withLock { keptLines } }
+  func append(_ line: String) { lock.withLock { keptLines.append(line) } }
 }

@@ -75,10 +75,10 @@ extension [UInt8] {
       var at = 0
       let last = bytes.count - wanted.count
       while at <= last {
-        if folded(bytes[at], foldingCase) == first {
+        if unsafe folded(bytes[at], foldingCase) == first {
           var matched = 1
           while matched < wanted.count,
-            folded(bytes[at + matched], foldingCase) == wanted[matched]
+            unsafe folded(bytes[at + matched], foldingCase) == wanted[matched]
           {
             matched += 1
           }

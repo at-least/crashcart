@@ -1,6 +1,6 @@
 // Copyright (c) 2017 Sentry (https://sentry.io) and individual contributors; MIT (THIRD_PARTY_NOTICES.md).
 
-import Budget
+public import Budget
 
 public enum SymbolFileError: Error, Equatable, Sendable, CustomStringConvertible {
   case malformed(String)

@@ -4,6 +4,7 @@ import Foundation
 import Hummingbird
 import Journal
 import NIOCore
+import Service
 import Symbolicate
 
 /// R8's mapping of a large app is near 100 MB.

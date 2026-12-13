@@ -296,7 +296,7 @@ func groupLines(_ lines: [GroupLine], none: String) -> String {
 }
 
 func releaseText(_ release: ReleaseName) -> String {
-  return "\(cut(release.version, to: maxNameBytes)) (\(cut(release.build, to: maxNameBytes)))"
+  "\(cut(release.version, to: maxNameBytes)) (\(cut(release.build, to: maxNameBytes)))"
 }
 
 func sampleText(_ sample: Sample, frames: Int) -> String {

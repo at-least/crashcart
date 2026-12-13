@@ -8,16 +8,18 @@ public func withMachineLock<T>(
   _ name: String, holder: String, _ body: () async throws -> T
 ) async throws -> T {
   let path = "/tmp/crashcart-\(name).lock"
-  let descriptor = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o666)
+  let descriptor = unsafe open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0o666)
   guard descriptor >= 0 else {
-    throw HarnessError(description: "cannot open \(path): \(String(cString: strerror(errno)))")
+    throw HarnessError(
+      description: unsafe "cannot open \(path): \(String(cString: strerror(errno)))")
   }
   defer { close(descriptor) }
   var hasSaidTheWait = false
   // never a blocking flock: it would hold one of the tasks' threads, a core's worth, for another run's minutes
   while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
     guard errno == EWOULDBLOCK || errno == EINTR else {
-      throw HarnessError(description: "cannot lock \(path): \(String(cString: strerror(errno)))")
+      throw HarnessError(
+        description: unsafe "cannot lock \(path): \(String(cString: strerror(errno)))")
     }
     if !hasSaidTheWait {
       let who = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
@@ -30,9 +32,11 @@ public func withMachineLock<T>(
   }
   defer { flock(descriptor, LOCK_UN) }
   let words = Array("pid \(getpid()), \(holder)".utf8)
-  guard ftruncate(descriptor, 0) == 0, pwrite(descriptor, words, words.count, 0) == words.count
+  guard ftruncate(descriptor, 0) == 0,
+    unsafe pwrite(descriptor, words, words.count, 0) == words.count
   else {
-    throw HarnessError(description: "cannot write \(path): \(String(cString: strerror(errno)))")
+    throw HarnessError(
+      description: unsafe "cannot write \(path): \(String(cString: strerror(errno)))")
   }
   return try await body()
 }

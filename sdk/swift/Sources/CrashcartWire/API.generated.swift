@@ -3,7 +3,7 @@
 // missing and null keys, number precision, times) is tested in github.com/newlix/OneRPC on every shape it writes:
 // add no test of it here.
 
-import Foundation
+public import Foundation
 
 /// The wire types of sdk/api/v1/. An app type that needs another shape
 /// converts from these. A missing or null key is nil for an optional field and is
@@ -367,14 +367,14 @@ public enum API {
 }
 
 extension API.Log {
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.at = try c.time(forKey: .at)
         self.severity = try c.decode(API.LogSeverity.self, forKey: .severity)
         self.message = try c.decode(String.self, forKey: .message)
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(time: self.at, forKey: .at)
         try c.encode(self.severity, forKey: .severity)
@@ -383,7 +383,7 @@ extension API.Log {
 }
 
 extension API.AndroidExit {
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.releaseVersion = try c.decodeIfPresent(String.self, forKey: .releaseVersion)
         self.releaseBuild = try c.decodeIfPresent(String.self, forKey: .releaseBuild)
@@ -400,7 +400,7 @@ extension API.AndroidExit {
         self.javaStackTrace = try c.decodeIfPresent(String.self, forKey: .javaStackTrace)
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encodeIfPresent(self.releaseVersion, forKey: .releaseVersion)
         try c.encodeIfPresent(self.releaseBuild, forKey: .releaseBuild)
@@ -425,7 +425,7 @@ extension API.Platform {
         case android = "android"
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let key = c.allKeys.first, c.allKeys.count == 1 else {
             throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Platform"))
@@ -436,7 +436,7 @@ extension API.Platform {
         }
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case .ios(let value): try c.encode(value, forKey: .ios)
@@ -452,7 +452,7 @@ extension API.Report {
         case metricKitDiagnostic = "metricKitDiagnostic"
     }
 
-    public init(from decoder: Decoder) throws {
+    public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let key = c.allKeys.first, c.allKeys.count == 1 else {
             throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Report"))
@@ -463,7 +463,7 @@ extension API.Report {
         }
     }
 
-    public func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         switch self {
         case .androidExit(let value): try c.encode(value, forKey: .androidExit)

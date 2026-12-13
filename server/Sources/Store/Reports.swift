@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 import Foundation
 import OneDB
 
@@ -14,7 +14,6 @@ public struct WaitingReport: Equatable, Sendable {
   public var launch: ReportLaunch
   /// The reads of it that failed so far.
   public var attempts: Int
-
 }
 
 extension WaitingReport {

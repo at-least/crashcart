@@ -113,14 +113,15 @@ private func readerFuzz(_ program: String) throws {
   try FileManager.default.removeItem(atPath: found)
 }
 
-/// swift-format over the Swift SDK, the root Package.swift and the server package, with the repository's .swift-format:
+/// swift-format over every Swift file of the repository, with its .swift-format:
 /// the Xcode toolchain's on the mini, swift.org's toolchain's on lab. server/testdata's Swift is left out: it is the
 /// source of the recorded dSYM fixtures, whose line tables the tests compare. So is OneRPC's output
-/// (*.generated.swift), written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests.
+/// (*.generated.swift), written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests; and .claude, an
+/// agent's own files.
 func swiftFormat(_ words: [String]) throws {
   let files = try answer([
-    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "Package.swift",
-    "sdk/swift/*.swift", "server/*.swift", ":!server/testdata/*", ":!*.generated.swift",
+    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.swift",
+    ":!server/testdata/*", ":!*.generated.swift", ":!.claude/*",
   ])
   .split(separator: "\0").map(String.init)
   // a file deleted and not yet committed is listed too

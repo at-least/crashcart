@@ -311,17 +311,18 @@ private func le32(_ value: Int) -> [UInt8] { littleEndian(UInt32(truncatingIfNee
 private func le64(_ value: Int) -> [UInt8] { littleEndian(UInt64(truncatingIfNeeded: value)) }
 
 private func littleEndian<T: FixedWidthInteger>(_ value: T) -> [UInt8] {
-  withUnsafeBytes(of: value.littleEndian) { Array($0) }
+  withUnsafeBytes(of: value.littleEndian) { unsafe Array($0) }
 }
 
 /// zlib's stream of `count` zeros, deflated a chunk at a time so the zeros are never held at once.
 private func compressedZeros(_ count: Int) -> [UInt8] {
-  var stream = z_stream()
+  var stream = unsafe z_stream()
   guard
-    deflateInit_(&stream, Z_BEST_COMPRESSION, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
+    unsafe deflateInit_(
+      &stream, Z_BEST_COMPRESSION, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
       == Z_OK
   else { preconditionFailure("zlib's deflate did not start") }
-  defer { deflateEnd(&stream) }
+  defer { unsafe deflateEnd(&stream) }
   var zeros = [UInt8](repeating: 0, count: 1 << 20)
   var chunk = [UInt8](repeating: 0, count: 1 << 16)
   var out: [UInt8] = []
@@ -331,16 +332,16 @@ private func compressedZeros(_ count: Int) -> [UInt8] {
     let take = min(left, zeros.count)
     left -= take
     zeros.withUnsafeMutableBufferPointer { source in
-      stream.next_in = source.baseAddress
-      stream.avail_in = UInt32(take)
+      unsafe stream.next_in = source.baseAddress
+      unsafe stream.avail_in = UInt32(take)
       repeat {
         chunk.withUnsafeMutableBufferPointer { target in
-          stream.next_out = target.baseAddress
-          stream.avail_out = UInt32(target.count)
-          status = deflate(&stream, left == 0 ? Z_FINISH : Z_NO_FLUSH)
+          unsafe stream.next_out = target.baseAddress
+          unsafe stream.avail_out = UInt32(target.count)
+          status = unsafe deflate(&stream, left == 0 ? Z_FINISH : Z_NO_FLUSH)
         }
-        out += chunk[..<(chunk.count - Int(stream.avail_out))]
-      } while stream.avail_out == 0
+        unsafe out += chunk[..<(chunk.count - Int(stream.avail_out))]
+      } while unsafe stream.avail_out == 0
     }
     guard status == Z_OK || status == Z_STREAM_END || status == Z_BUF_ERROR else {
       preconditionFailure("zlib's deflate ended with \(status)")

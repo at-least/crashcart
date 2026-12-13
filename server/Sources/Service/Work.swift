@@ -1,7 +1,7 @@
-import Domain
+public import Domain
 import Findings
 import Foundation
-import Setup
+public import Setup
 import Store
 
 /// A project's setup item: `setup-<slug>`, listed while it has a gap.

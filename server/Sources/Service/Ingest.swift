@@ -1,8 +1,8 @@
 import Blobs
 import CrashcartWire
-import Domain
+public import Domain
 import Foundation
-import Ingest
+public import Ingest
 import Keep
 import Store
 import Verify

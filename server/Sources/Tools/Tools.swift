@@ -1,6 +1,6 @@
 import Domain
 import Findings
-import Foundation
+public import Foundation
 
 /// The tools an agent calls: the CLI's verbs (`crashcart <tool> --<parameter> <value>`) and MCP's tools are this one
 /// table, and both send the request it makes.

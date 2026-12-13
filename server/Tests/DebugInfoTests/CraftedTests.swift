@@ -12,7 +12,7 @@ func readTable(_ bytes: [UInt8], budget: inout WorkBudget) throws(SymbolFileErro
 /// The storage a string's bytes are in: names shared rather than copied are in one.
 func storage(_ name: String) -> UnsafeRawPointer? {
   var name = name
-  return name.withUTF8 { UnsafeRawPointer($0.baseAddress) }
+  return name.withUTF8 { unsafe UnsafeRawPointer($0.baseAddress) }
 }
 
 /// 100,000 symbols name one 100,000-byte string: one copy each would be 10 GB.
@@ -24,7 +24,7 @@ func storage(_ name: String) -> UnsafeRawPointer? {
     var budget = WorkBudget(reading: bytes.count)
     let symbols = try SymbolFile(bytes, debugID: "", budget: &budget).object.symbols
     #expect(symbols.count == 100_000)
-    #expect(storage(symbols[0].name) == storage(symbols[99_999].name))
+    unsafe #expect(storage(symbols[0].name) == storage(symbols[99_999].name))
     #expect(budget.bytesSpent < 4 * bytes.count)
   }
 }

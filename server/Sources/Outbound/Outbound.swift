@@ -1,5 +1,7 @@
 import AsyncHTTPClient
-import Foundation
+public import Foundation
+import NIOCore
+import NIOHTTP1
 
 /// One HTTP request crashcart sends: the CLI's to its server, the harness's, Telegram's.
 public struct OutboundRequest: Sendable {

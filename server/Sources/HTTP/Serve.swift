@@ -1,10 +1,10 @@
-import Domain
+public import Domain
 import Foundation
 import Hummingbird
 import Journal
 import Logging
 import NIOCore
-import Service
+public import Service
 
 /// Serves the API on `host`:`port` (0 for any free port) until SIGTERM or SIGINT, saying the bound port in the
 /// journal once it listens, and calling `listening` then; `reportsStored` is called after a batch stores a report, and

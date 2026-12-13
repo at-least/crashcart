@@ -1,8 +1,8 @@
-import Blobs
+public import Blobs
 import Crypto
 import Domain
 import Foundation
-import Store
+public import Store
 
 /// What the surfaces call: HTTP's routes and the CLI's admin commands, each with values in and values out.
 public struct Service: Sendable {

@@ -36,11 +36,11 @@ private func postedHeadStatus(
   defer { close(connection) }
   var address = sockaddr_in()
   address.sin_family = sa_family_t(AF_INET)
-  address.sin_addr.s_addr = inet_addr("127.0.0.1")
+  address.sin_addr.s_addr = unsafe inet_addr("127.0.0.1")
   address.sin_port = UInt16(port).bigEndian
   let connected = withUnsafePointer(to: &address) { pointer in
-    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-      connect(connection, target, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+    unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+      unsafe connect(connection, target, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
     }
   }
   guard connected else {
@@ -48,19 +48,19 @@ private func postedHeadStatus(
   }
   // an answer that never comes fails the test at this bound instead of holding it
   var bound = timeval(tv_sec: 20, tv_usec: 0)
-  setsockopt(
+  unsafe setsockopt(
     connection, SOL_SOCKET, SO_RCVTIMEO, &bound, socklen_t(MemoryLayout<timeval>.size))
   let head = Array(
     ("POST \(path) HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \(length)\r\n"
       + headers.map { "\($0.name): \($0.value)\r\n" }.joined() + "\r\n").utf8)
-  guard head.withUnsafeBytes({ send(connection, $0.baseAddress, $0.count, 0) }) == head.count
+  guard head.withUnsafeBytes({ unsafe send(connection, $0.baseAddress, $0.count, 0) }) == head.count
   else {
     throw HarnessError(description: "the request's head was not sent")
   }
   var received: [UInt8] = []
   var buffer = [UInt8](repeating: 0, count: 4_096)
   while !received.contains(UInt8(ascii: "\n")) {
-    let count = recv(connection, &buffer, buffer.count, 0)
+    let count = unsafe recv(connection, &buffer, buffer.count, 0)
     guard count > 0 else {
       throw HarnessError(description: "no answer to a POST \(path) declaring \(length) bytes")
     }

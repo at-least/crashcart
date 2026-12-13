@@ -26,7 +26,8 @@ git clone -q --depth 1 --branch "$swift_protobuf" https://github.com/apple/swift
 swift build --package-path "$work/swift-protobuf" --scratch-path "$work/build" -c release --product protoc-gen-swift
 "$protoc" --plugin=protoc-gen-swift="$work/build/release/protoc-gen-swift" --swift_out="$work" \
   -I "$folder" "$folder/tombstone.proto"
+# protoc-gen-swift does not mark its read of a nonisolated(unsafe) instance, which strict memory safety refuses
 {
-  cat "$work/tombstone.pb.swift"
+  sed 's/= _StorageClass\.defaultInstance$/= unsafe _StorageClass.defaultInstance/' "$work/tombstone.pb.swift"
   echo "// inputs: $(scripts/tombstone-proto-inputs.sh)"
 } >"$folder/tombstone.pb.swift"

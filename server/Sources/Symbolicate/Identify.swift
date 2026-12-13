@@ -1,6 +1,6 @@
-import Budget
+public import Budget
 import DebugInfo
-import Domain
+public import Domain
 import Retrace
 
 /// Why a symbol file is refused: answered 400, in the release step's words.

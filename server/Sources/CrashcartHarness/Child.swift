@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Synchronization
 
 // The one way the harness and the acceptance tests run a program: the C library's posix_spawn. Foundation's Process is
@@ -17,61 +17,63 @@ func spawn(
     var actions: posix_spawn_file_actions_t?
     var attributes: posix_spawnattr_t?
   #else
-    var actions = posix_spawn_file_actions_t()
+    var actions = unsafe posix_spawn_file_actions_t()
     var attributes = posix_spawnattr_t()
   #endif
-  var steps = [posix_spawn_file_actions_init(&actions), posix_spawnattr_init(&attributes)]
+  var steps = unsafe [posix_spawn_file_actions_init(&actions), posix_spawnattr_init(&attributes)]
   defer {
-    posix_spawn_file_actions_destroy(&actions)
-    posix_spawnattr_destroy(&attributes)
+    unsafe posix_spawn_file_actions_destroy(&actions)
+    unsafe posix_spawnattr_destroy(&attributes)
   }
   let write = O_WRONLY | O_CREAT | O_TRUNC
-  steps.append(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
-  steps.append(posix_spawn_file_actions_addopen(&actions, 1, output, write, 0o644))
+  unsafe steps.append(posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0))
+  unsafe steps.append(posix_spawn_file_actions_addopen(&actions, 1, output, write, 0o644))
   if let errorOutput {
-    steps.append(posix_spawn_file_actions_addopen(&actions, 2, errorOutput, write, 0o644))
+    unsafe steps.append(posix_spawn_file_actions_addopen(&actions, 2, errorOutput, write, 0o644))
   } else {
-    steps.append(posix_spawn_file_actions_adddup2(&actions, 1, 2))
+    unsafe steps.append(posix_spawn_file_actions_adddup2(&actions, 1, 2))
   }
   if let folder {
     #if canImport(Darwin)
       steps.append(posix_spawn_file_actions_addchdir(&actions, folder))
     #else
-      steps.append(posix_spawn_file_actions_addchdir_np(&actions, folder))
+      unsafe steps.append(posix_spawn_file_actions_addchdir_np(&actions, folder))
     #endif
   }
   // the child starts with no signal blocked or ignored: the tasks' threads block SIGTERM, and a child that inherited
   // their mask would never see `stop`'s
   var none = sigset_t()
   var every = sigset_t()
-  sigemptyset(&none)
-  sigfillset(&every)
-  steps.append(posix_spawnattr_setsigmask(&attributes, &none))
-  steps.append(posix_spawnattr_setsigdefault(&attributes, &every))
+  unsafe sigemptyset(&none)
+  unsafe sigfillset(&every)
+  unsafe steps.append(posix_spawnattr_setsigmask(&attributes, &none))
+  unsafe steps.append(posix_spawnattr_setsigdefault(&attributes, &every))
   var flags = POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF
   // another test's sockets and files are no business of the child's, and a listening socket it held would outlive
   // its server
   #if canImport(Darwin)
     flags |= POSIX_SPAWN_CLOEXEC_DEFAULT
   #else
-    steps.append(posix_spawn_file_actions_addclosefrom_np(&actions, 3))
+    unsafe steps.append(posix_spawn_file_actions_addclosefrom_np(&actions, 3))
   #endif
-  steps.append(posix_spawnattr_setflags(&attributes, Int16(flags)))
+  unsafe steps.append(posix_spawnattr_setflags(&attributes, Int16(flags)))
   let words = ([executable] + arguments).joined(separator: " ")
   if let failed = steps.first(where: { $0 != 0 }) {
-    throw HarnessError(description: "cannot prepare \(words): \(String(cString: strerror(failed)))")
+    throw HarnessError(
+      description: unsafe "cannot prepare \(words): \(String(cString: strerror(failed)))")
   }
-  let argv = ([executable] + arguments).map { strdup($0) } + [nil]
-  let envp = environment.map { strdup($0) } + [nil]
+  let argv = unsafe ([executable] + arguments).map { unsafe strdup($0) } + [nil]
+  let envp = unsafe environment.map { unsafe strdup($0) } + [nil]
   defer {
-    for pointer in argv + envp {
-      free(pointer)
+    for unsafe pointer in unsafe argv + envp {
+      unsafe free(pointer)
     }
   }
   var pid = pid_t()
-  let status = posix_spawn(&pid, executable, &actions, &attributes, argv, envp)
+  let status = unsafe posix_spawn(&pid, executable, &actions, &attributes, argv, envp)
   guard status == 0 else {
-    throw HarnessError(description: "cannot start \(words): \(String(cString: strerror(status)))")
+    throw HarnessError(
+      description: unsafe "cannot start \(words): \(String(cString: strerror(status)))")
   }
   return pid
 }
@@ -85,7 +87,7 @@ public enum ChildEnd: Equatable, Sendable {
 /// Waits for the child `pid` and answers how it ended.
 func reap(_ pid: pid_t) -> ChildEnd {
   var raw: Int32 = 0
-  while waitpid(pid, &raw, 0) == -1 && errno == EINTR {}
+  while unsafe waitpid(pid, &raw, 0) == -1 && errno == EINTR {}
   let signal = raw & 0x7f
   return signal == 0 ? .exited((raw >> 8) & 0xff) : .signaled(signal)
 }
@@ -122,8 +124,8 @@ final class Child: Sendable {
     // a thread of its own: waiting blocks, and the tasks' pool has a thread a core
     Thread.detachNewThread { [self] in
       // waits without reaping, so the pid stays the child's until the lock is held
-      var info = siginfo_t()
-      while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
+      var info = unsafe siginfo_t()
+      while unsafe waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
       let end = ended.withLock { ended in
         let end = reap(pid)
         ended = end

@@ -13,7 +13,7 @@ let entrySettings = Settings(environment: ProcessInfo.processInfo.environment)
 
 /// What `version`, `serve: listening` and MCP's serverInfo say: the commit the build was made from, which the
 /// manifest takes from CRASHCART_VERSION, which the release build sets, and `dev` in any other build.
-let version = String(cString: crashcart_version())
+let version = unsafe String(cString: crashcart_version())
 
 @main
 struct Main {
@@ -65,7 +65,7 @@ struct Main {
     }
     do {
       var command = try Crashcart.parseAsRoot(arguments)
-      if var command = command as? AsyncParsableCommand {
+      if var command = command as? any AsyncParsableCommand {
         try await command.run()
       } else {
         try command.run()

@@ -388,7 +388,7 @@ func swiftSeverities(_ source: String) -> [String] {
       if let found = declaration.as(EnumDeclSyntax.self), found.name.text == "Severity" {
         return found
       }
-      let members = declaration.asProtocol(DeclGroupSyntax.self)?.memberBlock.members
+      let members = declaration.asProtocol((any DeclGroupSyntax).self)?.memberBlock.members
       if let nested = severity(in: members?.map(\.decl) ?? []) {
         return nested
       }

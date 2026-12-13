@@ -36,12 +36,22 @@ public func check(_ manifest: Manifest, path: String) -> [Finding] {
         message: "remove \"\(dependency)\" from \(target)'s dependencies in \(path): \(why)"))
   }
   for target in manifest.targets {
+    let isSwift = target.type != .system && !Role.cTargets.contains(target.name)
+    let isStrict =
+      Setting.strict.allSatisfy(target.settings.contains)
+      && !target.settings.contains { $0.kind == .warningLevel }
+    if isSwift, !isStrict {
+      findings.append(
+        Finding(
+          place: path,
+          message:
+            "\(target.name) builds without every setting of `strict`: write \"swiftSettings: strict\" in "
+            + "its target in \(path), and leave `strict` whole, on every platform and for every warning"
+        ))
+    }
     for dependency in target.dependencies {
-      if let library = Library(module: dependency.name), library.owner != target.name {
-        refuse(
-          target.name, dependency.name,
-          "only the \(library.owner) target takes \(library.words), so call \(library.owner)'s functions"
-        )
+      if let library = Library(module: dependency.name), !library.mayBeTaken(by: target.name) {
+        refuse(target.name, dependency.name, library.refusal)
       }
     }
     if target.name == Role.http, target.dependencies.contains(where: { $0.name == Role.store }) {

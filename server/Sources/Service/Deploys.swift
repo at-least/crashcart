@@ -1,8 +1,8 @@
-import Domain
+public import Domain
 import Findings
 import Foundation
 import Store
-import Verify
+public import Verify
 
 /// What one look at a deploy's verification did.
 public struct LookedAt: Equatable, Sendable {

@@ -1,7 +1,7 @@
-import Domain
+public import Domain
 import Findings
 import Foundation
-import Store
+public import Store
 
 /// A person told of a finding's reason.
 public struct Told: Equatable, Sendable {

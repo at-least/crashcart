@@ -1,4 +1,4 @@
-import ArgumentParser
+public import ArgumentParser
 import Blobs
 import Domain
 import Foundation
@@ -17,7 +17,7 @@ extension Settings {
     let path = try requireDatabasePath()
     let files = FileManager.default
     var isFolder: ObjCBool = false
-    guard files.fileExists(atPath: path, isDirectory: &isFolder) else {
+    guard unsafe files.fileExists(atPath: path, isDirectory: &isFolder) else {
       throw Mistake(
         words:
           "DATABASE_PATH is \(path), where no database is: `crashcart init` makes one, at install or to start a "
@@ -49,7 +49,7 @@ extension Settings {
     let path = try requireDatabasePath()
     let files = FileManager.default
     var isFolder: ObjCBool = false
-    if files.fileExists(atPath: path, isDirectory: &isFolder) {
+    if unsafe files.fileExists(atPath: path, isDirectory: &isFolder) {
       try refuseFolder(at: path, isFolder.boolValue)
       throw Mistake(
         words:
@@ -57,7 +57,7 @@ extension Settings {
           + "new database, move it away first")
     }
     let folder = URL(filePath: path).deletingLastPathComponent().path
-    guard files.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
+    guard unsafe files.fileExists(atPath: folder, isDirectory: &isFolder), isFolder.boolValue else {
       throw Mistake(
         words:
           "DATABASE_PATH is \(path), whose directory does not exist: mkdir -p \(folder), owned by the user "
@@ -141,7 +141,7 @@ extension Settings {
       let store = try await Store(path: path, failingWhileFileAt: databaseFailsWhile)
       // a file made before the umask was set, or copied in, may be readable by all
       for file in [path, path + "-wal", path + "-shm"] where files.fileExists(atPath: file) {
-        guard chmod(file, 0o640) == 0 else {
+        guard unsafe chmod(file, 0o640) == 0 else {
           await store.close()
           throw Mistake(
             words:

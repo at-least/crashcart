@@ -37,36 +37,36 @@ public struct Running: ~Copyable {
     #if canImport(Darwin)
       var actions: posix_spawn_file_actions_t?
     #else
-      var actions = posix_spawn_file_actions_t()
+      var actions = unsafe posix_spawn_file_actions_t()
     #endif
-    var steps = [posix_spawn_file_actions_init(&actions)]
-    defer { posix_spawn_file_actions_destroy(&actions) }
-    steps.append(posix_spawn_file_actions_addopen(&actions, 0, input, O_RDONLY, 0))
+    var steps = unsafe [posix_spawn_file_actions_init(&actions)]
+    defer { unsafe posix_spawn_file_actions_destroy(&actions) }
+    unsafe steps.append(posix_spawn_file_actions_addopen(&actions, 0, input, O_RDONLY, 0))
     // appended, so a program's output and its errors can share a file
     let write = O_WRONLY | O_CREAT | O_APPEND
     for (descriptor, file) in [(Int32(1), output), (2, errors)] {
       if let file {
-        steps.append(
+        unsafe steps.append(
           posix_spawn_file_actions_addopen(&actions, descriptor, file, write, 0o644))
       }
     }
     if let failed = steps.first(where: { $0 != 0 }) {
-      throw Refused("cannot prepare \(named(words)): \(String(cString: strerror(failed)))")
+      throw Refused(unsafe "cannot prepare \(named(words)): \(String(cString: strerror(failed)))")
     }
     let all = ProcessInfo.processInfo.environment.merging(environment) { $1 }
-    let argv = words.map { strdup($0) } + [nil]
-    let envp = all.map { strdup("\($0)=\($1)") } + [nil]
+    let argv = unsafe words.map { unsafe strdup($0) } + [nil]
+    let envp = unsafe all.map { unsafe strdup("\($0)=\($1)") } + [nil]
     defer {
-      for pointer in argv + envp {
-        free(pointer)
+      for unsafe pointer in unsafe argv + envp {
+        unsafe free(pointer)
       }
     }
     // what this process printed stays before what the program prints
     fflush(nil)
     var started = pid_t()
-    let status = posix_spawnp(&started, words[0], &actions, nil, argv, envp)
+    let status = unsafe posix_spawnp(&started, words[0], &actions, nil, argv, envp)
     guard status == 0 else {
-      throw Refused("cannot start \(named(words)): \(String(cString: strerror(status)))")
+      throw Refused(unsafe "cannot start \(named(words)): \(String(cString: strerror(status)))")
     }
     pid = started
   }
@@ -90,10 +90,11 @@ public struct Running: ~Copyable {
   /// How the child `pid` ended, or nil while it has not. A wait the system refuses (no child of that pid) is no end.
   static func ended(_ pid: pid_t, options: Int32) throws -> End? {
     var raw: Int32 = 0
-    let waited = waitpid(pid, &raw, options)
+    let waited = unsafe waitpid(pid, &raw, options)
     if waited == -1 {
       guard errno == EINTR else {
-        throw Refused("cannot wait for the program \(pid): \(String(cString: strerror(errno)))")
+        throw Refused(
+          unsafe "cannot wait for the program \(pid): \(String(cString: strerror(errno)))")
       }
       try refuseIfInterrupted()
       return nil
@@ -115,21 +116,21 @@ public func cleanUpWhenInterrupted() {
   #if canImport(Darwin)
     action.__sigaction_u.__sa_handler = { interruption = $0 }
   #else
-    action.__sigaction_handler.sa_handler = { interruption = $0 }
+    unsafe action.__sigaction_handler.sa_handler = { unsafe interruption = $0 }
   #endif
   for signal in [SIGINT, SIGTERM, SIGHUP] {
     // without SA_RESTART: a wait under way ends with EINTR
-    sigaction(signal, &action, nil)
+    unsafe sigaction(signal, &action, nil)
   }
 }
 
 public func refuseIfInterrupted() throws {
-  if interruption != 0 { throw Refused("ended by signal \(interruption)") }
+  if unsafe interruption != 0 { throw Refused(unsafe "ended by signal \(interruption)") }
 }
 
 /// Ends this process, as a shell says a signal's end, when a signal asked it to: called where nothing is under way.
 public func exitIfInterrupted() {
-  if interruption != 0 { exit(128 + interruption) }
+  if unsafe interruption != 0 { unsafe exit(128 + interruption) }
 }
 
 /// `words` as a message names them: a list of files is cut short.

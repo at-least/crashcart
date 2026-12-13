@@ -1,7 +1,8 @@
-import Domain
+import Blobs
+public import Domain
 import Findings
 import Foundation
-import Store
+public import Store
 import Verify
 
 /// What one daily pass did.

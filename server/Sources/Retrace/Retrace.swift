@@ -1,6 +1,6 @@
 // Copyright (c) 2017 Sentry (https://sentry.io) and individual contributors; BSD-3-Clause (THIRD_PARTY_NOTICES.md).
 
-import Budget
+public import Budget
 
 public struct ObfuscatedFrame: Equatable, Sendable {
   public var className: String

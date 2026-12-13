@@ -51,7 +51,7 @@ public final class Store: Sendable {
     } catch SQLiteError.fileExists {
       throw StoreError.fileExists
     } catch {
-      unlink(path)
+      unsafe unlink(path)
       throw error
     }
   }

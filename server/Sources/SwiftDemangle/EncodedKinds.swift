@@ -69,7 +69,6 @@ struct FunctionSignatureParameterChanges: OptionSet {
       preconditionFailure("only a single change after the first has a letter, not \(rawValue)")
     }
   }
-
 }
 
 extension FunctionSignatureParameterChanges {

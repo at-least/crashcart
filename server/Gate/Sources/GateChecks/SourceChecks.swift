@@ -146,11 +146,10 @@ private final class Checker: SyntaxVisitor {
         node,
         "FoundationNetworking is refused in every server target: send outbound HTTP with the Outbound "
           + "target's send(_:)")
-    } else if let library = Library(module: module), library.owner != file.target {
+    } else if let library = Library(module: module), !library.mayBeTaken(by: file.target) {
       refuse(
         node,
-        "\(file.target) imports \(module): only the \(library.owner) target imports \(library.words); call "
-          + "\(library.owner)'s functions instead")
+        "\(file.target) imports \(module): \(library.refusal)")
     } else if known.contains(module), !declared.contains(module), module != file.target {
       refuse(
         node,

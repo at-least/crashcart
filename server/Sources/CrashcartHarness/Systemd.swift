@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Synchronization
 
 #if canImport(Glibc)
@@ -28,10 +28,10 @@ public final class FakeNotifySocket: Sendable {
     guard descriptor >= 0, bytes.count < MemoryLayout.size(ofValue: address.sun_path) else {
       throw HarnessError(description: "no notify socket at \(path)")
     }
-    withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+    withUnsafeMutableBytes(of: &address.sun_path) { unsafe $0.copyBytes(from: bytes) }
     let bound = withUnsafePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
+      unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) == 0
       }
     }
     guard bound else { throw HarnessError(description: "the notify socket \(path) did not bind") }
@@ -45,7 +45,7 @@ public final class FakeNotifySocket: Sendable {
   func receive() {
     var buffer = [UInt8](repeating: 0, count: 4_096)
     while true {
-      let count = recv(descriptor, &buffer, buffer.count, 0)
+      let count = unsafe recv(descriptor, &buffer, buffer.count, 0)
       guard count > 0 else { return }
       let state = String(decoding: buffer[..<count], as: UTF8.self)
       states.withLock { $0.append(state) }

@@ -1,6 +1,6 @@
-import Budget
-import Domain
-import Foundation
+public import Budget
+public import Domain
+public import Foundation
 
 /// A report as its platform wrote it, read: what happened, and the frames a symbol file may name.
 public struct SentReport: Equatable, Sendable {

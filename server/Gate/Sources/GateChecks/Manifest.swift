@@ -23,17 +23,92 @@ public struct Target: Decodable, Sendable {
   public var type: Kind
   public var path: String?
   public var dependencies: [Dependency]
+  public var settings: [Setting]
 
-  public init(name: String, type: Kind, path: String? = nil, dependencies: [Dependency]) {
+  public init(
+    name: String, type: Kind, path: String? = nil, dependencies: [Dependency],
+    settings: [Setting] = Setting.strict
+  ) {
     self.name = name
     self.type = type
     self.path = path
     self.dependencies = dependencies
+    self.settings = settings
   }
 
   /// The folder of its sources, relative to the package's.
   public var folder: String {
     path ?? (type == .test ? "Tests/\(name)" : "Sources/\(name)")
+  }
+}
+
+/// One setting of a target's `swiftSettings:` or `cSettings:`.
+public struct Setting: Decodable, Sendable, Equatable {
+  /// The compiler it is for: `swift`, `c`, `cxx` or `linker`.
+  public var tool: String
+  public var kind: Kind
+
+  public enum Kind: Sendable, Equatable {
+    case warningsAsErrors
+    case upcomingFeature(String)
+    case strictMemorySafety
+    /// One group of warnings given a level of its own, which may take it out of warnings as errors.
+    case warningLevel
+    /// Any other, and any that holds on some platforms or configurations alone.
+    case other
+  }
+
+  public init(tool: String, kind: Kind) {
+    self.tool = tool
+    self.kind = kind
+  }
+
+  /// What each Swift target of the server builds with.
+  public static let strict: [Setting] = [
+    Setting(tool: "swift", kind: .warningsAsErrors),
+    Setting(tool: "swift", kind: .upcomingFeature("ExistentialAny")),
+    Setting(tool: "swift", kind: .upcomingFeature("MemberImportVisibility")),
+    Setting(tool: "swift", kind: .upcomingFeature("InternalImportsByDefault")),
+    Setting(tool: "swift", kind: .strictMemorySafety),
+  ]
+
+  private enum Key: String, CodingKey {
+    case tool, kind, condition
+  }
+
+  private enum KindKey: String, CodingKey {
+    case treatAllWarnings, treatWarning, enableUpcomingFeature, strictMemorySafety
+  }
+
+  /// That a setting has one is all the checks ask.
+  private struct Condition: Decodable {}
+
+  private struct Word: Decodable {
+    var word: String
+
+    private enum CodingKeys: String, CodingKey {
+      case word = "_0"
+    }
+  }
+
+  // dump-package writes a kind as one key holding its values
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: Key.self)
+    tool = try container.decode(String.self, forKey: .tool)
+    let kinds = try container.nestedContainer(keyedBy: KindKey.self, forKey: .kind)
+    if kinds.contains(.treatWarning) {
+      kind = .warningLevel
+    } else if try container.decodeIfPresent(Condition.self, forKey: .condition) != nil {
+      kind = .other
+    } else if let level = try kinds.decodeIfPresent(Word.self, forKey: .treatAllWarnings) {
+      kind = level.word == "error" ? .warningsAsErrors : .other
+    } else if let feature = try kinds.decodeIfPresent(Word.self, forKey: .enableUpcomingFeature) {
+      kind = .upcomingFeature(feature.word)
+    } else if kinds.contains(.strictMemorySafety) {
+      kind = .strictMemorySafety
+    } else {
+      kind = .other
+    }
   }
 }
 

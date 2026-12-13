@@ -1,5 +1,5 @@
 import CrashcartWire
-import Domain
+public import Domain
 import Foundation
 import OneDB
 
@@ -11,7 +11,7 @@ func storedJSON(_ value: some Encodable) throws -> String {
 extension WriteTx {
   /// Stores a batch's id, or answers false when the project's batch is stored already.
   public func insertBatch(project: ProjectID, batchID: String, at now: Timestamp) throws -> Bool {
-    return try db.execute(
+    try db.execute(
       """
       INSERT INTO batches (project_id, batch_id, received_at)
       VALUES (\(project.rawValue), \(batchID), \(now.rawValue))
@@ -112,7 +112,7 @@ extension WriteTx {
     project: ProjectID, release: ReleaseID, install: String, at now: Timestamp, kind: ReportKind,
     dedupeKey: String, blobKey: String, launch: ReportLaunch
   ) throws -> Bool {
-    return try db.execute(
+    try db.execute(
       """
       INSERT INTO reports (project_id, release_id, install_id, received_at, kind, dedupe_key,
       blob_key, symbolication, launch)

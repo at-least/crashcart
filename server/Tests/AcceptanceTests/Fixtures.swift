@@ -163,7 +163,7 @@ func blobFiles(_ server: Server) throws -> [String] {
   guard let walk = FileManager.default.enumerator(atPath: root.path) else { return [] }
   return walk.allObjects.compactMap { $0 as? String }.filter { path in
     var folder: ObjCBool = false
-    return FileManager.default.fileExists(
+    return unsafe FileManager.default.fileExists(
       atPath: root.appending(path: path).path, isDirectory: &folder)
       && !folder.boolValue
   }.sorted()

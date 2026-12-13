@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Synchronization
 
 #if canImport(Glibc)
@@ -76,12 +76,12 @@ public final class FakeTelegram: Sendable {
     guard listener >= 0 else { throw HarnessError(description: "the fake Telegram has no socket") }
     var address = sockaddr_in()
     address.sin_family = sa_family_t(AF_INET)
-    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+    address.sin_addr.s_addr = unsafe inet_addr("127.0.0.1")
     address.sin_port = 0
     var length = socklen_t(MemoryLayout<sockaddr_in>.size)
     let bound = withUnsafeMutablePointer(to: &address) { pointer in
-      pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-        bind(listener, target, length) == 0 && listen(listener, 16) == 0
+      unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+        unsafe bind(listener, target, length) == 0 && listen(listener, 16) == 0
           && getsockname(listener, target, &length) == 0
       }
     }
@@ -140,7 +140,7 @@ public final class FakeTelegram: Sendable {
     var bodyLength = 0
     while true {
       if let head, received.count >= head.count + 4 + bodyLength { break }
-      let count = recv(connection, &buffer, buffer.count, 0)
+      let count = unsafe recv(connection, &buffer, buffer.count, 0)
       guard count > 0 else { return true }
       received += buffer[..<count]
       if head == nil, let end = headEnd(received) {
@@ -222,7 +222,7 @@ public final class FakeTelegram: Sendable {
     let response = Array(
       ("HTTP/1.1 \(status)\r\nContent-Type: application/json\r\nContent-Length: \(answer.utf8.count)\r\n"
         + "\(location)Connection: close\r\n\r\n\(answer)").utf8)
-    _ = response.withUnsafeBytes { send(connection, $0.baseAddress, $0.count, 0) }
+    _ = response.withUnsafeBytes { unsafe send(connection, $0.baseAddress, $0.count, 0) }
     return true
   }
 }

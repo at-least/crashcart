@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// `ongoing` reads the last week: a group that hit fewer installs or reports than these is one person's bad day.
 public let ongoingWeek: Int64 = 7 * 86_400_000_000

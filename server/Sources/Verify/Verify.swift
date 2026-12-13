@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 import Foundation
 
 /// The most sessions a release waits for: a crash rate this low needs no more to show a doubling.

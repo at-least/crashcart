@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 import OneDB
 
 /// A lines row: one batch's lines of one install, their body under `blobKey`.

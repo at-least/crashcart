@@ -8,7 +8,7 @@ func messages(_ targets: [Target]) -> [String] {
 
 @Test func theDumpsDependenciesAreRead() throws {
   let dump = """
-    {"targets": [{"name": "DebugInfo", "type": "regular", "path": null, "dependencies": [
+    {"targets": [{"name": "DebugInfo", "type": "regular", "path": null, "settings": [], "dependencies": [
       {"byName": ["CZlib", null]}, {"target": ["Retrace", null]},
       {"product": ["libzstd", "zstd", null, null]}], "other": 1}], "name": "p", "dependencies": [
       {"sourceControl": [{"identity": "zstd", "location": {"remote": [
@@ -31,30 +31,84 @@ func messages(_ targets: [Target]) -> [String] {
 @Test func eachLibraryIsTakenByItsTargetAlone() {
   let owners = [
     Target(name: "Store", type: .regular, dependencies: [.product("OneDB")]),
+    Target(name: "StoreTests", type: .test, dependencies: [.product("OneDB")]),
     Target(
       name: "HTTP", type: .regular, dependencies: [.product("Hummingbird"), .byName("NIOCore")]),
-    Target(name: "Outbound", type: .regular, dependencies: [.product("AsyncHTTPClient")]),
+    Target(
+      name: "Outbound", type: .regular,
+      dependencies: [.product("AsyncHTTPClient"), .product("NIOHTTP1")]),
   ]
   #expect(messages(owners) == [])
   let others = [
-    Target(name: "StoreTests", type: .test, dependencies: [.product("OneDB")]),
+    Target(name: "ServiceTests", type: .test, dependencies: [.product("OneDB")]),
     Target(name: "crashcart", type: .executable, dependencies: [.product("HummingbirdCore")]),
     Target(name: "Worker", type: .regular, dependencies: [.product("AsyncHTTPClient")]),
+    Target(name: "Service", type: .regular, dependencies: [.product("NIOCore")]),
     Target(name: "AcceptanceTests", type: .test, dependencies: [.product("AsyncHTTPClient")]),
   ]
   #expect(
     messages(others) == [
-      "remove \"OneDB\" from StoreTests's dependencies in Package.swift: only the Store target takes OneDB, so "
+      "remove \"OneDB\" from ServiceTests's dependencies in Package.swift: only Store may import OneDB, so "
         + "call Store's functions",
-      "remove \"HummingbirdCore\" from crashcart's dependencies in Package.swift: only the HTTP target takes "
-        + "Hummingbird and NIO, so call HTTP's functions",
-      "remove \"AsyncHTTPClient\" from Worker's dependencies in Package.swift: only the Outbound target takes "
+      "remove \"HummingbirdCore\" from crashcart's dependencies in Package.swift: only HTTP may import "
+        + "Hummingbird and HTTPTypes, so call HTTP's functions",
+      "remove \"AsyncHTTPClient\" from Worker's dependencies in Package.swift: only Outbound may import "
         + "AsyncHTTPClient, so call Outbound's functions",
-      "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: only the Outbound "
-        + "target takes AsyncHTTPClient, so call Outbound's functions",
+      "remove \"NIOCore\" from Service's dependencies in Package.swift: only HTTP and Outbound may import NIO, so "
+        + "call HTTP's or Outbound's functions",
+      "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: only Outbound "
+        + "may import AsyncHTTPClient, so call Outbound's functions",
       "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests takes only "
         + "CrashcartHarness and CrashcartSDK and CrashcartWire, and goes in through HTTP and the CLI",
     ])
+}
+
+@Test func eachSwiftTargetBuildsWithEveryStrictSetting() throws {
+  let dump = """
+    {"dependencies": [], "targets": [
+      {"name": "CZlib", "type": "system", "dependencies": [], "settings": []},
+      {"name": "CVersion", "type": "regular", "dependencies": [], "settings": [
+        {"kind": {"define": {"_0": "V=1"}}, "tool": "c"}]},
+      {"name": "Strict", "type": "regular", "dependencies": [], "settings": [
+        {"kind": {"treatAllWarnings": {"_0": "error"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "ExistentialAny"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "MemberImportVisibility"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "InternalImportsByDefault"}}, "tool": "swift"},
+        {"kind": {"strictMemorySafety": {}}, "tool": "swift"},
+        {"kind": {"unsafeFlags": {"_0": ["-O"]}}, "tool": "swift"}]},
+      {"name": "Bare", "type": "test", "dependencies": [], "settings": [
+        {"kind": {"define": {"_0": "V=1"}}, "tool": "c"}]},
+      {"name": "Conditional", "type": "regular", "dependencies": [], "settings": [
+        {"kind": {"treatAllWarnings": {"_0": "error"}}, "tool": "swift",
+          "condition": {"platformNames": ["macos"]}},
+        {"kind": {"enableUpcomingFeature": {"_0": "ExistentialAny"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "MemberImportVisibility"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "InternalImportsByDefault"}}, "tool": "swift"},
+        {"kind": {"strictMemorySafety": {}}, "tool": "swift"}]},
+      {"name": "Lowered", "type": "regular", "dependencies": [], "settings": [
+        {"kind": {"treatAllWarnings": {"_0": "error"}}, "tool": "swift"},
+        {"kind": {"treatWarning": {"_0": "DeprecatedDeclaration", "_1": "warning"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "ExistentialAny"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "MemberImportVisibility"}}, "tool": "swift"},
+        {"kind": {"enableUpcomingFeature": {"_0": "InternalImportsByDefault"}}, "tool": "swift"},
+        {"kind": {"strictMemorySafety": {}}, "tool": "swift"}]}]}
+    """
+  let read = try JSONDecoder().decode(Manifest.self, from: Data(dump.utf8))
+  #expect(read.targets[2].settings == Setting.strict + [Setting(tool: "swift", kind: .other)])
+  func refusal(_ target: String) -> String {
+    "\(target) builds without every setting of `strict`: write \"swiftSettings: strict\" in its target in "
+      + "Package.swift, and leave `strict` whole, on every platform and for every warning"
+  }
+  #expect(
+    check(read, path: "Package.swift").map(\.message)
+      == [refusal("Bare"), refusal("Conditional"), refusal("Lowered")])
+  for index in Setting.strict.indices {
+    var settings = Setting.strict
+    settings.remove(at: index)
+    #expect(
+      messages([Target(name: "Domain", type: .regular, dependencies: [], settings: settings)])
+        == [refusal("Domain")], "without \(Setting.strict[index])")
+  }
 }
 
 @Test func aDecisionTargetReachesNoStorageOrNetwork() {
@@ -111,7 +165,7 @@ func messages(_ targets: [Target]) -> [String] {
   ]
   #expect(
     messages(storing) == [
-      "remove \"OneDB\" from CrashcartHarness's dependencies in Package.swift: only the Store target takes OneDB, "
+      "remove \"OneDB\" from CrashcartHarness's dependencies in Package.swift: only Store may import OneDB, "
         + "so call Store's functions",
       "remove \"CrashcartHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
         + "OneDB through AcceptanceTests → CrashcartHarness → OneDB, and it reads back only through HTTP and the CLI",

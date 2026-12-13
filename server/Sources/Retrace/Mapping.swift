@@ -1,6 +1,6 @@
 // Copyright (c) 2017 Sentry (https://sentry.io) and individual contributors; BSD-3-Clause (THIRD_PARTY_NOTICES.md).
 
-import Budget
+public import Budget
 import Foundation
 
 // Kept on purpose, as the upstream parser reads a file: an unreadable line is skipped, text after a class line's ':'

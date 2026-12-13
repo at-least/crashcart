@@ -1,4 +1,4 @@
-import DebugInfo
+public import DebugInfo
 
 public struct Answer: Sendable {
   public let address: UInt64
@@ -165,7 +165,7 @@ public func judgeAgainstAtos(_ locations: [Location], want lines: [String]) thro
   }
   var want: [String] = []
   for line in lines {
-    guard let match = line.wholeMatch(of: atosLine) else {
+    guard let match = unsafe line.wholeMatch(of: atosLine) else {
       throw AnswersError(description: "no line of atos: \(line)")
     }
     let source = match.2.map(String.init) ?? ""
@@ -192,12 +192,12 @@ public func judgeAgainstAtos(_ locations: [Location], want lines: [String]) thro
     guard gotFrame.path == wantFrame.path && gotFrame.line == wantFrame.line else {
       return .differs(kind: kind(got: got, want: want))
     }
-    if gotFrame.function.contains("<") && wantFrame.function.hasSuffix(" " + gotFrame.function) {
-      // a frame's function leaves out the return type atos prints for a template function
-      reasons.insert("a template function's return type")
-    } else {
+    guard gotFrame.function.contains("<") && wantFrame.function.hasSuffix(" " + gotFrame.function)
+    else {
       return .differs(kind: kind(got: got, want: want))
     }
+    // a frame's function leaves out the return type atos prints for a template function
+    reasons.insert("a template function's return type")
   }
   return .known(reason: reasons.sorted().joined(separator: ", "))
 }

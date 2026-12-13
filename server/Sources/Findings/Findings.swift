@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// What moves a finding.
 public enum FindingEvent: Equatable, Sendable {

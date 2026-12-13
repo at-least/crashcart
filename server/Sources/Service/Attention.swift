@@ -1,5 +1,5 @@
-import Domain
-import Findings
+public import Domain
+public import Findings
 import Foundation
 import Store
 

@@ -766,7 +766,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
    `Set` type or a `Set(…)` not sorted where it is made (`Set(x).sorted()`, `Array(Set(x)).sorted()`), except a lookup
    marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the factory) and by a test
    that produces each golden output (brief, answers, row ids) in two processes and compares them.
-2. **A write outside a transaction.** Only the `Store` target imports OneDB. Its write functions take a `WriteTx`, which
+2. **A write outside a transaction.** Only the `Store` target and its tests import OneDB. Its write functions take a `WriteTx`, which
    only `Store.write { tx in … }` makes (one OneDB write transaction); reads get a `ReadTx` from `Store.read`. Held by
    the compiler: OneDB hands out no connection, and runs no statement outside the body of a `read` or a `write`. The
    gate's import check refuses OneDB elsewhere, and its swift-syntax check a `SQL(trusted:)` outside the tests, which
@@ -783,9 +783,10 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 5. **A decision woven into I/O.** The decision targets (`Ingest`, `Verify`, `Findings`, `Keep`, `Setup`, `Grouping`, `Brief`,
    `Domain`, `CrashcartWire`, and the readers: `Budget`, `Retrace`, `DebugInfo`, `SwiftDemangle`, `CxxDemangle`,
    `Tombstone`, `Reports`, `Symbolicate`) depend on no OneDB, Hummingbird, AsyncHTTPClient, Store, Outbound or networking; no target
-   but `HTTP` imports Hummingbird or NIO, and none but `Outbound` AsyncHTTPClient. Held by the gate: its import check (a
+   but `HTTP` imports Hummingbird, none but `Outbound` AsyncHTTPClient, and none but those two NIO. Held by the gate: its import check (a
    target imports one of the package's targets, or a product server/Package.swift names, only as its own direct
-   dependency; OneDB only in Store, Hummingbird and NIO only in HTTP, AsyncHTTPClient only in Outbound; no
+   dependency; OneDB only in Store, Hummingbird and HTTPTypes only in HTTP, AsyncHTTPClient only in Outbound, NIO only
+   in those two, each also in its target's own tests; no
    `@_exported` import, which would hand a module past the check; `import FoundationNetworking` nowhere), and its
    manifest check, which reads server/Package.swift as `swift package dump-package` gives it and refuses such a
    dependency, direct or not, and `Store` as HTTP's: HTTP reads and writes through `Service` alone, whose `store`
@@ -901,7 +902,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 
 - **Acceptance tests** are the `AcceptanceTests` target, whose only dependencies are `CrashcartHarness` (starts the
   built `crashcart` binary, server/.build/debug/crashcart, which `swift test` builds, by posix_spawn (hazard 15), on a free port with a SQLite file and a `BLOB_DIR` of the test's own, and runs a Telegram
-  Bot API and systemd's notify socket in process, on POSIX sockets, as only HTTP takes NIO), `CrashcartWire` (to build batches)
+  Bot API and systemd's notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `CrashcartWire` (to build batches)
   and, on macOS, `CrashcartSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
   through them. The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
@@ -955,7 +956,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   10). Its logic is Swift, which a compiler checks, where a shell script would run on past a mistake. The server's part:
   swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (server/Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
-  warnings as errors, each ending it where it fails; then, every one run whatever the others gave, the checks' own
+  warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
+  written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the checks' own
   tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
   part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
   (GateRun, whose tests `make test` runs first, by themselves).
@@ -1007,7 +1009,8 @@ stage names the tests that hold it; an acceptance test is seen failing on a plan
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
 (3), swift-syntax (6, in server/Gate alone), OneRPC (7, in server/Gate alone, which generates the API's code), OneDB (8), swift-collections (where an ordered accumulator is first written),
-Hummingbird 2, swift-nio (named for NIOCore's types HTTP reads), swift-argument-parser and swift-crypto (SHA-256 of a
+Hummingbird 2, swift-http-types and swift-nio (named for the types of Hummingbird's and AsyncHTTPClient's answers that
+HTTP and Outbound read), swift-argument-parser and swift-crypto (SHA-256 of a
 token and a diagnostic; Apple's, already built for AsyncHTTPClient) (9), swift-protobuf
 (11), AsyncHTTPClient (9, in Outbound); zlib
 is the system's (3); swift-log, the language's own logging API, through which Hummingbird and NIO log, in Journal, HTTP
@@ -1028,9 +1031,10 @@ What the server or an SDK needs is taken in this order:
    SwiftNIO, since Swift has no official HTTP server library (SwiftNIO
    is the low-level base; apple/swift-http-api-proposal with swift-server/swift-http-server is an experimental
    proposal, seen 2026-12-10). The framework is so the dependency most likely to be replaced, and replacing it must
-   touch one module: Hummingbird, NIO and their types are imported only by the outermost HTTP target, which owns the
+   touch one module: Hummingbird and its types are imported only by the outermost HTTP target, which owns the
    routes and turns a request into a call with the server's own values and a result into a response, as only Store
-   imports OneDB.
+   imports OneDB. NIO's types stay in HTTP and Outbound: an import is internal unless it says `public`, so the compiler
+   refuses one in a declaration Outbound exports.
 4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
 5. The API between the SDKs and the server is the owner's OneRPC (github.com/newlix/OneRPC, at an exact tag, in
    server/Gate alone): both sides' types and calls are generated from one schema, sdk/api/v1, so neither side's code can
@@ -1078,8 +1082,8 @@ What the server or an SDK needs is taken in this order:
    module.
 6. **The gate's checks.** A swift-syntax tool run by the gate (section 7: Dictionary types, `JSONEncoder()`, clock
    reads, imports, a for-in over a directory enumerator), NeverForceUnwrap, and the manifest check of each target's
-   dependencies (the decision and acceptance targets', OneDB in Store alone, Hummingbird and NIO in HTTP alone,
-   AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
+   dependencies (the decision and acceptance targets', OneDB in Store alone, Hummingbird in HTTP alone, NIO in HTTP and
+   Outbound, AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
    Depends on 1. Tests: a planted case of each check is refused.
 7. **The API.** sdk/api/v1's OneRPC schema and server/Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
    package alone), writing CrashcartWire's `API.generated.swift`, HTTP's `API.server.generated.swift` and the Android

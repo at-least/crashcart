@@ -1,4 +1,4 @@
-import Budget
+public import Budget
 import SwiftProtobuf
 
 /// What debuggerd reported of a native crash: the signal, and the stack of the thread that took it.

@@ -1,5 +1,5 @@
-import Domain
-import Setup
+public import Domain
+public import Setup
 
 /// A finding as an agent reads it: built from values, rendered to Markdown by `render`, the same bytes for the same
 /// values, at most `maxBriefBytes`.

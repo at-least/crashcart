@@ -6,7 +6,13 @@
 // server's build nor its test binary links swift-syntax or OneRPC.
 import PackageDescription
 
-let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
+let strict: [SwiftSetting] = [
+  .treatAllWarnings(as: .error),
+  .enableUpcomingFeature("ExistentialAny"),
+  .enableUpcomingFeature("MemberImportVisibility"),
+  .enableUpcomingFeature("InternalImportsByDefault"),
+  .strictMemorySafety(),
+]
 
 let package = Package(
   name: "crashcart-gate",
@@ -15,7 +21,7 @@ let package = Package(
     // the release that parses the Swift of the toolchain the gate runs (6.4)
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     // writes both sides of the SDKs' API from one schema
-    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.10.0"),
+    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.10.1"),
   ],
   targets: [
     .target(name: "GateRun", swiftSettings: strict),

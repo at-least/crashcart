@@ -31,11 +31,11 @@ func inflate(
       switch compression {
       case .zlib:
         var length = uLongf(count)
-        let status = uncompress(
+        let status = unsafe uncompress(
           destination.baseAddress, &length, source.baseAddress, uLong(compressedCount))
         return status == Z_OK ? Int(length) : nil
       case .zstd:
-        let length = ZSTD_decompress(
+        let length = unsafe ZSTD_decompress(
           destination.baseAddress, count, source.baseAddress, compressedCount)
         return ZSTD_isError(length) == 0 ? length : nil
       }

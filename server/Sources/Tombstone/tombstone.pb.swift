@@ -178,7 +178,7 @@ nonisolated struct Tombstone: @unchecked Sendable {
 
   init() {}
 
-  fileprivate var _storage = _StorageClass.defaultInstance
+  fileprivate var _storage = unsafe _StorageClass.defaultInstance
 }
 
 nonisolated struct Signal: Sendable {
@@ -1487,4 +1487,4 @@ nonisolated extension LogMessage: SwiftProtobuf.Message, SwiftProtobuf._MessageI
     return true
   }
 }
-// inputs: f923dfcad46b98ae1766819aef1e00fe4a7e2d5436c90219eb1882124492074e
+// inputs: 72080ae01ca1c2673d0fd25af65a34f1707e2d16d9ac9d5e93bab81694984c6d

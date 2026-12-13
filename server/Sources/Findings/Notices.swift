@@ -1,4 +1,4 @@
-import Domain
+public import Domain
 
 /// A signal older than this is stale: no findings could mean all is well, or that nothing arrives.
 public let signalStaleAfter: Int64 = 24 * 3_600_000_000

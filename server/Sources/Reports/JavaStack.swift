@@ -1,5 +1,6 @@
 import Budget
 import Domain
+import Foundation
 
 /// The most causes read of one exception.
 let maxCauses = 64

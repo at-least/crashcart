@@ -1,4 +1,4 @@
-import Foundation
+public import Foundation
 import Outbound
 
 #if canImport(Glibc)
@@ -44,11 +44,12 @@ private func withServer(
   switch journal {
   case .closedPipe:
     output = folder.appending(path: "serve.pipe").path
-    guard mkfifo(output, 0o600) == 0 else {
-      throw HarnessError(description: "mkfifo \(output): \(String(cString: strerror(errno)))")
+    guard unsafe mkfifo(output, 0o600) == 0 else {
+      throw HarnessError(
+        description: unsafe "mkfifo \(output): \(String(cString: strerror(errno)))")
     }
     // a reader until serve has opened its end, which would wait for one
-    reader = open(output, O_RDONLY | O_NONBLOCK)
+    reader = unsafe open(output, O_RDONLY | O_NONBLOCK)
   #if os(Linux)
     case .fullDisk:
       output = "/dev/full"
@@ -91,12 +92,12 @@ private func freePort() throws -> UInt16 {
   defer { close(probe) }
   var address = sockaddr_in()
   address.sin_family = sa_family_t(AF_INET)
-  address.sin_addr.s_addr = inet_addr("127.0.0.1")
+  address.sin_addr.s_addr = unsafe inet_addr("127.0.0.1")
   address.sin_port = 0
   var length = socklen_t(MemoryLayout<sockaddr_in>.size)
   let bound = withUnsafeMutablePointer(to: &address) { pointer in
-    pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-      bind(probe, target, length) == 0 && getsockname(probe, target, &length) == 0
+    unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+      unsafe bind(probe, target, length) == 0 && getsockname(probe, target, &length) == 0
     }
   }
   guard bound else { throw HarnessError(description: "no free port on 127.0.0.1") }

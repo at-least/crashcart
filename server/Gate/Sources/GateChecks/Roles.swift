@@ -21,6 +21,7 @@ public enum Role {
     "https://github.com/facebook/zstd.git", "https://github.com/at-least/OneDB.git",
     "https://github.com/hummingbird-project/hummingbird.git",
     "https://github.com/apple/swift-nio.git",
+    "https://github.com/apple/swift-http-types.git",
     "https://github.com/apple/swift-argument-parser.git",
     "https://github.com/swift-server/async-http-client.git",
     "https://github.com/apple/swift-crypto.git",
@@ -28,6 +29,8 @@ public enum Role {
   ]
   /// The one package server/Package.swift takes by path: the Swift SDK's, for CrashcartWire.
   public static let serverPackageFolder = "/sdk/swift"
+  /// The targets written in C, which no Swift setting holds.
+  static let cTargets: Set<String> = ["CVersion"]
   public static let store = "Store"
   public static let http = "HTTP"
   public static let outbound = "Outbound"
@@ -40,17 +43,18 @@ public enum Role {
   ]
 }
 
-/// A package only one target may import.
+/// A package only its own targets may import, and those targets' tests.
 public enum Library: Sendable {
-  case database, httpServer, httpClient
+  case database, httpServer, httpClient, nio
 
   /// The library a module or product of that name belongs to, if any.
   public init?(module: String) {
     if module == "OneDB" || module == "CSQLite" {
       self = .database
-    } else if module.hasPrefix("Hummingbird") || module.hasPrefix("NIO") || module.hasPrefix("_NIO")
-    {
+    } else if module.hasPrefix("Hummingbird") || module == "HTTPTypes" {
       self = .httpServer
+    } else if module.hasPrefix("NIO") || module.hasPrefix("_NIO") {
+      self = .nio
     } else if module == "AsyncHTTPClient" {
       self = .httpClient
     } else {
@@ -58,19 +62,33 @@ public enum Library: Sendable {
     }
   }
 
-  public var owner: String {
+  /// An owner's tests read the library's values that the owner's internals answer with.
+  func mayBeTaken(by target: String) -> Bool {
+    owners.contains { target == $0 || target == "\($0)Tests" }
+  }
+
+  var owners: [String] {
     switch self {
-    case .database: Role.store
-    case .httpServer: Role.http
-    case .httpClient: Role.outbound
+    case .database: [Role.store]
+    case .httpServer: [Role.http]
+    case .httpClient: [Role.outbound]
+    // what Hummingbird and AsyncHTTPClient answer with: a file that reads a member of NIO's types imports NIO
+    case .nio: [Role.http, Role.outbound]
     }
   }
 
   var words: String {
     switch self {
     case .database: "OneDB"
-    case .httpServer: "Hummingbird and NIO"
+    case .httpServer: "Hummingbird and HTTPTypes"
     case .httpClient: "AsyncHTTPClient"
+    case .nio: "NIO"
     }
+  }
+
+  /// Why another target may not take it, and what to do instead.
+  var refusal: String {
+    "only \(owners.joined(separator: " and ")) may import \(words), so call "
+      + "\(owners.map { "\($0)'s" }.joined(separator: " or ")) functions"
   }
 }

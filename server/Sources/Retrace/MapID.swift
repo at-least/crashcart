@@ -1,4 +1,4 @@
-import Budget
+public import Budget
 
 /// The id R8 names one build's mapping by: its header's `# pg_map_id: <id>`, and `r8-map-id-<id>`, the source file R8
 /// writes into every class it processes.

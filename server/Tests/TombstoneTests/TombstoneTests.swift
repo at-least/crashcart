@@ -1,5 +1,6 @@
 import Budget
 import Foundation
+import SwiftProtobuf
 import Testing
 
 @testable import Tombstone

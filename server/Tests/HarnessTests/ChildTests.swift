@@ -6,7 +6,7 @@ import Testing
 
 @Test func aChildInheritsNoDescriptorOfTheTests() throws {
   // not close-on-exec: a child that kept it would hold another test's socket or file
-  let held = open("/dev/null", O_RDONLY)
+  let held = unsafe open("/dev/null", O_RDONLY)
   defer { close(held) }
   #expect(fcntl(held, F_GETFD) & FD_CLOEXEC == 0)
   // past 2 they are ls's own: of the folder it lists, and on macOS fts's of the folder it started in
@@ -29,9 +29,10 @@ import Testing
   #expect(ran.end == .exited(3))
   // pwd answers the physical path: macOS's temporary folder is under /var, a link to /private/var that Foundation's
   // resolvingSymlinksInPath keeps
-  let physical = try #require(realpath(folder.path, nil))
-  defer { free(physical) }
-  #expect(ran.text == "\(String(cString: physical))\nhello\nlate\n")
+  let resolved = unsafe try #require(realpath(folder.path, nil))
+  defer { unsafe free(resolved) }
+  let physical = unsafe String(cString: resolved)
+  #expect(ran.text == "\(physical)\nhello\nlate\n")
   #expect(throws: HarnessError.self) {
     try run("/no/such/program", [], environment: [], in: folder)
   }
@@ -39,7 +40,7 @@ import Testing
 
 @Test func aChildAmongManyOpenDescriptorsStartsAndIsStopped() async throws {
   // past the 1,350 at which Foundation's Process read beyond readdir's buffer
-  let held = (0..<1_500).map { _ in open("/dev/null", O_RDONLY | O_CLOEXEC) }
+  let held = (0..<1_500).map { _ in unsafe open("/dev/null", O_RDONLY | O_CLOEXEC) }
   defer {
     for descriptor in held {
       close(descriptor)
@@ -68,7 +69,7 @@ import Testing
 @Test func aMachineLockIsHeldByOneTakerAtATime() async throws {
   let name = "harness-test-\(UUID().uuidString)"
   let path = "/tmp/crashcart-\(name).lock"
-  defer { unlink(path) }
+  defer { unsafe unlink(path) }
   let order = Mutex<[String]>([])
   try await withThrowingTaskGroup(of: Void.self) { group in
     try await withMachineLock(name, holder: "the first") {
