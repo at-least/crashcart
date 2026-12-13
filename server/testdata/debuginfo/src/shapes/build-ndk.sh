@@ -18,6 +18,6 @@ for dwarf in 4 5; do
     -c absolute.c -o "$tmp/absolute.o"
   $cc -fdebug-compilation-dir=/build/shapes -c aliases.c -o "$tmp/aliases.o"
   $cc -fdebug-compilation-dir=/build/shapes -c lines.S -o "$tmp/lines.o"
-  $bin/clang --target=aarch64-linux-android24 -fuse-ld=lld -shared -nostdlib -Wl,--build-id=sha1 \
+  "$bin/clang" --target=aarch64-linux-android24 -fuse-ld=lld -shared -nostdlib -Wl,--build-id=sha1 \
     "$tmp/relative.o" "$tmp/absolute.o" "$tmp/aliases.o" "$tmp/lines.o" -o "$out/libshapes-dwarf$dwarf.so"
 done

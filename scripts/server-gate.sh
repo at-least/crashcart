@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The Swift server's gate, on lab (swift.org's toolchain) or the mini: swift-format, the checks of server/Gate (those
-# of server/SPEC.md section 7 over the server's targets, the CrashcartWire it takes from sdk/swift, and
+# The Swift server's gate, on lab (swift.org's toolchain) or the mini: swift-format, ShellCheck (lab alone), the checks
+# of server/Gate (those of server/SPEC.md section 7 over the server's targets, the CrashcartWire it takes from sdk/swift, and
 # server/Package.swift; those of the repository, section 8, over the files git lists), then the server package's
 # build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in Store.write
 # refused. Past those every test step runs: the checks' own tests, the server's, and ReaderFuzz.
@@ -13,6 +13,12 @@ if [ "$(git config core.hooksPath || true)" != .githooks ]; then
   echo "server-gate: set core.hooksPath to .githooks" >&2
 fi
 scripts/swift-format.sh lint
+# every shell script but the vendored gradlew, named or not *.sh. On lab alone, whose packages hold ShellCheck
+if [[ $(uname) == Linux ]]; then
+  shell_scripts=$( (git ls-files '*.sh' && git grep -lE '^#!.*[/ ](ba)?sh( |$)' -- ':!*/gradlew') | sort -u)
+  [[ $shell_scripts == *scripts/server-gate.sh* && $shell_scripts == *deploy/crashcart-admin* ]]
+  xargs -d '\n' shellcheck -x -P SCRIPTDIR <<<"$shell_scripts"
+fi
 scripts/tombstone-fresh.sh
 # SwiftPM's native build system: a rebuild after an edit takes seconds where the default one's planning alone takes
 # about 10 (measured on lab, Swift 6.4.3)

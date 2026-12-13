@@ -30,7 +30,7 @@ fi
 cd "$src"
 zstd_sources=$(ls zstd/lib/common/*.c zstd/lib/compress/*.c zstd/lib/decompress/*.c)
 # the sources glslang's Android.mk builds, but SpvTools.cpp, which needs SPIRV-Tools
-glslang_sources=$(ls glslang/glslang/OSDependent/Unix/ossource.cpp glslang/OGLCompilersDLL/InitializeDll.cpp \
+glslang_sources=$(printf '%s\n' glslang/glslang/OSDependent/Unix/ossource.cpp glslang/OGLCompilersDLL/InitializeDll.cpp \
   glslang/hlsl/stub.cpp glslang/glslang/CInterface/*.cpp glslang/glslang/GenericCodeGen/*.cpp \
   glslang/glslang/HLSL/*.cpp glslang/glslang/MachineIndependent/*.cpp \
   glslang/glslang/MachineIndependent/preprocessor/*.cpp glslang/SPIRV/*.cpp glslang/SPIRV/CInterface/*.cpp |
@@ -44,6 +44,7 @@ compile() {
   bin=$1 target=$2 flags=$3 objects=$4 language=$5
   shift 5
   mkdir -p "$objects"
+  # shellcheck disable=SC2016 # the inner shell expands them
   for s in "$@"; do echo "$s"; done |
     xargs -P "$(nproc)" -I{} sh -c '
       o="$1/$(echo "$2" | tr / _).o"
@@ -64,10 +65,13 @@ for ndk in $ndks; do
           flags="$flags -ffunction-sections -fdata-sections"
           link="-Wl,--gc-sections"
         fi
+        # shellcheck disable=SC2086 # a list of words, split here
         compile "$bin" "$target" "$flags" "$dir/obj/zstd" "-x c -DZSTD_DISABLE_ASM -DZSTD_MULTITHREAD" $zstd_sources
+        # shellcheck disable=SC2086 # a list of words, split here
         compile "$bin" "$target" "$flags" "$dir/obj/glslang" \
           "-x c++ -std=c++17 -fno-exceptions -fno-rtti -DENABLE_HLSL -DGLSLANG_OSINCLUDE_UNIX -Iglslang
             -Iglslang/gen -Iglslang/glslang/MachineIndependent" $glslang_sources
+        # shellcheck disable=SC2086 # a list of words, split here
         compile "$bin" "$target" "$flags" "$dir/obj/gtest" \
           "-x c++ -std=c++17 -Igoogletest/include -Igoogletest" $gtest_sources
         for gz in $compressions; do
@@ -78,6 +82,7 @@ for ndk in $ndks; do
             [ -f "$so" ] && continue
             static=""
             [ "$lib" = gtest ] && static=-static-libstdc++
+            # shellcheck disable=SC2086 # one flag or none
             "$bin/clang++" --target="$target" -fuse-ld=lld -shared $static $link $z -Wl,--build-id=sha1 \
               "$dir"/obj/$lib/*.o -o "$so"
           done

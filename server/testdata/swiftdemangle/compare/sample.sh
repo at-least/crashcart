@@ -14,7 +14,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 grep -v -e "^#" -e "^$" "$corpus/names.txt" | split -l 2000 -a 4 - "$work/chunk."
 # shellcheck disable=SC2016
-ls "$work"/chunk.???? | xargs -P 8 -I{} sh -c '
+printf '%s\n' "$work"/chunk.???? | xargs -P 8 -I{} sh -c '
   ulimit -v 1000000
   if ! timeout 120 xargs -d "\n" "$2" --tree-only -- <"$1" >"$1.trees" 2>/dev/null; then
     while IFS= read -r name; do

@@ -17,10 +17,10 @@ for gz in zlib zstd; do
   $cc -c nodebug.c -o "$tmp/nodebug.o"
   $cc -g -gz=$gz "$map" -c main.c -o "$tmp/main.o"
   $cc -x c++ -std=c++17 -g -gz=$gz "$map" -DSTD_NS=__ndk1 -c names.cpp -o "$tmp/names.o"
-  $bin/clang --target=aarch64-linux-android -fuse-ld=lld -shared -nostdlib -Wl,--compress-debug-sections=$gz \
+  "$bin/clang" --target=aarch64-linux-android -fuse-ld=lld -shared -nostdlib -Wl,--compress-debug-sections=$gz \
     "$tmp/main.o" "$tmp/names.o" "$tmp/nodebug.o" -Wl,--build-id=sha1 -o "$out/libnames-$gz.so"
 done
 for target in aarch64-linux-android:arm64 armv7a-linux-androideabi:arm i686-linux-android:x86 \
   x86_64-linux-android:x86_64; do
-  $bin/clang --target="${target%:*}" -fPIC -O2 -g "$map" -c relocated.c -o "$out/relocated-${target#*:}.o"
+  "$bin/clang" --target="${target%:*}" -fPIC -O2 -g "$map" -c relocated.c -o "$out/relocated-${target#*:}.o"
 done

@@ -13,7 +13,7 @@ trap 'rm -rf "$work"' EXIT
 grep -v -e '^#' -e '^$' "$corpus/names.txt" | split -l 2000 -a 4 - "$work/chunk."
 for mode in simplified no-sugar; do
   # shellcheck disable=SC2016
-  ls "$work"/chunk.???? | xargs -P 8 -I{} sh -c '
+  printf '%s\n' "$work"/chunk.???? | xargs -P 8 -I{} sh -c '
     names=$1 tool=$2 mode=$3
     ulimit -v 1000000
     if timeout 60 xargs -d "\n" "$tool" "--$mode" --compact -- <"$names" >"$names.$mode" 2>/dev/null \

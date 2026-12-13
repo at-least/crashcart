@@ -6,6 +6,7 @@
 #   server/testdata/debuginfo/compare/record-elf.sh <corpus dir>
 set -eu
 out=$(cd "$1" && pwd)
+# shellcheck disable=SC2016 # the inner shell expands them
 find "$out" -name '*.so' -path '*/ndk*' | sort |
   xargs -P "$(nproc)" -I{} sh -c '
     set -eu

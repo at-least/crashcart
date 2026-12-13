@@ -59,6 +59,7 @@ fetch kotlin-stdlib-2.0.21.jar \
 # its code and the server's gate holds it to what the schema generates.
 written="$(cd "$sdk" && find src -name '*.kt' ! -name '*.generated.kt' | sort)"
 ktfmt() { # options
+  # shellcheck disable=SC2086 # the files, split here
   (cd "$sdk" && java -jar "$tools/ktfmt-0.65.1-with-dependencies.jar" --kotlinlang-style "$@" $written)
 }
 if [ "${1:-}" = format ]; then

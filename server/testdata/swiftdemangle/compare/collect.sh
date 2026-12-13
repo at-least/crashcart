@@ -7,7 +7,7 @@ set -eu
 corpus=$1
 shift
 . "$(dirname "$0")/toolchain.sh"
-nm=$(command -v llvm-nm || ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm | tail -1)
+nm=$(command -v llvm-nm || printf '%s\n' "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm | tail -1)
 mkdir -p "$corpus"
 for file in "$toolchain"/lib/swift/linux/*.so "$toolchain"/lib/swift/host/*.so "$toolchain"/lib/swift/host/compiler/*.so \
   "$toolchain"/lib/*.so "$toolchain"/bin/* "$@"; do
