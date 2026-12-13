@@ -1,7 +1,7 @@
 # crashcart
 
 server/SPEC.md is the server's design and DESIGN.md an app's setup, both for agents; README.md is for people. This file
-holds only what the global CLAUDE.md asks of every repo.
+holds only what the global ~/.claude/CLAUDE.md asks of every repo.
 
 ## On macOS
 
@@ -23,4 +23,4 @@ end-to-end test (lab's emulator) stay on lab. `make test` is each machine's whol
   dir>` (SwiftShapes.dSYM's DWARF file), run from a path that names no account; the scripts print the debug ids the
   tests name.
 
-From lab: `ask-mini crashcart "<message>"`; the mini answers with `ask-lab` (global CLAUDE.md, Tools).
+From lab: `ask-mini crashcart "<message>"`; the mini answers with `ask-lab` (the global ~/.claude/CLAUDE.md, Tools).

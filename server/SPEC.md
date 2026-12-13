@@ -1048,7 +1048,7 @@ What the server or an SDK needs is taken in this order:
 1. **The readers kept.** Merge origin/swift-port-debuginfo. Remove Histogram, Counts, ReleaseStep and Verify (Verify
    and the setup gaps are written anew in stages 13 and 14, taking the judge's cases from git history where they still
    hold). Move internal/*/testdata to server/testdata/<package>/, repointing the record scripts, the Swift
-   tests and the repository CLAUDE.md's On macOS paths. Tests: the ported Retrace, SwiftDemangle, CxxDemangle and
+   tests and the repository AGENTS.md's On macOS paths. Tests: the ported Retrace, SwiftDemangle, CxxDemangle and
    DebugInfo suites against the moved testdata.
 2. **The demanglers bounded.** CxxDemangle and SwiftDemangle release a tree without a frame a level, refuse a name
    past a length bound, count depth and throw `tooDeep`, and run on the cooperative pool; CxxDemangle's 1 GiB-stack
