@@ -35,7 +35,7 @@ func spawn(
   }
   if let folder {
     #if canImport(Darwin)
-      steps.append(posix_spawn_file_actions_addchdir(&actions, folder))
+      unsafe steps.append(posix_spawn_file_actions_addchdir(&actions, folder))
     #else
       unsafe steps.append(posix_spawn_file_actions_addchdir_np(&actions, folder))
     #endif

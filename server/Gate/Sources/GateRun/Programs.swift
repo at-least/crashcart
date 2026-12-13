@@ -114,7 +114,7 @@ private nonisolated(unsafe) var interruption: Int32 = 0
 public func cleanUpWhenInterrupted() {
   var action = sigaction()
   #if canImport(Darwin)
-    action.__sigaction_u.__sa_handler = { interruption = $0 }
+    unsafe action.__sigaction_u.__sa_handler = { unsafe interruption = $0 }
   #else
     unsafe action.__sigaction_handler.sa_handler = { unsafe interruption = $0 }
   #endif

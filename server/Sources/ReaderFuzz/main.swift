@@ -270,7 +270,7 @@ final class Running: @unchecked Sendable {
     unsafe getrusage(Int32(RUSAGE_SELF.rawValue), &usage)
     return usage.ru_maxrss * 1024
   #else
-    getrusage(RUSAGE_SELF, &usage)
+    unsafe getrusage(RUSAGE_SELF, &usage)
     return usage.ru_maxrss
   #endif
 }
