@@ -20,7 +20,7 @@ let notYetBuilt: [Unbuilt] = []
 /// The texts the check must read, one of each kind: a kind that is skipped names anything it likes.
 let pointerTextsRead = [
   "README.md", "DESIGN.md", "RUNBOOK.md", "server/SPEC.md", "deploy/crashcart.service",
-  "scripts/server-gate.sh", ".githooks/prepare-commit-msg", "server/Package.swift",
+  "scripts/release-build.sh", ".githooks/prepare-commit-msg", "server/Package.swift",
   "sdk/swift/Package.swift",
 ]
 

@@ -9,12 +9,12 @@ private func names(_ pointers: [(line: Int, text: String)]) -> [String] {
 
 @Test func aPathUnderTheRepositorysFoldersIsAPointer() {
   let text = """
-    run scripts/server-gate.sh. See (server/Sources/Store/) and `e2e/android/release.sh`,
+    run scripts/release-build.sh. See (server/Sources/Store/) and `e2e/android/release.sh`,
     .githooks/prepare-commit-msg, sdk/swift/Package.swift's targets, cmd/crashcart and internal/db.
     """
   #expect(
     names(pathPointers(in: Array(text.utf8))) == [
-      "scripts/server-gate.sh", "server/Sources/Store", "e2e/android/release.sh",
+      "scripts/release-build.sh", "server/Sources/Store", "e2e/android/release.sh",
       ".githooks/prepare-commit-msg", "sdk/swift/Package.swift", "cmd/crashcart", "internal/db",
     ])
   #expect(pathPointers(in: Array(text.utf8)).map(\.line) == [1, 1, 1, 2, 2, 2, 2])
@@ -80,7 +80,7 @@ private func danglingPointers(_ files: [RepositoryFile]) -> [Finding] {
 /// A repository whose texts point only at what exists, each text the check must read among them.
 private func repository() -> [RepositoryFile] {
   let texts = pointerTextsRead.filter { $0 != specPath }.map {
-    RepositoryFile(path: $0, text: "// see README.md and scripts/server-gate.sh\n")
+    RepositoryFile(path: $0, text: "// see README.md and scripts/release-build.sh\n")
   }
   let unbuilt = planted.map { "`\($0.pointer)`" }.joined(separator: ", ")
   let tests = [

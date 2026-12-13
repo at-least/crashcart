@@ -3,6 +3,7 @@
 // server's targets and those, and the repository's files as git lists them, and exits 1 when there is one.
 import Foundation
 import GateChecks
+import GateRun
 
 let manifestPath = "server/Package.swift"
 
@@ -23,42 +24,13 @@ if manifest.dependencies.isEmpty {
   fail("stdin's dump-package JSON names no package: the check of the server's packages reads none")
 }
 
-/// The paths `git ls-files` prints with `arguments`, relative to the repository's root. git is run by posix_spawn, as
-/// every program the server's package runs is (server/SPEC.md, hazard 15).
+/// The paths `git ls-files` prints with `arguments`, relative to the repository's root.
 func gitFiles(_ arguments: [String]) -> [String] {
-  let words = ["git", "ls-files", "-z"] + arguments
-  var ends: [Int32] = [0, 0]
-  guard pipe(&ends) == 0 else { fail("cannot make a pipe for git ls-files") }
-  #if canImport(Darwin)
-    var actions: posix_spawn_file_actions_t?
-  #else
-    var actions = posix_spawn_file_actions_t()
-  #endif
-  posix_spawn_file_actions_init(&actions)
-  defer { posix_spawn_file_actions_destroy(&actions) }
-  posix_spawn_file_actions_adddup2(&actions, ends[1], 1)
-  posix_spawn_file_actions_addclose(&actions, ends[0])
-  posix_spawn_file_actions_addclose(&actions, ends[1])
-  let argv = words.map { strdup($0) } + [nil]
-  defer {
-    for pointer in argv {
-      free(pointer)
-    }
+  do {
+    return try answer(["git", "ls-files", "-z"] + arguments).split(separator: "\0").map(String.init)
+  } catch {
+    fail("\(error): run RunGateChecks from the repository's root")
   }
-  var pid = pid_t()
-  let started = posix_spawnp(&pid, "git", &actions, nil, argv, environ)
-  guard started == 0 else { fail("cannot run git ls-files: \(String(cString: strerror(started)))") }
-  close(ends[1])
-  // read to its end before waiting: git blocks on a full pipe
-  let listed = FileHandle(fileDescriptor: ends[0], closeOnDealloc: true).readDataToEndOfFile()
-  var raw: Int32 = 0
-  while waitpid(pid, &raw, 0) == -1 && errno == EINTR {}
-  guard raw == 0 else {
-    fail(
-      "git ls-files \(arguments.joined(separator: " ")) ended with wait status \(raw): run RunGateChecks from "
-        + "the repository's root")
-  }
-  return String(decoding: listed, as: UTF8.self).split(separator: "\0").map(String.init)
 }
 
 /// Every file of the checkout: those git has, then those not yet added and not ignored.

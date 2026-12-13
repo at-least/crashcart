@@ -1,5 +1,5 @@
-// Hazard 3: scripts/server-gate.sh typechecks this file against the built Store, once as it is and once with
-// -D PLANT, and expects the planted await to be refused at its line.
+// Hazard 3: the gate (server/Gate/Sources/gate/ServerPart.swift) typechecks this file against the built Store, once as it
+// is and once with -D PLANT, and expects the planted await to be refused at its line.
 import Store
 
 func send() async {}

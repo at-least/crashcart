@@ -1,8 +1,9 @@
 // swift-tools-version: 6.2
-// The checks no compiler or formatter holds, run by scripts/server-gate.sh: those of server/SPEC.md section 7 over the
-// server's sources and its manifest, and the repository's (section 8) over the files git lists; and GenerateAPI, which
-// writes the SDKs' API from sdk/api with OneRPC. Its own package, so neither the server's build nor its test binary
-// links swift-syntax or OneRPC.
+// What make runs: `gate`, every step of `make test`, `make format` and the release binary's check; RunGateChecks, the
+// checks no compiler or formatter holds: those of server/SPEC.md section 7 over the server's sources and its manifest,
+// and the repository's (section 8) over the files git lists; and GenerateAPI, which writes the SDKs' API from sdk/api
+// with OneRPC. `gate` links neither library, so make builds it in seconds. Its own package, so neither the
+// server's build nor its test binary links swift-syntax or OneRPC.
 import PackageDescription
 
 let strict: [SwiftSetting] = [.treatAllWarnings(as: .error)]
@@ -17,6 +18,9 @@ let package = Package(
     .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.7.0"),
   ],
   targets: [
+    .target(name: "GateRun", swiftSettings: strict),
+    .executableTarget(name: "gate", dependencies: ["GateRun"], swiftSettings: strict),
+    .testTarget(name: "GateRunTests", dependencies: ["GateRun"], swiftSettings: strict),
     .target(
       name: "GateChecks",
       dependencies: [
@@ -24,7 +28,8 @@ let package = Package(
         .product(name: "SwiftParser", package: "swift-syntax"),
       ],
       swiftSettings: strict),
-    .executableTarget(name: "RunGateChecks", dependencies: ["GateChecks"], swiftSettings: strict),
+    .executableTarget(
+      name: "RunGateChecks", dependencies: ["GateChecks", "GateRun"], swiftSettings: strict),
     .testTarget(name: "GateChecksTests", dependencies: ["GateChecks"], swiftSettings: strict),
     .executableTarget(
       name: "GenerateAPI", dependencies: [.product(name: "OneRPC", package: "OneRPC")],

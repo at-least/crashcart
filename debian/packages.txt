@@ -2,7 +2,7 @@
 # Three sections, each headed by a line that is only `# build`, `# run` or `# server`:
 #   build:  what building and testing needs on lab;
 #   run:    what the shipped binary loads or reads at run time (the box installs it, RUNBOOK.md Install step 1;
-#           scripts/release-smoke.sh holds bin/crashcart-linux-amd64 to it and installs it in its bare Debian);
+#           `make linux` holds bin/crashcart-linux-amd64 to it and `make release-check` installs it in its bare Debian);
 #   server: what the box itself needs for crashcart, not the binary (the box alone; lab never).
 # debian/section.sh is the one reader of the sections.
 

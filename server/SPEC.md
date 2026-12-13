@@ -770,7 +770,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
    would take a text built at run time as a statement.
 3. **Waiting on the network while holding the writer.** OneDB's `write` takes a synchronous closure, so an `await` on
    Telegram inside `Store.write` does not compile. Held by the compiler, and by a gate test that plants such a call
-   and expects the build to fail: scripts/server-gate.sh typechecks server/testdata/plants/await-in-store-write.swift
+   and expects the build to fail: the gate typechecks server/testdata/plants/await-in-store-write.swift
    against the built Store as it is and with `-D PLANT`, and expects the compiler's refusal at its line. A blocking wait
    does compile (a semaphore's `wait`, `sleep`, `usleep`, `nanosleep`): a swift-syntax check refuses one inside a
    closure passed to a call named `write`, or inside a function handed a `WriteTx`, which only runs inside one.
@@ -890,9 +890,9 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
     died in 5 runs of 8. Held by the gate: CrashcartHarness's `spawn` (the C library's posix_spawn, the child closing
     every descriptor from 3 itself and starting with no signal blocked, which the tasks' threads block) is the one way
     a program is run, a test's command through its `run`; a swift-syntax check refuses `Process` and `NSTask` in
-    every target, and the C library's spawn, fork and exec calls outside CrashcartHarness; the gate's own tool, a package
-    the check does not read, lists the repository's files by posix_spawn too. A child's end says whether it exited or a
-    signal ended it (`ChildEnd`), so a signal's number is never read as an exit status.
+    every target, and the C library's spawn, fork and exec calls outside CrashcartHarness; the gate's own
+    package, which the check does not read, runs every program by posix_spawn too (GateRun). A child's end says whether
+    it exited or a signal ended it (`ChildEnd`), so a signal's number is never read as an exit status.
 
 ## 8. How it is verified
 
@@ -936,7 +936,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   A person checks a real device's crash after each SDK release, and its payload is recorded as new testdata.
 - **The release binary**: `make linux` builds what the box runs (scripts/release-build.sh: the release configuration
   with `--static-swift-stdlib`, since the plain release build needs 13 libraries of the toolchain that no Debian
-  package holds; stripped; stamped with the commit, 5.5's `version`) and scripts/release-smoke.sh runs that file: it
+  package holds; stripped; stamped with the commit, 5.5's `version`) and the gate's ReleaseSmoke.swift runs that file: it
   runs on Debian 13 alone and refuses one that loads a library of a package (`dpkg -S`) outside the run section of
   debian/packages.txt, needs a glibc symbol newer than Debian 13's 2.41, looks for a library in a home directory, or
   says another version than the checkout's; then `init` makes its database in an empty directory, and there, under
@@ -947,13 +947,15 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   step runs it before the binary is copied. Neither is part of `make test`: the release build takes 20 s when nothing
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
   configuration shows is found at `make linux`, not at a commit's gate.
-- **The gate** (`scripts/server-gate.sh`, built with SwiftPM's native build system, deprecated but rebuilding an edit in
-  seconds where the default one's planning alone takes about 10): swift-format, ShellCheck over every script but the
-  vendored gradlew (lab alone), the checks of section 7 (server/Gate, its own package so the
-  server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
+- **The gate** (`make test`, which runs server/Gate's `gate`, its parts in server/Gate/Sources/gate; built with SwiftPM's
+  native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
+  10). Its logic is Swift, which a compiler checks, where a shell script would run on past a mistake. The server's part:
+  swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (server/Gate,
+  its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, each ending it where it fails; then, every one run whatever the others gave, the checks' own
-  tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). The last line names each
-  that failed (scripts/test-steps.sh, held by scripts/gate-test.sh).
+  tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
+  part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
+  (GateRun, whose tests `make test` runs first, by themselves).
 - **The repository's checks** are server/Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
   refusal when it reads too little:

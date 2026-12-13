@@ -1,0 +1,174 @@
+#if os(Linux)
+  import Foundation
+  import GateRun
+
+  private let sdk = "sdk/android"
+
+  /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME): ktfmt in the Kotlin coding conventions' style
+  /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml), the
+  /// compiler with every warning an error, and the SDK's unit tests.
+  let kotlinSDKPart = Part(
+    "kotlin-sdk",
+    holds: "ktfmt, detekt (a planted println reported), the compiler's warnings and the SDK's tests"
+  ) { steps in
+    let ktfmt = try Ktfmt()
+    guard try ktfmt.run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
+      throw Refused("ktfmt would change the files above: make format rewrites them")
+    }
+    let detekt = try Detekt()
+    try run(detekt.words(for: "\(sdk)/src"))
+    try aPlantedPrintlnIsReported(by: detekt)
+    // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
+    let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
+    try run(gradle + ["compileDebugUnitTestSources"])
+    steps.step("unit") { try run(gradle + ["testDebugUnitTest"]) }
+  }
+
+  func formatKotlin() throws {
+    let ktfmt = try Ktfmt()
+    // one pass can leave a file the next pass changes again
+    for _ in 1...4 where try ktfmt.run(["--set-exit-if-changed"]) == .exited(0) {
+      return
+    }
+    throw Refused("ktfmt still changed a file on its fourth pass")
+  }
+
+  /// The environment's `name`, nil when it is empty too.
+  private func setVariable(_ name: String) -> String? {
+    ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  /// A jar run by java, fetched once at its pinned version and checked against its sha256 before it is kept: nothing
+  /// of it is in the repository or in the SDK's build.gradle, which an app's build reads.
+  private struct Jar {
+    let url: String
+    let sha256: String
+
+    /// Its path, fetched first when it is not there.
+    func path() throws -> String {
+      let caches = setVariable("XDG_CACHE_HOME") ?? NSHomeDirectory() + "/.cache"
+      let folder = "\(caches)/crashcart-gate"
+      let name = String(url.split(separator: "/").last ?? "")
+      let kept = "\(folder)/\(name)"
+      let files = FileManager.default
+      if files.fileExists(atPath: kept) { return kept }
+      try files.createDirectory(atPath: folder, withIntermediateDirectories: true)
+      let part = "\(kept).\(UUID().uuidString)"
+      defer { try? files.removeItem(atPath: part) }
+      try run(["curl", "-fsSL", "-o", part, url])
+      let sum = try answer(["sha256sum", part]).prefix { $0 != " " }
+      guard sum == sha256 else {
+        throw Refused("\(url) is not the file its sha256 names, but \(sum)")
+      }
+      // in place of one another run fetched meanwhile, as mv does
+      guard rename(part, kept) == 0 else {
+        throw Refused("cannot keep \(kept): \(String(cString: strerror(errno)))")
+      }
+      return kept
+    }
+  }
+
+  /// ktfmt's jar, not its Gradle plugin: an app takes the SDK as a source dependency, so a plugin in build.gradle would
+  /// be resolved in the app's build.
+  private struct Ktfmt {
+    private let jar: String
+    /// A *.generated.kt file is OneRPC's output, from sdk/api, in OneRPC's own layout: ktfmt does not read it and
+    /// detekt reports nothing of it (detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the
+    /// schema generates.
+    private let files: [String]
+
+    init() throws {
+      jar = try Jar(
+        url:
+          "https://github.com/Kotlin/ktfmt/releases/download/v0.65.1/ktfmt-0.65.1-with-dependencies.jar",
+        sha256: "97caf2a7f78fe4d129e96b53d6df238d00540c2fc35cb930a86548ebfeb36da1"
+      ).path()
+      let source = "\(sdk)/src"
+      files = (FileManager.default.enumerator(atPath: source)?.allObjects as? [String] ?? [])
+        .filter { $0.hasSuffix(".kt") && !$0.hasSuffix(".generated.kt") }
+        .map { "\(source)/\($0)" }.sorted()
+      guard !files.isEmpty else { throw Refused("\(source) holds no Kotlin file") }
+    }
+
+    func run(_ options: [String]) throws -> End {
+      try Running(["java", "-jar", jar, "--kotlinlang-style"] + options + files).wait()
+    }
+  }
+
+  /// detekt with the classpath that gives it the types its type-resolving rules read (!!, a platform type, println):
+  /// without it they are silent, with no error.
+  private struct Detekt {
+    private let jar: String
+    private let classpath: String
+
+    init() throws {
+      jar = try Jar(
+        url: "https://github.com/detekt/detekt/releases/download/v1.23.8/detekt-cli-1.23.8-all.jar",
+        sha256: "2ce2ff952e150baf28a29cda70a363b0340b3e81a55f43e51ec5edffc3d066c1"
+      ).path()
+      let gradle = try String(contentsOfFile: "\(sdk)/build.gradle", encoding: .utf8)
+      // the SDK's one dependency, at build.gradle's version, so detekt resolves its annotations and types
+      let version = "1.9.0"
+      guard gradle.contains("'org.jetbrains.kotlinx:kotlinx-serialization-json:\(version)'") else {
+        throw Refused(
+          "\(sdk)/build.gradle takes no kotlinx-serialization-json \(version): give KotlinSDKPart.swift its version"
+        )
+      }
+      // the platform build.gradle's compileSdk names
+      guard let compileSDK = gradle.firstMatch(of: /(?m)^ *compileSdk *= *(\d+) *$/)?.1 else {
+        throw Refused("no compileSdk in \(sdk)/build.gradle")
+      }
+      guard let android = setVariable("ANDROID_HOME") else {
+        throw Refused("ANDROID_HOME is not set: it is the Android SDK's folder")
+      }
+      let maven = "https://repo1.maven.org/maven2/org/jetbrains"
+      let libraries = [
+        // the standard library of the Kotlin detekt 1.23.8 embeds. Given the build's newer one, though it holds
+        // kotlin.time.Instant, detekt resolves no standard library call, every rule that needs one (println,
+        // exitProcess) is silent, with no error, and its rules call reachable code unreachable
+        Jar(
+          url: "\(maven)/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21.jar",
+          sha256: "f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09"),
+        Jar(
+          url:
+            "\(maven)/kotlinx/kotlinx-serialization-core-jvm/\(version)/kotlinx-serialization-core-jvm-\(version).jar",
+          sha256: "1f0afa172110e45a7231ef1b44ae8fd84c1ebaff96f3fc3ad68ef8c48120b59c"),
+        Jar(
+          url:
+            "\(maven)/kotlinx/kotlinx-serialization-json-jvm/\(version)/kotlinx-serialization-json-jvm-\(version).jar",
+          sha256: "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8"),
+      ]
+      classpath = try
+        (["\(android)/platforms/android-\(compileSDK).0/android.jar"]
+        + libraries.map { try $0.path() })
+        .joined(separator: ":")
+    }
+
+    /// The command that reads `source`.
+    func words(for source: String) -> [String] {
+      [
+        "java", "-jar", jar, "--input", source, "--config", "\(sdk)/detekt.yml",
+        "--build-upon-default-config", "--classpath", classpath, "--jvm-target", "17",
+      ]
+    }
+  }
+
+  /// The failure the classpath guards against is silence, so a println planted in a copy of the sources must still be
+  /// reported.
+  private func aPlantedPrintlnIsReported(by detekt: Detekt) throws {
+    try inFolder { folder in
+      let copy = "\(folder)/src"
+      try FileManager.default.copyItem(atPath: "\(sdk)/src", toPath: copy)
+      try "package crashcart.sdk\n\ninternal fun gatePlant() {\n    println(\"plant\")\n}\n".write(
+        toFile: "\(copy)/main/java/crashcart/sdk/GatePlant.kt", atomically: false, encoding: .utf8)
+      let planted = try attempt(detekt.words(for: copy))
+      guard planted.end != .exited(0),
+        planted.text.contains(/GatePlant\.kt:4:5: .*\[ForbiddenMethodCall\]/)
+      else {
+        throw Refused(
+          "detekt did not report the planted println, so its type-resolving rules are silent:\n\(planted.text)"
+        )
+      }
+    }
+  }
+#endif

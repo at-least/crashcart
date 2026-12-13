@@ -1,4 +1,5 @@
-# detekt 1.23.8 for the Kotlin SDK, run by scripts/kotlin-gate.sh on top of detekt's default rules
+# detekt 1.23.8 for the Kotlin SDK, run by `make test` (server/Gate/Sources/gate/KotlinSDKPart.swift) on top of
+# detekt's default rules
 # (--build-upon-default-config): each rule below is turned on or off against that default, with its reason.
 # Every rule set reports nothing of a *.generated.kt file, OneRPC's output (src/main/java/crashcart/sdk/api/,
 # from sdk/api/), in OneRPC's own layout (its lines past MaxLineLength) and held by OneRPC's tests: detekt still reads
