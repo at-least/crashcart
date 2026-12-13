@@ -28,9 +28,7 @@
     let folder: URL
     private let clock = Clock()
 
-    init(_ server: Server, key: String, version: String, build: String, platform: API.Platform)
-      throws
-    {
+    init(_ server: Server, key: String, version: String, build: String, platform: API.Platform) {
       folder = server.folder.appending(path: "device-\(UUID().uuidString)")
       let launch = API.Launch(
         installID: UUID().uuidString.lowercased(), version: version, build: build,
