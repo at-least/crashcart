@@ -38,14 +38,14 @@ import Testing
   #expect(try sealed(second).map(\.messages) == [["a"]])
 }
 
-/// A launch file that names no install (an older SDK's shape, a corrupt disk) leaves its lines unsendable: they are
-/// counted and dropped, and the queue opens.
+/// A launch file that holds no launch this SDK reads (an older SDK's shape, a corrupt disk) leaves its lines
+/// unsendable: they are counted and dropped, and the queue opens.
 @Test func linesUnderAnUnreadableLaunchAreCountedAndDropped() throws {
   let dir = try temporaryDirectory()
   try Data(#"{"install_id":"install-1","release":"1.2+34"}"#.utf8)
     .write(to: dir.appending(path: "current.launch"))
-  try Data("{\"message\":\"a\"}\n{\"message\":\"b\"}\n".utf8).write(
-    to: dir.appending(path: "current.items"))
+  let left = try ["a", "b"].map { try makeJSONEncoder().encode(line($0)) + Data("\n".utf8) }
+  try Data(left.joined()).write(to: dir.appending(path: "current.items"))
   let queue = LogQueue(dir: dir)
   #expect(try queue.open(launch: launch("2.2")) == 2)
   #expect(try queue.batches() == [])

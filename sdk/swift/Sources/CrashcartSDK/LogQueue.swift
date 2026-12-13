@@ -43,7 +43,8 @@ final class LogQueue {
     var unreadable = 0
     if FileManager.default.fileExists(atPath: currentLaunch.path) {
       let left = try readCurrent()
-      if let written = Self.launch(try Data(contentsOf: currentLaunch)) {
+      let written = try Data(contentsOf: currentLaunch)
+      if let written = try? JSONDecoder().decode(API.Launch.self, from: written) {
         self.launch = written
         unreadable = left.unreadable
         if !left.lines.isEmpty {
@@ -181,16 +182,6 @@ final class LogQueue {
       let starts = Int(parts[4])
     else { return Dropped() }
     return Dropped(lines: lines, payloads: payloads, starts: starts)
-  }
-
-  /// The launch `current.launch` holds, or nil for one that names no install: the API reads a missing key as its zero
-  /// value, so a file of another shape (an older SDK's, a corrupt disk) decodes too, and crashcart refuses every batch
-  /// sealed under it.
-  private static func launch(_ written: Data) -> API.Launch? {
-    guard let launch = try? JSONDecoder().decode(API.Launch.self, from: written),
-      UUID(uuidString: launch.installID) != nil
-    else { return nil }
-    return launch
   }
 
   /// The lines in `current.items` and how many could not be read. The file is absent when a launch ended between

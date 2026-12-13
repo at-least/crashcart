@@ -85,7 +85,7 @@ mode=$(box "stat -c %a $data/crashcart.db")
 
 key=$(box "$settings $program project create android" | sed -n 's/^created android, ingest key //p')
 [[ -n $key ]] || fail "project create printed no ingest key"
-batch='{"batchID":"'$(cat /proc/sys/kernel/random/uuid)'","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"'$version'","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":"android"},"androidExits":[{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,"at":'$(date +%s%3N)',"processName":"deploy-check","pid":1}]}'
+batch='{"batchID":"'$(cat /proc/sys/kernel/random/uuid)'","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"'$version'","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":"android","iosAppBinaries":[]},"launchStart":false,"logs":[],"metricKitDiagnostics":[],"androidExits":[{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,"at":'$(date +%s%3N)',"processName":"deploy-check","pid":1}]}'
 status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 got=$(status -X POST "$url/v1/SendBatch" -H "Authorization: Bearer $key" -H 'Content-Type: application/json' -d "$batch")
 [[ $got == 200 ]] || fail "the deploy-check batch was answered $got, not 200"

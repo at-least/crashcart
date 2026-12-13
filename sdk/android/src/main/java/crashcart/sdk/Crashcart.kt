@@ -73,16 +73,19 @@ public object Crashcart {
                 version = cut(pkg.versionName.orEmpty(), MAX_FIELD_CHARS),
                 build = versionCode(pkg).toString(),
             )
-        val launch =
+        val launch = { installID: String ->
             Launch(
+                installID = installID,
                 version = release.version,
                 build = release.build,
                 environment = if (debuggable) Environment.debug else Environment.production,
                 osVersion = cut(Build.VERSION.RELEASE.orEmpty(), MAX_FIELD_CHARS),
                 deviceModel = cut(Build.MODEL.orEmpty(), MAX_FIELD_CHARS),
                 platform = Platform.android,
+                iosAppBinaries = emptyList(),
                 androidR8MapID = r8MapId(),
             )
+        }
         val dir = File(context.noBackupFilesDir, "crashcart")
         val exitRecords = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val am = context.getSystemService(ActivityManager::class.java)
@@ -198,10 +201,13 @@ public object Crashcart {
 
     private val droppedBeforeStart = AtomicBoolean(false)
 
-    /** [start]'s disk work, apart from it so that a test runs it without a Context. */
+    /**
+     * [start]'s disk work, apart from it so that a test runs it without a Context. [launch] is
+     * given the install's id, which is read here.
+     */
     internal fun open(
         dir: File,
-        launch: Launch,
+        launch: (installID: String) -> Launch,
         sender: Sender,
         now: () -> Long,
         executor: ScheduledExecutorService,
@@ -214,7 +220,7 @@ public object Crashcart {
                 diskFailure = e
                 StoredInstallId(UUID.randomUUID().toString(), replaced = false)
             }
-        val r = Recorder(dir, launch.copy(installID = stored.id), sender, now, executor)
+        val r = Recorder(dir, launch(stored.id), sender, now, executor)
         if (diskFailure == null) r.start() else r.stop(diskFailure)
         if (stored.replaced) {
             r.log(

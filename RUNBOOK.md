@@ -153,12 +153,14 @@ Its environment keeps it out of every count.
 ```
 curl -X POST https://crashcart.example.com/v1/SendBatch \
   -H 'Content-Type: application/json' -H 'Authorization: Bearer <the android ingest key>' \
-  -d '{"batchID":"<a lowercase UUID>","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"<crashcart version>","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":"android"},
+  -d '{"batchID":"<a lowercase UUID>","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"<crashcart version>","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":"android","iosAppBinaries":[]},
+       "launchStart":false,"logs":[],"metricKitDiagnostics":[],
        "androidExits":[{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,"at":<now in ms>,"processName":"deploy-check","pid":1}]}'
 ```
 
 It answers `{}` with 200. `at` or `pid` must differ from an earlier check's (a report is stored once), as must
-`batchID`. The body is sdk/api's `SendBatch` input, a key left out read as its field's zero value. Then:
+`batchID`. The body is sdk/api's `SendBatch` input: a key left out is answered 400, unless its field is
+written `T?` there. Then:
 
 ```sql
 SELECT id, kind, symbolication, launch FROM reports WHERE install_id = 'dec0de00-0000-4000-8000-000000000001';

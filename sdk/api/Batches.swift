@@ -1,5 +1,6 @@
 // The API the SDKs send to: OneRPC reads this folder as syntax and writes CrashcartWire's API.generated.swift, the
 // server's handlers and the Android SDK's Api.generated.kt from it (server/Gate's GenerateAPI). No target compiles it.
+// A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
 import Foundation
 
 /// A batch of one launch, sent with the project's ingest key: answered `{}` once stored, or once stored before (the
@@ -28,7 +29,7 @@ struct Launch {
   var environment: Environment
   var osVersion: String
   var deviceModel: String
-  /// Only this platform's fields are set.
+  /// Only this platform's fields are set; `iosAppBinaries` is empty on Android.
   var platform: Platform
   /// The executable's LC_UUID, lowercase.
   var iosExecutableUUID: String?

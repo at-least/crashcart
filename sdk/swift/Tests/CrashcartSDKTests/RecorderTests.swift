@@ -216,11 +216,11 @@ private struct Recording {
     ])
 }
 
-/// A sealed file that is no JSON (cut by a full disk) is answered as crashcart would answer it: deleted unsent, and a
-/// line says so.
+/// A sealed file without a field the API requires (an older SDK's) is answered as crashcart would answer it: deleted
+/// unsent, and a line says so.
 @Test func aSealedFileThatHoldsNoBatchIsDeletedUnsentAndSaysSo() throws {
   let dir = try temporaryDirectory()
-  try Data(#"{"batchID":"0b6f3a5e"#.utf8).write(
+  try Data(#"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#.utf8).write(
     to: dir.appending(path: "0000000000001-0001-1-0-0-0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b.batch"))
   let recording = Recording()
   let recorder = try recording.recorder(dir: dir)

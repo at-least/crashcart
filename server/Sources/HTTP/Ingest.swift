@@ -193,7 +193,7 @@ extension APIError {
       )
     case .empty(let parameter):
       self = .parameter(
-        .required, parameter, "\(parameter) is required: no batch is counted without it")
+        .invalid, parameter, "\(parameter) is empty: no batch is counted without it")
     case .notBase64(let parameter):
       self = .parameter(
         .invalid, parameter, "\(parameter) is not base64: the exit record's trace stream")

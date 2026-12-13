@@ -48,8 +48,7 @@ class HttpSenderTest {
     @After fun stop() = server.stop(0)
 
     private val sender = HttpSender("http://127.0.0.1:${server.address.port}/", "key-1")
-    private val batch =
-        SendBatch.Input(batchID = "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b", launch = launchOf("219"))
+    private val batch = batchOf(launchOf("219"))
 
     @Test
     fun aStoredBatchArrivesWholeAsGzippedJsonWithTheBearerKey() {
@@ -69,9 +68,9 @@ class HttpSenderTest {
         status = 400
         errorBody =
             """{"errors":[{"code":"PARAMETER_ERROR.INVALID","detail":"the body is not a batch: """ +
-                """\"launch\" is missing","status":"400","title":"An invalid parameter"}]}"""
+                """launch: missing","status":"400","title":"An invalid parameter"}]}"""
         assertEquals(
-            Sent.Refused("the body is not a batch: \"launch\" is missing"),
+            Sent.Refused("the body is not a batch: launch: missing"),
             sender.send(batch),
         )
     }
@@ -85,7 +84,9 @@ class HttpSenderTest {
         // is what decides
         for (http in listOf(401, 413, 429, 500, 503)) {
             status = http
-            errorBody = """{"errors":[{"detail":"send again later","status":"$http"}]}"""
+            errorBody =
+                """{"errors":[{"code":"BUSY","detail":"send again later","status":"$http",""" +
+                    """"title":"Busy"}]}"""
             val sent = sender.send(batch)
             assertTrue("$http: $sent", sent is Sent.Later && sent.reason.startsWith("http $http"))
         }

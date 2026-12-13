@@ -227,7 +227,8 @@ class RecorderTest {
         val file = Files.createTempFile("crashcart", "not-a-directory").toFile()
         val executor = Executors.newSingleThreadScheduledExecutor()
         executors += executor
-        val broken = Crashcart.open(file, launchOf("219"), { error("sent") }, { nowMs }, executor)
+        val launch = { id: String -> launchOf("219", installID = id) }
+        val broken = Crashcart.open(file, launch, { error("sent") }, { nowMs }, executor)
         UUID.fromString(broken.installId)
         broken.log(Severity.INFO, "op=nav to=login", null)
         broken.tickNow()
@@ -326,11 +327,7 @@ class RecorderTest {
         val body =
             ApiJson.encodeToString(
                 SendBatch.Input.serializer(),
-                SendBatch.Input(
-                    batchID = UUID.randomUUID().toString(),
-                    launch = launchOf("218"),
-                    logs = listOf(lineOf("")),
-                ),
+                batchOf(launchOf("218"), UUID.randomUUID().toString(), logs = listOf(lineOf(""))),
             )
         val padded =
             body.replace(
@@ -412,12 +409,13 @@ class RecorderTest {
     }
 
     /**
-     * A batch file that holds no batch this SDK reads is deleted unsent, said as a refused batch
-     * is, and the batches after it are sent.
+     * A batch file that holds no batch this SDK reads (one without a field, an older SDK's) is
+     * deleted unsent, said as a refused batch is, and the batches after it are sent.
      */
     @Test
     fun aBatchFileThatCannotBeReadIsDeletedAndSaysSo() {
-        File(dir, "%013d-0001-1-0-0-%s.batch".format(1, UUID.randomUUID())).writeText("{")
+        File(dir, "%013d-0001-1-0-0-%s.batch".format(1, UUID.randomUUID()))
+            .writeText("""{"batchID":"$INSTALL"}""")
         recorder.start()
         recorder.tickNow()
         recorder.tickNow()
@@ -464,7 +462,7 @@ class RecorderTest {
         val body =
             ApiJson.encodeToString(
                 SendBatch.Input.serializer(),
-                SendBatch.Input(batchID = INSTALL, launch = launch, androidExits = listOf(record)),
+                batchOf(launch, androidExits = listOf(record)),
             )
         assertTrue("${body.length} bytes", body.toByteArray().size <= BATCH_LIMIT_BYTES)
     }

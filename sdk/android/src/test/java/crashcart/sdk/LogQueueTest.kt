@@ -49,12 +49,12 @@ class LogQueueTest {
     }
 
     /**
-     * Lines whose launch cannot be read are dropped and counted, and the launch records as any
-     * other.
+     * Lines whose launch cannot be read (an older SDK's file) are dropped and counted, and the
+     * launch records as any other.
      */
     @Test
     fun linesOfALaunchThatCannotBeReadAreDroppedAndCounted() {
-        File(dir, "current.launch").writeText("{")
+        File(dir, "current.launch").writeText("""{"install_id":"install-1","release":"1.2+34"}""")
         File(dir, "current.lines").writeText("""{"at":1,"severity":"info","message":"x"}""" + "\n")
         val q = LogQueue(dir, Long.MAX_VALUE)
         assertEquals(

@@ -159,6 +159,25 @@ func androidBatch() -> API.SendBatch.Input {
   #expect(try plan(batch).lines.map(\.severity) == [.info, .warn, .error, .fatal])
 }
 
+/// The keys every installed app's batch has, no more. This fails when sdk/api gains a field that is no `T?`: installed
+/// apps do not send it, so each of their batches would be answered 400 and deleted. Write the field `T?`; never add its
+/// key here.
+@Test func aBatchOfTheKeysInstalledAppsSendIsStillTaken() throws {
+  let sent = #"""
+    {"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",
+     "launch":{"installID":"2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b","version":"1.4.0","build":"212",
+       "environment":"production","osVersion":"14","deviceModel":"Pixel 8","platform":"android","iosAppBinaries":[]},
+     "launchStart":true,
+     "logs":[{"at":1765400000001,"severity":"info","message":"a line"}],
+     "androidExits":[{"reason":6,"status":0,"importance":400,"pssKB":0,"rssKB":0,"at":1765399990500,
+       "processName":"com.example.shop","pid":4243}],
+     "metricKitDiagnostics":[{"payloadJSON":"{\"crashDiagnostics\":[]}"}]}
+    """#
+  let planned = try plan(JSONDecoder().decode(API.SendBatch.Input.self, from: Data(sent.utf8)))
+  #expect(planned.lines.count == 1)
+  #expect(planned.reports.count == 2)
+}
+
 /// A severity added to sdk/api alone compiles, and its lines would be dropped as unreadable: Domain's Severity takes
 /// it too.
 @Test func aLineOfEverySeverityTheAPINamesIsKept() throws {

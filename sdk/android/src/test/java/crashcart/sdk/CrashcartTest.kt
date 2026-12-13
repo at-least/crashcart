@@ -59,7 +59,7 @@ class CrashcartTest {
         val r =
             Crashcart.open(
                 dir,
-                launchOf("219"),
+                { launchOf("219", installID = it) },
                 { batch ->
                     synchronized(sent) { sent += batch }
                     Sent.Stored

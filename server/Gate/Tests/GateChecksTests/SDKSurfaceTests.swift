@@ -169,7 +169,7 @@ private func twoSDKs(
     RepositoryFile(path: "sdk/swift/Sources/CrashcartSDK/Sender.swift", text: "struct Sender {}"),
     RepositoryFile(
       path: "sdk/android/src/main/java/crashcart/sdk/api/Api.generated.kt",
-      text: "\(apiVisibility) data class Launch(\n    public val installID: String = \"\",\n)\n"),
+      text: "\(apiVisibility) data class Launch(\n    public val installID: String,\n)\n"),
   ]
 }
 

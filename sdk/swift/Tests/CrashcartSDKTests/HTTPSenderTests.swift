@@ -61,6 +61,11 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     batchID: "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b", launch: launch("2.2"), launchStart: true,
     logs: [line("nav login")], androidExits: [], metricKitDiagnostics: [])
 
+  /// crashcart's error body, every field the API says it always has.
+  private func refusal(_ status: Int, _ detail: String) -> String {
+    #"{"errors":[{"code":"CODE","detail":"\#(detail)","status":"\#(status)","title":"Title"}]}"#
+  }
+
   /// The API's one method as ingest reads it: plain JSON, the ingest key as a bearer.
   @Test func aStoredBatchIsPostedWholeAsPlainJSONWithTheBearerKey() throws {
     #expect(try sender().send(batch) == .stored)
@@ -74,24 +79,17 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
   }
 
   @Test func a400IsRefusedWithCrashcartsDetail() throws {
-    StubProtocol.answer = (
-      400,
-      #"{"errors":[{"code":"PARAMETER_ERROR.INVALID","detail":"the body is no batch","status":"400","title":"Bad Request"}]}"#
-    )
+    StubProtocol.answer = (400, refusal(400, "the body is no batch"))
     #expect(try sender().send(batch) == .refused("the body is no batch"))
   }
 
   /// Only a 400 says the batch itself is wrong; a wrong key or a busy crashcart must not cost the device its lines.
   @Test func everyOtherStatusIsLater() throws {
-    StubProtocol.answer = (503, #"{"errors":[{"code":"UNAVAILABLE","detail":"ingest is behind"}]}"#)
+    StubProtocol.answer = (503, refusal(503, "ingest is behind"))
     #expect(try sender().send(batch) == .later("http 503: ingest is behind"))
-    StubProtocol.answer = (
-      429, #"{"errors":[{"code":"TOO_MANY_REQUESTS","detail":"rate limited"}]}"#
-    )
+    StubProtocol.answer = (429, refusal(429, "rate limited"))
     #expect(try sender().send(batch) == .later("http 429: rate limited"))
-    StubProtocol.answer = (
-      401, #"{"errors":[{"code":"NOT_AUTHORIZED","detail":"unknown ingest key"}]}"#
-    )
+    StubProtocol.answer = (401, refusal(401, "unknown ingest key"))
     #expect(try sender().send(batch) == .later("http 401: unknown ingest key"))
   }
 

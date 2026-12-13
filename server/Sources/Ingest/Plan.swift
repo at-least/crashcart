@@ -55,7 +55,7 @@ public enum IngestRefusal: Error, Equatable, Sendable {
   case noTime(parameter: String)
   /// A time past what the server counts in (Int64 microseconds).
   case timeOutOfRange(parameter: String, date: Date)
-  /// A field no batch is counted without, left out or empty: OneRPC reads a missing key as its zero value.
+  /// A field no batch is counted without, sent as "".
   case empty(parameter: String)
   case notBase64(parameter: String)
   /// A number the platform keeps in 32 bits (Android's reason, status, importance and pid) past them.

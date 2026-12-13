@@ -149,6 +149,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 launchStart = launchStart,
                 logs = logs,
                 androidExits = exits,
+                metricKitDiagnostics = emptyList(),
             )
         val body = ApiJson.encodeToString(SendBatch.Input.serializer(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
@@ -292,8 +293,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
 }
 
 /**
- * [text] decoded, or null when it is not one: a line a crash cut. kotlinx's SerializationException
- * is an IllegalArgumentException.
+ * [text] decoded, or null when it is not one: a line a crash cut, an older SDK's file that lacks a
+ * field. kotlinx's SerializationException is an IllegalArgumentException.
  */
 private fun <T> decodeOrNull(serializer: KSerializer<T>, text: String): T? =
     try {

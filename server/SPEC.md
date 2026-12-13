@@ -124,9 +124,9 @@ the switch, so version 1 is edited in place until then. Every command closes the
   `UNIQUE(project_id, version, build)`. `debug_ids` holds every debug id of the app's own the release named, with its
   kind and, when a report's frame said it, its binary's file name (`binaryName`, which a declaration of a symbol-less
   binary takes): the launch's (the iOS executable's UUID, the R8 map id) and those its reports' frames named in the app's own
-  binaries (an embedded framework listed in `ios_app_binaries`, an NDK library inside the APK, under `/data/app/`).
+  binaries (an embedded framework listed in `iosAppBinaries`, an NDK library inside the APK, under `/data/app/`).
   System libraries are never the app's: a report names a dozen beside its own, and no upload can answer them.
-  `app_binaries JSON NULL` is the binaries a production launch of the release listed (`ios_app_binaries`), recorded
+  `app_binaries JSON NULL` is the binaries a production launch of the release listed (`iosAppBinaries`), recorded
   once: a diagnostic of the release is grouped by them whichever build's launch sends it.
 - `release_installs(release_id, install_id)`: a release's first `LiveInstalls` production installs, the rule's whole
   need, so it holds at most three rows a release and is never swept (it has no time to sweep by, and a third install
@@ -138,7 +138,7 @@ the switch, so version 1 is edited in place until then. Every command closes the
 - `reports(id, project_id, release_id, install_id, received_at, kind, dedupe_key UNIQUE, blob_key NULL,
   symbolication JSON, next_try_at NULL, group_id NULL, launch JSON)`. `launch` is what the launch that sent it said of where it ran
   (whether it counts, its OS version and device model, the app's binaries on iOS: those the report's own release
-  recorded, else the sending launch's `ios_app_binaries`), which grouping and the counts read beside the body. `kind` is `androidExit` or `metricKitDiagnostic`. `dedupe_key` is (install,
+  recorded, else the sending launch's `iosAppBinaries`), which grouping and the counts read beside the body. `kind` is `androidExit` or `metricKitDiagnostic`. `dedupe_key` is (install,
   pid, timestamp) for an exit record and the payload's hash for a diagnostic. `symbolication` is `waiting`,
   `done(Resolved)` (the worker read the report: its outcome, and its error's exceptions with their frames, each
   frame saying what its symbol file named), `raw(Unresolved)` (the body is no report the server reads, or its file is
@@ -228,17 +228,18 @@ a version or a build does: no dSYM could be found for its frames.
   SDK's `Api.generated.kt` (kotlinx.serialization types and the client, each `internal`, so an app that takes the SDK
   can name none of them). GenerateAPITests, in the gate's tests, fails
   while a generated file differs from what the schema generates. The wire format (JSON names, a missing or null key
-  read as the field's zero value, numbers, times) is OneRPC's and is tested in OneRPC on every shape it writes: no
+  refused unless its field is `T?`, numbers, times) is OneRPC's and is tested in OneRPC on every shape it writes: no
   test here holds it, and no coder of it is written here.
 - **The batch.** `batchID` and the launch's `installID` are lowercase UUIDs; `launch` holds `version` and `build` (two
   fields), `environment`, `osVersion`, `deviceModel`, `platform` and that platform's fields; `logs`,
   `androidExits` and `metricKitDiagnostics` are lists of their kind, since OneRPC's fields hold no union. Ingest
   (`Ingest.plan`) refuses with 400 a batch whose ids are no UUIDs, whose `platform` is neither `ios` nor `android`, an
-  iOS launch without `iosExecutableUUID`, a `version` or `build` left out or empty (a missing key reads as its zero
-  value, and no release is named ""), a time left out, an exit record's `traceBase64` that is no base64 or a number
+  iOS launch without `iosExecutableUUID`, an empty `version` or `build` (no release is named ""), a time left out, an
+  exit record's `traceBase64` that is no base64 or a number
   of its past Android's 32 bits, each naming its field's path; it skips a line of a severity it does not know, counted
   in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key it does
-  not know is ignored. So a later SDK's new field or list reaches an older server as nothing, never as a refusal.
+  not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a refusal. A
+  batch without a field sdk/api does not write `T?` is a 400 too, OneRPC's, which names the field.
 - **A launch is a session.** The SDK seals a batch at `start` with `launchStart` true, whatever else the launch does;
   later batches of the launch have it false. The server counts a session when it first stores a production batch with
   `launchStart`, so a retry (same `batchID`) counts nothing.
@@ -247,7 +248,8 @@ a version or a build does: no dSYM could be found for its frames.
   resumed and its death reached the activity manager before debuggerd's report of the crash did (API 34: `Start proc
   … for top-activity` a few milliseconds after `has died`, with no `Force finishing activity` between), so an app
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
-- Only the launch's platform's fields are set: `androidR8MapID` is left out for a build R8 did not process.
+- Only the launch's platform's fields are set, `iosAppBinaries` sent empty by Android: `androidR8MapID` is left out for
+  a build R8 did not process.
 - A time is OneRPC's, `Date?` in Swift and `Instant?` in Kotlin, the milliseconds since the epoch on the wire (`at`).
   A time past what `Timestamp` (Int64 microseconds) holds answers the batch 400: a batch the server cannot count is
   one it will never count.
@@ -259,8 +261,8 @@ a version or a build does: no dSYM could be found for its frames.
   each thread's registers (`memory_dump`), any of which may hold a user's data. Ingest drops those four before the
   body is written (Reports' `kept`), keeping the signal, the causes, the threads' stacks and registers, the mappings
   and the abort message; an ANR's text dump, every thread's stack, is kept as it came.
-- A field is added, never renamed or retyped, and an added field is optional: a release sends what it was built with
-  for months.
+- A field is added, never renamed or retyped, and an added field is written `T?`, as the server refuses a batch that
+  lacks any other: a release sends what it was built with for months.
 
 The SDKs differ where the platforms do. Android reads `getHistoricalProcessExitReasons` at `start` on its own thread
 and sends each record it has not sent, at once as it sends the launch's `start` (and trims past the cap), since an app
@@ -275,7 +277,7 @@ each other's files and count two sessions a launch. Only an iOS app records, for
 (a `.appex`, whose container is not the app's) `start` records nothing, said in one line, and its lines are dropped, said
 once. iOS subscribes to MetricKit and sends each diagnostic payload; it reads `testflight`
 from the sandbox receipt, `debug` in a Debug build, else `production`; it sends its executable's LC_UUID and the
-bundle's binaries (`ios_app_binaries`), since a payload names a frame's binary but not whose it is. Android's
+bundle's binaries (`iosAppBinaries`), since a payload names a frame's binary but not whose it is. Android's
 debuggable build is `debug`.
 
 What the Android SDK reads from the device or the app is read up to a bound, so no batch it seals passes the cap and
@@ -291,9 +293,9 @@ unsent, its lines counted as a trim's are. A send HttpURLConnection refuses by t
 break, a permission) is a failed send, said once a streak, and a URL that is none or not http's or https's fails no
 `start`: every send waits; any other runtime exception on the SDK's thread (Android's, across IPC) stops recording for
 the launch with one line, as a disk failure does. A sealed batch file the SDK cannot decode is deleted unsent, said in
-a `crashcart.send status=refused` line; a launch or line file that is no JSON is read as nothing, counted in the next
-launch's line. A file decoded as OneRPC decodes (a key it lacks read as its zero value) is sent, and ingest refuses
-what it cannot count, which the SDK then drops on the 400.
+a `crashcart.send status=refused` line; a launch or line file it cannot decode is read as nothing, counted in the next
+launch's line. OneRPC decodes a file as it does a body, so one that lacks a field not written `T?` (an older SDK's) is
+such a file.
 
 ### 5.2 CI
 
@@ -577,7 +579,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   platforms, since the two share neither fields nor what one report is.
 - Grouping: an iOS crash by its app's own frames (frames in the binaries its own release's launches listed, so a
   crash the next build's launch sends, whose list may differ, joins the group of those its own build sent; the
-  sending launch's `ios_app_binaries` for a release no launch of which was seen); an Android crash by the Java stack or
+  sending launch's `iosAppBinaries` for a release no launch of which was seen); an Android crash by the Java stack or
   the tombstone's crashing thread (its frames in the app's own libraries, under `/data/app/`, when it has any); an ANR
   by its dump's main thread. A kill opens no group. An error the app caught is a line at ERROR, read with `logs`, and
   opens no finding. A report of a launch that does not count (`debug`, `testflight`) is symbolicated and grouped by
