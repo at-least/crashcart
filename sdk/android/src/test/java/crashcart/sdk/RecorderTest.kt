@@ -443,7 +443,7 @@ class RecorderTest {
             )
         }
         recorder.tickNow()
-        assertEquals(listOf(4800L, 4801L), exitBatches().map { it.androidExits.single().pid })
+        assertEquals(listOf(4800L, 4801L), exitBatches().map { it.exits.single().pid })
     }
 
     /** The largest record the SDK reads, every field at its bound, is a batch under the limit. */
@@ -462,7 +462,7 @@ class RecorderTest {
         val body =
             ApiJson.encodeToString(
                 SendBatch.Input.serializer(),
-                batchOf(launch, androidExits = listOf(record)),
+                batchOf(launch, exits = listOf(record)),
             )
         assertTrue("${body.length} bytes", body.toByteArray().size <= BATCH_LIMIT_BYTES)
     }
@@ -574,7 +574,7 @@ class RecorderTest {
         release: PlantedRelease? = PlantedRelease("218", "218"),
     ): AndroidExit = exitOf(pid, atMs, 6, release, "ACJtYWluIg==")
 
-    private fun exitBatches() = sent.filter { it.androidExits.isNotEmpty() }
+    private fun exitBatches() = sent.filter { it.exits.isNotEmpty() }
 
     /**
      * Android returns its whole history at every launch, newest first: each record is sent once,
@@ -587,7 +587,7 @@ class RecorderTest {
         recorder.tickNow()
         assertEquals(
             listOf(listOf(exit(4711, 1_000, release = null)), listOf(exit(4800, 2_000))),
-            exitBatches().map { it.androidExits },
+            exitBatches().map { it.exits },
         )
         assertEquals(listOf("219", "219"), exitBatches().map { it.launch.version })
         assertEquals(listOf(INSTALL, INSTALL), exitBatches().map { it.launch.installID })
@@ -610,7 +610,7 @@ class RecorderTest {
         assertEquals(3, exitBatches().size)
         assertEquals(
             listOf(exit(4900, 3_000, release = PlantedRelease("219", "219"))),
-            exitBatches()[2].androidExits,
+            exitBatches()[2].exits,
         )
         assertEquals(
             "the batch is the reading launch's; the record keeps the dead process's release",
@@ -653,7 +653,7 @@ class RecorderTest {
         next.start()
         next.reportExits { listOf(killedWhileItsCrashDialogShowed, anotherProcessOfThatPidBefore) }
         next.tickNow()
-        val stacks = sent.flatMap { it.androidExits }.associate { it.reason to it.javaStackTrace }
+        val stacks = sent.flatMap { it.exits }.associate { it.reason to it.javaStackTrace }
         val kept = stacks[9L].orEmpty()
         assertTrue(
             kept,
@@ -682,7 +682,7 @@ class RecorderTest {
             listOf(late, killedWhileItsCrashDialogShowed, anotherProcessOfThatPidBefore)
         }
         third.tickNow()
-        val lateStack = exitBatches().last().androidExits.single().javaStackTrace.orEmpty()
+        val lateStack = exitBatches().last().exits.single().javaStackTrace.orEmpty()
         assertTrue(
             lateStack,
             lateStack.startsWith("java.lang.IllegalStateException: its record never came\n"),

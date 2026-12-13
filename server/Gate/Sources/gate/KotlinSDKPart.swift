@@ -72,7 +72,7 @@
   /// be resolved in the app's build.
   private struct Ktfmt {
     private let jar: String
-    /// A *.generated.kt file is OneRPC's output, from sdk/api, in OneRPC's own layout: ktfmt does not read it and
+    /// A *.generated.kt file is OneRPC's output, from sdk/api/v1, in OneRPC's own layout: ktfmt does not read it and
     /// detekt reports nothing of it (detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the
     /// schema generates.
     private let files: [String]

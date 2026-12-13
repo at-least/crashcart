@@ -168,7 +168,7 @@ class LogQueueTest {
         Thread.sleep(2)
         q.append(line("x".repeat(4000)))
         q.seal()
-        val exitBatch = q.batches().single { q.readBack(it).androidExits.isNotEmpty() }
+        val exitBatch = q.batches().single { q.readBack(it).exits.isNotEmpty() }
         val startBatch = q.batches().single { q.readBack(it).launchStart }
         // room for the exit record's batch and the start's, not the line's
         val capped = LogQueue(dir, exitBatch.length() + startBatch.length())

@@ -2,12 +2,14 @@
 
 package crashcart.sdk
 
+import crashcart.sdk.api.AndroidBuild
 import crashcart.sdk.api.AndroidExit
 import crashcart.sdk.api.Environment
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
 import crashcart.sdk.api.LogSeverity
 import crashcart.sdk.api.Platform
+import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
 import kotlin.time.Instant
 
@@ -45,25 +47,27 @@ internal fun launchOf(
         environment = Environment.production,
         osVersion = "",
         deviceModel = "",
-        platform = Platform.android,
-        iosAppBinaries = emptyList(),
+        platform = Platform.android(AndroidBuild()),
     )
 
-/** A batch of [launch] with the lists a test names, the rest empty. */
+/** A batch of [launch] with what a test names, the rest empty. */
 internal fun batchOf(
     launch: Launch,
     batchID: String = "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",
     logs: List<Log> = emptyList(),
-    androidExits: List<AndroidExit> = emptyList(),
+    exits: List<AndroidExit> = emptyList(),
 ) =
     SendBatch.Input(
         batchID = batchID,
         launch = launch,
         launchStart = false,
         logs = logs,
-        androidExits = androidExits,
-        metricKitDiagnostics = emptyList(),
+        reports = exits.map { Report.androidExit(it) },
     )
+
+/** The exit records a batch holds, which is all this SDK reports. */
+internal val SendBatch.Input.exits: List<AndroidExit>
+    get() = reports.map { (it as Report.androidExit).value }
 
 internal fun lineOf(message: String) =
     Log(at = Instant.fromEpochMilliseconds(1), severity = LogSeverity.info, message = message)

@@ -6,6 +6,7 @@ import crashcart.sdk.api.AndroidExit
 import crashcart.sdk.api.ApiJson
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
+import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
 import java.io.File
 import java.io.FileOutputStream
@@ -148,8 +149,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 launch = sealing,
                 launchStart = launchStart,
                 logs = logs,
-                androidExits = exits,
-                metricKitDiagnostics = emptyList(),
+                reports = exits.map { Report.androidExit(it) },
             )
         val body = ApiJson.encodeToString(SendBatch.Input.serializer(), batch).toByteArray()
         if (body.size > maxBatchBytes) {

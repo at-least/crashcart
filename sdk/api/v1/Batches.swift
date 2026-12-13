@@ -3,8 +3,8 @@
 // A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
 import Foundation
 
-/// A batch of one launch, sent with the project's ingest key: answered `{}` once stored, or once stored before (the
-/// same `batchID`).
+/// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
+/// `batchID`).
 enum SendBatch: SignedIn {
   struct Input {
     /// A lowercase UUID the SDK gives the batch when it seals it: a batch sent again is stored once.
@@ -13,11 +13,15 @@ enum SendBatch: SignedIn {
     /// The launch's first batch: the server counts a session by it.
     var launchStart: Bool
     var logs: [Log]
-    var androidExits: [AndroidExit]
-    var metricKitDiagnostics: [MetricKitDiagnostic]
+    var reports: [Report]
   }
 
-  struct Output {}
+  /// What tells crashcart's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
+  /// Caddy answers an empty one where no route matches.
+  struct Output {
+    /// The stored batch's.
+    var batchID: String
+  }
 }
 
 /// What the launch that sealed the batch ran.
@@ -29,23 +33,30 @@ struct Launch {
   var environment: Environment
   var osVersion: String
   var deviceModel: String
-  /// Only this platform's fields are set; `iosAppBinaries` is empty on Android.
   var platform: Platform
+}
+
+/// The platform the launch ran on, with what only its builds have.
+enum Platform {
+  case ios(IOSBuild)
+  case android(AndroidBuild)
+}
+
+struct IOSBuild {
   /// The executable's LC_UUID, lowercase.
-  var iosExecutableUUID: String?
+  var executableUUID: String
   /// The bundle's binaries, since a MetricKit frame names its binary but not whose it is.
-  var iosAppBinaries: [String]
+  var appBinaries: [String]
+}
+
+struct AndroidBuild {
   /// The R8 map id, for a build R8 processed.
-  var androidR8MapID: String?
+  var r8MapID: String?
 }
 
 /// Where the build runs. Only `production` counts.
 enum Environment: String {
   case debug, testflight, production
-}
-
-enum Platform: String {
-  case ios, android
 }
 
 /// A line the app logged through the SDK.
@@ -57,6 +68,12 @@ struct Log {
 
 enum LogSeverity: String {
   case info, warn, error, fatal
+}
+
+/// What the platform kept of a process's end, or of a hang.
+enum Report {
+  case androidExit(AndroidExit)
+  case metricKitDiagnostic(MetricKitDiagnostic)
 }
 
 /// An `ApplicationExitInfo` record, with the Java stack the SDK kept for its pid.

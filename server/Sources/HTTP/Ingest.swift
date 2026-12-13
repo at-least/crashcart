@@ -29,7 +29,7 @@ actor OldFormatRefusals {
   }
 }
 
-/// The route of sdk/api's one method, which the SDKs send every batch with: the path OneRPC gives it.
+/// The route of sdk/api/v1's one method, which the SDKs send every batch with: the path OneRPC gives it.
 let sendBatchPath = "/" + API.pathPrefix + "SendBatch"
 
 extension Routes {
@@ -143,7 +143,9 @@ struct BatchHandler: APISignedInHandler {
   let routes: Routes
   let time: Timestamp
 
-  func sendBatch(_ input: API.SendBatch.Input, as project: Project) async throws(BatchFailure) {
+  func sendBatch(_ input: API.SendBatch.Input, as project: Project) async throws(BatchFailure)
+    -> API.SendBatch.Output
+  {
     let plan: IngestPlan
     do {
       plan = try Ingest.plan(input)
@@ -169,6 +171,7 @@ struct BatchHandler: APISignedInHandler {
     case .alreadyStored:
       journal(IngestAlreadyStored(project: project.slug, batch: plan.batchID))
     }
+    return API.SendBatch.Output(batchID: plan.batchID)
   }
 }
 
@@ -178,9 +181,6 @@ extension APIError {
     switch refusal {
     case .notAUUID(let parameter, let value):
       self = .parameter(.invalid, parameter, "\(parameter) is \(value), not a UUID")
-    case .unknownPlatform(let platform):
-      self = .parameter(
-        .invalid, "launch.platform", "launch.platform is \(platform), neither ios nor android")
     case .noTime(let parameter):
       self = .parameter(
         .required, parameter, "\(parameter) is required: the milliseconds since the epoch")

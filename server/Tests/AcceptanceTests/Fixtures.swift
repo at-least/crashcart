@@ -33,10 +33,16 @@ func at(_ milliseconds: Int64) -> Date {
   Date(timeIntervalSince1970: Double(milliseconds) / 1_000)
 }
 
-/// The platform a batch's launch ran, with the fields only it sends.
-enum Platform {
-  case ios(executableUUID: UUID, appBinaries: [String])
-  case android(r8MapID: String?)
+extension API.Platform {
+  static func ios(executableUUID: UUID, appBinaries: [String]) -> Self {
+    .ios(
+      API.IOSBuild(
+        executableUUID: executableUUID.uuidString.lowercased(), appBinaries: appBinaries))
+  }
+
+  static func android(r8MapID: String?) -> Self {
+    .android(API.AndroidBuild(r8MapID: r8MapID))
+  }
 }
 
 /// A line of `severity` at `milliseconds`.
@@ -48,26 +54,17 @@ func log(_ milliseconds: Int64, _ severity: API.LogSeverity, _ message: String) 
 func makeBatch(
   start: Bool = false, logs: [API.Log] = [], exits: [API.AndroidExit] = [],
   diagnostics: [String] = [], install: UUID = UUID(), batchID: UUID = UUID(),
-  environment: API.Environment = .production, platform: Platform = .android(r8MapID: nil),
+  environment: API.Environment = .production, platform: API.Platform = .android(r8MapID: nil),
   version: String = "1.4.0", build: String = "212"
 ) throws -> Data {
-  var launch = API.Launch(
+  let launch = API.Launch(
     installID: install.uuidString.lowercased(), version: version, build: build,
-    environment: environment, osVersion: "14", deviceModel: "Pixel 8", platform: .android,
-    iosAppBinaries: [])
-  switch platform {
-  case .ios(let executableUUID, let appBinaries):
-    launch.platform = .ios
-    launch.iosExecutableUUID = executableUUID.uuidString.lowercased()
-    launch.iosAppBinaries = appBinaries
-  case .android(let r8MapID):
-    launch.androidR8MapID = r8MapID
-  }
+    environment: environment, osVersion: "14", deviceModel: "Pixel 8", platform: platform)
   return try makeJSONEncoder().encode(
     API.SendBatch.Input(
       batchID: batchID.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
-      androidExits: exits,
-      metricKitDiagnostics: diagnostics.map { API.MetricKitDiagnostic(payloadJSON: $0) }))
+      reports: exits.map { .androidExit($0) }
+        + diagnostics.map { .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: $0)) }))
 }
 
 func sendBatch(_ server: Server, key: String, _ body: Data, gzipped: Bool = false) async throws

@@ -81,8 +81,10 @@ public enum Crashcart {
           environment: environment,
           osVersion:
             "\(osVersion.majorVersion).\(osVersion.minorVersion).\(osVersion.patchVersion)",
-          deviceModel: deviceModel(), platform: .ios,
-          iosExecutableUUID: executableUUID.uuidString.lowercased(), iosAppBinaries: binaries)
+          deviceModel: deviceModel(),
+          platform: .ios(
+            API.IOSBuild(
+              executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)))
       },
       sender: HTTPSender(url: url, key: key, session: URLSession(configuration: .ephemeral)),
       say: systemLog

@@ -163,7 +163,7 @@ final class LogQueue {
     let body = try encoder.encode(
       API.SendBatch.Input(
         batchID: id.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
-        androidExits: [], metricKitDiagnostics: diagnostics))
+        reports: diagnostics.map { .metricKitDiagnostic($0) }))
     guard body.count <= cap else { return false }
     sealedCount += 1
     let held = Dropped(lines: logs.count, payloads: diagnostics.count, starts: start ? 1 : 0)

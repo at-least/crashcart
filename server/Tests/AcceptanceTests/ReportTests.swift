@@ -164,7 +164,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
         .status
         == 200)
     let payload = String(decoding: try fixture("ios/crash-diagnostic.json"), as: UTF8.self)
-    let ios = Platform.ios(
+    let ios = API.Platform.ios(
       executableUUID:
         try #require(UUID(uuidString: "3AA44474-DC71-3F3C-ADED-94C8DB9FBBBB")),
       appBinaries: ["MXProbe"])

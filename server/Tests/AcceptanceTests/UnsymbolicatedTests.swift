@@ -323,9 +323,9 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
       try await uploadSymbolFile(server, ci: ci, project: "probe", fixture("ios/MXProbe.dwarf"))
         .status == 200)
     let uuid = try #require(UUID(uuidString: "3aa44474-dc71-3f3c-aded-94c8db9fbbbb"))
-    let first = Platform.ios(executableUUID: uuid, appBinaries: ["MXProbe"])
+    let first = API.Platform.ios(executableUUID: uuid, appBinaries: ["MXProbe"])
     // the next build renamed its executable, and its first launch sends the crash that ended the build before it
-    let second = Platform.ios(executableUUID: UUID(), appBinaries: ["Probe"])
+    let second = API.Platform.ios(executableUUID: UUID(), appBinaries: ["Probe"])
     for (number, launch) in [(1, (first, "1.0", "7")), (2, (second, "2.0", "8"))] {
       let batch = try makeBatch(
         diagnostics: [try platformCrash(number, version: "1.0", build: "7")], platform: launch.0,

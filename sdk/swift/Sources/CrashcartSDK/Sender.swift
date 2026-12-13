@@ -6,7 +6,7 @@ enum Sent: Equatable {
   case stored
   /// 400: crashcart never stores this batch; it is deleted.
   case refused(String)
-  /// Every other answer (401, 429, 503, ...) and the network: the same batch, later.
+  /// Every other answer (401, 429, 503, a 200 that is not crashcart's) and the network: the same batch, later.
   case later(String)
 }
 
@@ -46,7 +46,7 @@ struct HTTPSender: Sender {
 
   private static func sent(_ batch: API.SendBatch.Input, over transport: Transport) async -> Sent {
     do {
-      try await transport.sendBatch(batch)
+      _ = try await transport.sendBatch(batch)
       return .stored
     } catch {
       switch error {
@@ -59,10 +59,7 @@ struct HTTPSender: Sender {
         let detail = error.errors.first?.detail ?? ""
         return answered(status, reason: detail.isEmpty ? transport.lastBody : detail)
       case .unreadableAnswer(_, let response, _):
-        // the status decides, whatever the body holds: a proxy's page is no error body
-        if response.status == 200 {
-          return .stored
-        }
+        // a proxy's page is no error body, and its 200 no stored batch
         return answered(response.status, reason: String(decoding: response.body, as: UTF8.self))
       }
     }
@@ -70,8 +67,12 @@ struct HTTPSender: Sender {
 
   /// A refusal's detail, or the body itself when it names none, cut short.
   private static func answered(_ status: Int, reason: String) -> Sent {
-    let reason = String(reason.prefix(maxReasonCharacters))
-    return status == 400 ? .refused(reason) : .later("http \(status): \(reason)")
+    let reason = reason.isEmpty ? "an empty body" : String(reason.prefix(maxReasonCharacters))
+    return switch status {
+    case 200: .later("http 200: not crashcart's answer: \(reason)")
+    case 400: .refused(reason)
+    default: .later("http \(status): \(reason)")
+    }
   }
 }
 

@@ -24,7 +24,10 @@ internal sealed interface Sent {
     /** 400: crashcart never stores this batch; it is deleted. */
     data class Refused(val reason: String) : Sent
 
-    /** Every other answer (401, 429, 503, ...) and the network: the same batch, later. */
+    /**
+     * Every other answer (401, 429, 503, a 200 that is not crashcart's) and the network: the same
+     * batch, later.
+     */
     data class Later(val reason: String) : Sent
 }
 
@@ -60,16 +63,16 @@ internal class HttpSender(private val url: String, private val key: String) : Se
             inPlace { transport.sendBatch(batch) }
             Sent.Stored
         } catch (e: ApiCallException) {
-            // the status decides, whatever the body holds: a proxy's page is no error body
+            // a proxy's page is no error body, and its 200 no stored batch
             val answered = transport.answer ?: return Sent.Refused(e.toString())
             val reason =
                 cut(
                     (e as? ApiRefused)?.error?.errors?.firstOrNull()?.detail?.ifEmpty { null }
-                        ?: answered.body,
+                        ?: answered.body.ifEmpty { "an empty body" },
                     MAX_REASON_CHARS,
                 )
             when (answered.status) {
-                200 -> Sent.Stored
+                200 -> Sent.Later("http 200: not crashcart's answer: $reason")
                 400 -> Sent.Refused(reason)
                 else -> Sent.Later("http ${answered.status}: $reason")
             }

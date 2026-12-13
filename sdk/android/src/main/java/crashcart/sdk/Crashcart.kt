@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Build
 import android.os.Process
+import crashcart.sdk.api.AndroidBuild
 import crashcart.sdk.api.Environment
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.LogSeverity
@@ -81,9 +82,7 @@ public object Crashcart {
                 environment = if (debuggable) Environment.debug else Environment.production,
                 osVersion = cut(Build.VERSION.RELEASE.orEmpty(), MAX_FIELD_CHARS),
                 deviceModel = cut(Build.MODEL.orEmpty(), MAX_FIELD_CHARS),
-                platform = Platform.android,
-                iosAppBinaries = emptyList(),
-                androidR8MapID = r8MapId(),
+                platform = Platform.android(AndroidBuild(r8MapID = r8MapId())),
             )
         }
         val dir = File(context.noBackupFilesDir, "crashcart")

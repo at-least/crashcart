@@ -17,15 +17,17 @@ func iosBatch() -> API.SendBatch.Input {
     batchID: "0B6F3A5E-6C1D-4E5F-9A7B-2C3D4E5F6A7B",
     launch: API.Launch(
       installID: "5d1c9e0a-3b2f-4c8d-9e7a-1f2b3c4d5e6f", version: "1.4.0", build: "212",
-      environment: .production, osVersion: "18.2", deviceModel: "iPhone17,3", platform: .ios,
-      iosExecutableUUID: "1C7F4B6F-7D2E-4F60-8B8C-3D4E5F6A7B8C",
-      iosAppBinaries: ["Shop", "Shop Kit"]),
+      environment: .production, osVersion: "18.2", deviceModel: "iPhone17,3",
+      platform: .ios(
+        API.IOSBuild(
+          executableUUID: "1C7F4B6F-7D2E-4F60-8B8C-3D4E5F6A7B8C",
+          appBinaries: ["Shop", "Shop Kit"]))),
     launchStart: true,
     logs: [API.Log(at: at(1_765_400_000_123), severity: .warn, message: "a line")],
-    androidExits: [],
-    metricKitDiagnostics: [
-      API.MetricKitDiagnostic(
-        payloadJSON: #"{"crashDiagnostics":[],"timeStampBegin":"2026-12-10 21:59:00"}"#)
+    reports: [
+      .metricKitDiagnostic(
+        API.MetricKitDiagnostic(
+          payloadJSON: #"{"crashDiagnostics":[],"timeStampBegin":"2026-12-10 21:59:00"}"#))
     ])
 }
 
@@ -35,22 +37,35 @@ func androidBatch() -> API.SendBatch.Input {
     batchID: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
     launch: API.Launch(
       installID: "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b", version: "1.4.0", build: "212",
-      environment: .debug, osVersion: "14", deviceModel: "Pixel 8", platform: .android,
-      iosAppBinaries: [],
-      androidR8MapID: "d479b6fe91574ba3eb5b70275e974d8639661a59bdf110192b2292039bfa5c50"),
+      environment: .debug, osVersion: "14", deviceModel: "Pixel 8",
+      platform: .android(
+        API.AndroidBuild(
+          r8MapID: "d479b6fe91574ba3eb5b70275e974d8639661a59bdf110192b2292039bfa5c50"))),
     launchStart: true,
     logs: [API.Log(at: at(1_765_400_000_001), severity: .fatal, message: "checkout failed")],
-    androidExits: [
-      API.AndroidExit(
-        releaseVersion: "1.3.9", releaseBuild: "211", reason: 4, status: 0, importance: 100,
-        pssKB: 1024, rssKB: 2048, at: at(1_765_399_990_000), description: "crash",
-        processName: "com.example.shop", pid: 4242, traceBase64: "AAEC/w==",
-        javaStackTrace: "java.lang.IllegalStateException: x\n\tat a.b(C.kt:1)"),
-      API.AndroidExit(
-        reason: 6, status: 0, importance: 400, pssKB: 0, rssKB: 0, at: at(1_765_399_990_500),
-        processName: "com.example.shop", pid: 4243),
-    ],
-    metricKitDiagnostics: [])
+    reports: [
+      .androidExit(
+        API.AndroidExit(
+          releaseVersion: "1.3.9", releaseBuild: "211", reason: 4, status: 0, importance: 100,
+          pssKB: 1024, rssKB: 2048, at: at(1_765_399_990_000), description: "crash",
+          processName: "com.example.shop", pid: 4242, traceBase64: "AAEC/w==",
+          javaStackTrace: "java.lang.IllegalStateException: x\n\tat a.b(C.kt:1)")),
+      .androidExit(
+        API.AndroidExit(
+          reason: 6, status: 0, importance: 400, pssKB: 0, rssKB: 0, at: at(1_765_399_990_500),
+          processName: "com.example.shop", pid: 4243)),
+    ])
+}
+
+extension API.SendBatch.Input {
+  /// Changes the exit record `index` of the batch's reports.
+  mutating func changeExit(_ index: Int, _ change: (inout API.AndroidExit) -> Void) throws {
+    let held: API.AndroidExit? =
+      if case .androidExit(let exit) = reports[index] { exit } else { nil }
+    var exit = try #require(held, "report \(index) is no exit record")
+    change(&exit)
+    reports[index] = .androidExit(exit)
+  }
 }
 
 @Test func anIOSBatchPlansItsSessionLineAndDiagnosticWithItsIdsLowercase() throws {
@@ -94,7 +109,7 @@ func androidBatch() -> API.SendBatch.Input {
 
 @Test func aBuildR8DidNotProcessNamesNoMapID() throws {
   var batch = androidBatch()
-  batch.launch.androidR8MapID = nil
+  batch.launch.platform = .android(API.AndroidBuild())
   #expect(try plan(batch).debugIDs == [])
 }
 
@@ -110,10 +125,12 @@ func androidBatch() -> API.SendBatch.Input {
   var tombstone = Tombstone()
   tombstone.logBuffers = [buffer]
   let dump = Data("----- pid 4243 at 2026-01-01 -----\n".utf8)
-  batch.androidExits[0].reason = 5
-  batch.androidExits[0].traceBase64 =
-    Data(try tombstone.serializedBytes() as [UInt8]).base64EncodedString()
-  batch.androidExits[1].traceBase64 = dump.base64EncodedString()
+  let trace = Data(try tombstone.serializedBytes() as [UInt8]).base64EncodedString()
+  try batch.changeExit(0) {
+    $0.reason = 5
+    $0.traceBase64 = trace
+  }
+  try batch.changeExit(1) { $0.traceBase64 = dump.base64EncodedString() }
   let stored = try plan(batch).reports.map {
     try JSONDecoder().decode(AndroidExit.self, from: $0.body).trace
   }
@@ -126,7 +143,7 @@ func androidBatch() -> API.SendBatch.Input {
   var batch = iosBatch()
   let payload =
     #"{"crashDiagnostics":[{"diagnosticMetaData":{"appVersion":"1.3.9","appBuildVersion":"200"}}]}"#
-  batch.metricKitDiagnostics = [API.MetricKitDiagnostic(payloadJSON: payload)]
+  batch.reports = [.metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: payload))]
   let report = try #require(try plan(batch).reports.first)
   #expect(report.release == ReleaseName(version: "1.3.9", build: "200"))
   #expect(report.body == Data(payload.utf8))
@@ -145,13 +162,11 @@ func androidBatch() -> API.SendBatch.Input {
   #expect(try plan(batch).startsSession == false)
 }
 
-/// An installed app sends these words for good: a case renamed in sdk/api keeps its word as its raw value, or the
+/// An installed app sends these words for good: a case renamed in sdk/api/v1 keeps its word as its raw value, or the
 /// batches of every build before it count nothing, lose their lines or are refused.
 @Test func theWordsInstalledAppsSendStayAsTheyAre() throws {
   let environments: [API.Environment] = [.debug, .testflight, .production]
   #expect(environments.map(\.rawValue) == ["debug", "testflight", "production"])
-  let platforms: [API.Platform] = [.ios, .android]
-  #expect(platforms.map(\.rawValue) == ["ios", "android"])
   let severities: [API.LogSeverity] = [.info, .warn, .error, .fatal]
   #expect(severities.map(\.rawValue) == ["info", "warn", "error", "fatal"])
   var batch = iosBatch()
@@ -159,26 +174,31 @@ func androidBatch() -> API.SendBatch.Input {
   #expect(try plan(batch).lines.map(\.severity) == [.info, .warn, .error, .fatal])
 }
 
-/// The keys every installed app's batch has, no more. This fails when sdk/api gains a field that is no `T?`: installed
+/// The keys every installed app's batch has, no more. This fails when sdk/api/v1 gains a field that is no `T?`: installed
 /// apps do not send it, so each of their batches would be answered 400 and deleted. Write the field `T?`; never add its
 /// key here.
 @Test func aBatchOfTheKeysInstalledAppsSendIsStillTaken() throws {
   let sent = #"""
     {"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",
      "launch":{"installID":"2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b","version":"1.4.0","build":"212",
-       "environment":"production","osVersion":"14","deviceModel":"Pixel 8","platform":"android","iosAppBinaries":[]},
+       "environment":"production","osVersion":"14","deviceModel":"Pixel 8","platform":{"android":{}}},
      "launchStart":true,
      "logs":[{"at":1765400000001,"severity":"info","message":"a line"}],
-     "androidExits":[{"reason":6,"status":0,"importance":400,"pssKB":0,"rssKB":0,"at":1765399990500,
-       "processName":"com.example.shop","pid":4243}],
-     "metricKitDiagnostics":[{"payloadJSON":"{\"crashDiagnostics\":[]}"}]}
+     "reports":[{"androidExit":{"reason":6,"status":0,"importance":400,"pssKB":0,"rssKB":0,"at":1765399990500,
+       "processName":"com.example.shop","pid":4243}},
+       {"metricKitDiagnostic":{"payloadJSON":"{\"crashDiagnostics\":[]}"}}]}
     """#
-  let planned = try plan(JSONDecoder().decode(API.SendBatch.Input.self, from: Data(sent.utf8)))
+  var batch = try JSONDecoder().decode(API.SendBatch.Input.self, from: Data(sent.utf8))
+  let planned = try plan(batch)
   #expect(planned.lines.count == 1)
   #expect(planned.reports.count == 2)
+  let ios =
+    #"{"ios":{"executableUUID":"1c7f4b6f-7d2e-4f60-8b8c-3d4e5f6a7b8c","appBinaries":["Shop"]}}"#
+  batch.launch.platform = try JSONDecoder().decode(API.Platform.self, from: Data(ios.utf8))
+  #expect(try plan(batch).launch.appBinaries == ["Shop"])
 }
 
-/// A severity added to sdk/api alone compiles, and its lines would be dropped as unreadable: Domain's Severity takes
+/// A severity added to sdk/api/v1 alone compiles, and its lines would be dropped as unreadable: Domain's Severity takes
 /// it too.
 @Test func aLineOfEverySeverityTheAPINamesIsKept() throws {
   var batch = iosBatch()
@@ -221,17 +241,18 @@ func androidBatch() -> API.SendBatch.Input {
     try plan(batch)
   }
   var android = androidBatch()
-  android.androidExits[1].at = nil
-  #expect(throws: IngestRefusal.noTime(parameter: "androidExits[1].at")) { try plan(android) }
+  try android.changeExit(1) { $0.at = nil }
+  #expect(throws: IngestRefusal.noTime(parameter: "reports[1].androidExit.at")) {
+    try plan(android)
+  }
 }
 
-@Test func aLaunchOfNoPlatformOrIdsThatAreNoUUIDsIsRefused() {
+@Test func idsThatAreNoUUIDsAreRefused() {
   var batch = iosBatch()
-  batch.launch.platform = API.Platform(rawValue: "windows")
-  #expect(throws: IngestRefusal.unknownPlatform("windows")) { try plan(batch) }
-  batch = iosBatch()
-  batch.launch.iosExecutableUUID = nil
-  #expect(throws: IngestRefusal.notAUUID(parameter: "launch.iosExecutableUUID", value: "")) {
+  batch.launch.platform = .ios(API.IOSBuild(executableUUID: "", appBinaries: []))
+  #expect(
+    throws: IngestRefusal.notAUUID(parameter: "launch.platform.ios.executableUUID", value: "")
+  ) {
     try plan(batch)
   }
   batch = iosBatch()
@@ -258,23 +279,25 @@ func androidBatch() -> API.SendBatch.Input {
   }
 }
 
-@Test func anExitRecordsTraceThatIsNoBase64AndNumbersPast32BitsAreRefused() {
+@Test func anExitRecordsTraceThatIsNoBase64AndNumbersPast32BitsAreRefused() throws {
   var batch = androidBatch()
-  batch.androidExits[1].traceBase64 = "not base64!"
-  #expect(throws: IngestRefusal.notBase64(parameter: "androidExits[1].traceBase64")) {
+  try batch.changeExit(1) { $0.traceBase64 = "not base64!" }
+  #expect(throws: IngestRefusal.notBase64(parameter: "reports[1].androidExit.traceBase64")) {
     try plan(batch)
   }
   batch = androidBatch()
-  batch.androidExits[0].pid = Int(Int32.max) + 1
+  try batch.changeExit(0) { $0.pid = Int(Int32.max) + 1 }
   #expect(
-    throws: IngestRefusal.notInt32(parameter: "androidExits[0].pid", value: Int(Int32.max) + 1)
+    throws: IngestRefusal.notInt32(
+      parameter: "reports[0].androidExit.pid", value: Int(Int32.max) + 1)
   ) {
     try plan(batch)
   }
   batch = androidBatch()
-  batch.androidExits[0].reason = Int(Int32.min) - 1
+  try batch.changeExit(0) { $0.reason = Int(Int32.min) - 1 }
   #expect(
-    throws: IngestRefusal.notInt32(parameter: "androidExits[0].reason", value: Int(Int32.min) - 1)
+    throws: IngestRefusal.notInt32(
+      parameter: "reports[0].androidExit.reason", value: Int(Int32.min) - 1)
   ) {
     try plan(batch)
   }

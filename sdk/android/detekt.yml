@@ -2,7 +2,7 @@
 # detekt's default rules
 # (--build-upon-default-config): each rule below is turned on or off against that default, with its reason.
 # Every rule set reports nothing of a *.generated.kt file, OneRPC's output (src/main/java/crashcart/sdk/api/,
-# from sdk/api/), in OneRPC's own layout (its lines past MaxLineLength) and held by OneRPC's tests: detekt still reads
+# from sdk/api/v1/), in OneRPC's own layout (its lines past MaxLineLength) and held by OneRPC's tests: detekt still reads
 # it, or the hand-written files' expressions of the API's types resolve to nothing, and its rules that resolve types
 # then report a call that cannot fail as one that never returns. A rule set with no other setting is here for its
 # excludes.

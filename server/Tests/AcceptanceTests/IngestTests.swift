@@ -7,16 +7,20 @@ import Testing
   try await withServer { server in
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
+    let batchID = UUID()
     let batch = try makeBatch(
       start: true,
       logs: [
         log(nowMilliseconds - 1_500, .warn, "cart is empty"),
         log(nowMilliseconds - 1_000, .error, "checkout failed"),
-      ])
+      ], batchID: batchID)
     let first = try await sendBatch(server, key: key, batch)
     let again = try await sendBatch(server, key: key, batch, gzipped: true)
-    #expect(first.status == 200)
-    #expect(again.status == 200)
+    for answer in [first, again] {
+      #expect(answer.status == 200)
+      let output = try JSONDecoder().decode(API.SendBatch.Output.self, from: answer.body)
+      #expect(output.batchID == batchID.uuidString.lowercased())
+    }
     let logs = try await server.run(
       ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
     #expect(logs.end == .exited(0))
@@ -115,7 +119,7 @@ import Testing
     let batches = [
       ("logs[0].at", try makeBatch(logs: [log(past, .info, "x")])),
       ("logs[0].at", try makeBatch(logs: [log(-past, .info, "x")])),
-      ("androidExits[0].at", try makeBatch(exits: [exit])),
+      ("reports[0].androidExit.at", try makeBatch(exits: [exit])),
     ]
     for (parameter, batch) in batches {
       let response = try await sendBatch(server, key: key, batch)

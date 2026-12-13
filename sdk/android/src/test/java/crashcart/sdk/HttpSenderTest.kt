@@ -16,7 +16,7 @@ class HttpSenderTest {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private var status = 200
     private var errorBody = ""
-    private var storedBody = "{}"
+    private var storedBody = """{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"""
     private var path = ""
     private var got = ByteArray(0)
     private var auth = ""
@@ -93,11 +93,20 @@ class HttpSenderTest {
         assertEquals(Sent.Later("http 503: send again later"), sender.send(batch))
     }
 
-    /** The status decides: a 200 whose body is no JSON object is still stored. */
+    /**
+     * A 200 of something in front of crashcart (Caddy's empty one where no route matches) stored
+     * nothing: the batch stays on the device.
+     */
     @Test
-    fun a200IsStoredWhateverItsBody() {
-        storedBody = "OK"
-        assertEquals(Sent.Stored, sender.send(batch))
+    fun a200ThatIsNotCrashcartsAnswerIsLater() {
+        val long = "x".repeat(300)
+        for ((body, said) in listOf("" to "an empty body", "{}" to "{}", long to long.take(200))) {
+            storedBody = body
+            assertEquals(
+                Sent.Later("http 200: not crashcart's answer: $said"),
+                sender.send(batch),
+            )
+        }
     }
 
     /** A 400 a proxy answered with its own page is refused too, its page said cut short. */

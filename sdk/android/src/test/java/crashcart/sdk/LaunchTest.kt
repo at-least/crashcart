@@ -60,7 +60,7 @@ class LaunchTest {
             nowMs += 5_000
         }
         assertEquals(2, sent.count { it.launchStart })
-        assertEquals(listOf(1L, 2L), sent.flatMap { it.androidExits }.map { it.pid })
+        assertEquals(listOf(1L, 2L), sent.flatMap { it.exits }.map { it.pid })
 
         answer = Sent.Later("offline")
         for (pid in 3L..10L) {
@@ -121,7 +121,7 @@ class LaunchTest {
         next.start()
         next.reportExits { listOf(exitOf(5001, nowMs + 100, reason = 4)) }
         next.drain(5_000)
-        val record = sent.flatMap { it.androidExits }.single()
+        val record = sent.flatMap { it.exits }.single()
         assertTrue(
             "the kept stack: ${record.javaStackTrace}",
             record.javaStackTrace.orEmpty().contains("the remote service broke"),

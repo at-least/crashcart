@@ -28,7 +28,7 @@ public func check(_ file: SourceFile, in manifest: Manifest) -> [Finding] {
   return checker.findings
 }
 
-/// OneRPC's output from sdk/api, held by OneRPC's own tests and by GenerateAPITests, which fails while a file differs
+/// OneRPC's output from sdk/api/v1, held by OneRPC's own tests and by GenerateAPITests, which fails while a file differs
 /// from what the schema generates: no check of the server's own code reads it.
 func isOneRPCGenerated(_ file: SourceFile) -> Bool {
   file.path.hasSuffix(".generated.swift")

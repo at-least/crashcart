@@ -39,7 +39,7 @@ struct APIError: Error {
     APIError(status: .badRequest, code: code, detail: detail, parameter: name)
   }
 
-  /// The one error shape, sdk/api's `ErrorBody`, which the SDKs' generated client reads.
+  /// The one error shape, sdk/api/v1's `ErrorBody`, which the SDKs' generated client reads.
   var errorBody: API.ErrorBody {
     API.ErrorBody(errors: [
       API.ErrorEntry(

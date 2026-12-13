@@ -227,9 +227,9 @@ private func deployCheckBatch(version: String) -> String {
   """
   {"batchID":"\(UUID().uuidString.lowercased())","launch":{"installID":"dec0de00-0000-4000-8000-000000000001",\
   "version":"deploy-check","build":"\(version)","environment":"deploy-check","osVersion":"0","deviceModel":"curl",\
-  "platform":"android","iosAppBinaries":[]},"launchStart":false,"logs":[],"metricKitDiagnostics":[],\
-  "androidExits":[{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,\
-  "at":\(Int64(Date().timeIntervalSince1970 * 1000)),"processName":"deploy-check","pid":1}]}
+  "platform":{"android":{}}},"launchStart":false,"logs":[],\
+  "reports":[{"androidExit":{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,\
+  "at":\(Int64(Date().timeIntervalSince1970 * 1000)),"processName":"deploy-check","pid":1}}]}
   """
 }
 

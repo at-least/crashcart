@@ -28,15 +28,14 @@
     let folder: URL
     private let clock = Clock()
 
-    init(_ server: Server, key: String, version: String, build: String, platform: Platform) throws {
+    init(_ server: Server, key: String, version: String, build: String, platform: API.Platform)
+      throws
+    {
       folder = server.folder.appending(path: "device-\(UUID().uuidString)")
-      guard case .ios(let executableUUID, let appBinaries) = platform else {
-        throw HarnessError(description: "the Swift SDK records iOS launches alone")
-      }
       let launch = API.Launch(
         installID: UUID().uuidString.lowercased(), version: version, build: build,
-        environment: .production, osVersion: "18.2", deviceModel: "iPhone17,3", platform: .ios,
-        iosExecutableUUID: executableUUID.uuidString.lowercased(), iosAppBinaries: appBinaries)
+        environment: .production, osVersion: "18.2", deviceModel: "iPhone17,3",
+        platform: platform)
       let sender = HTTPSender(
         url: server.url, key: key, session: URLSession(configuration: .ephemeral))
       let clock = clock
@@ -56,7 +55,7 @@
     }
   }
 
-  private let probe = Platform.ios(
+  private let probe = API.Platform.ios(
     executableUUID:
       UUID(
         uuid: (
@@ -97,7 +96,7 @@
     try await withServer { server in
       let key = try await createProject(server, "shop")
       let token = try await createToken(server, "daily-agent")
-      let device = try Device(server, key: key, version: "1.4.0", build: "212", platform: probe)
+      let device = Device(server, key: key, version: "1.4.0", build: "212", platform: probe)
       device.recorder.start()
       device.recorder.log(.warn, "cart.load_fail reason=offline")
       device.recorder.log(.info, "a / slash and ü")
@@ -125,7 +124,7 @@
           try await uploadSymbolFile(server, ci: ci, project: "shop", fixture("ios/MXProbe.dwarf"))
             .status == 200)
         for _ in 0..<4 {
-          let device = try Device(server, key: key, version: "0.9", build: "6", platform: probe)
+          let device = Device(server, key: key, version: "0.9", build: "6", platform: probe)
           device.recorder.start()
           try await device.sendAll()
         }
@@ -135,7 +134,7 @@
       try await withServer(in: folder, clockOffsetSeconds: hourSeconds) { server in
         let key = try #require(try await keyOf(server))
         for index in 0..<4 {
-          let device = try Device(server, key: key, version: "1.0", build: "7", platform: probe)
+          let device = Device(server, key: key, version: "1.0", build: "7", platform: probe)
           device.recorder.start()
           if index == 0 {
             device.recorder.report(diagnostics: [payload])

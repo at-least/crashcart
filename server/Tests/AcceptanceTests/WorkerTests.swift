@@ -35,7 +35,7 @@ import Testing
       of: #""offsetIntoBinaryTextSegment" : 111076"#,
       with: #""offsetIntoBinaryTextSegment" : 111080"#)
     #expect(elsewhere != payload)
-    let ios = Platform.ios(
+    let ios = API.Platform.ios(
       executableUUID:
         try #require(UUID(uuidString: "3AA44474-DC71-3F3C-ADED-94C8DB9FBBBB")),
       appBinaries: ["MXProbe"])

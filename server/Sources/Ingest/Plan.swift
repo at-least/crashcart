@@ -51,7 +51,6 @@ public struct PlannedReport: Equatable, Sendable {
 /// as its JSON names it (`logs[3].at`).
 public enum IngestRefusal: Error, Equatable, Sendable {
   case notAUUID(parameter: String, value: String)
-  case unknownPlatform(String)
   case noTime(parameter: String)
   /// A time past what the server counts in (Int64 microseconds).
   case timeOutOfRange(parameter: String, date: Date)
@@ -74,16 +73,14 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
   let debugIDs: [DebugID]
   let appBinaries: [String]
   switch launch.platform {
-  case .ios:
+  case .ios(let build):
     let executable = try lowercaseUUID(
-      launch.iosExecutableUUID ?? "", parameter: "launch.iosExecutableUUID")
+      build.executableUUID, parameter: "launch.platform.ios.executableUUID")
     debugIDs = [DebugID(kind: .machO, id: executable)]
-    appBinaries = launch.iosAppBinaries
-  case .android:
-    debugIDs = launch.androidR8MapID.map { [DebugID(kind: .r8Mapping, id: $0)] } ?? []
+    appBinaries = build.appBinaries
+  case .android(let build):
+    debugIDs = build.r8MapID.map { [DebugID(kind: .r8Mapping, id: $0)] } ?? []
     appBinaries = []
-  default:
-    throw .unknownPlatform(launch.platform.rawValue)
   }
   var lines: [Line] = []
   var unreadable = 0
@@ -96,12 +93,14 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
     lines.append(Line(atMilliseconds: at, severity: severity, message: log.message))
   }
   var reports: [PlannedReport] = []
-  for (index, exit) in batch.androidExits.enumerated() {
-    let stored = try stored(exit, parameter: "androidExits[\(index)]")
-    reports.append(planExit(kept(stored), installID: installID, launchRelease: release))
-  }
-  for diagnostic in batch.metricKitDiagnostics {
-    reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
+  for (index, report) in batch.reports.enumerated() {
+    switch report {
+    case .androidExit(let exit):
+      let stored = try stored(exit, parameter: "reports[\(index)].androidExit")
+      reports.append(planExit(kept(stored), installID: installID, launchRelease: release))
+    case .metricKitDiagnostic(let diagnostic):
+      reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
+    }
   }
   let ordered = lines.enumerated().sorted {
     ($0.element.atMilliseconds, $0.offset) < ($1.element.atMilliseconds, $1.offset)

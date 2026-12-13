@@ -17,7 +17,8 @@ func launch(_ version: String, install: String = installA) -> API.Launch {
   API.Launch(
     installID: install, version: version, build: "227", environment: .production,
     osVersion: "18.2",
-    deviceModel: "iPad16,10", platform: .ios, iosExecutableUUID: installA, iosAppBinaries: ["Shop"]
+    deviceModel: "iPad16,10",
+    platform: .ios(API.IOSBuild(executableUUID: installA, appBinaries: ["Shop"]))
   )
 }
 
@@ -28,7 +29,14 @@ func line(_ message: String, at: Date = Date(timeIntervalSince1970: 0.001)) -> A
 extension API.SendBatch.Input {
   var version: String { launch.version }
   var messages: [String] { logs.map(\.message) }
-  var payloads: [String] { metricKitDiagnostics.map(\.payloadJSON) }
+  var payloads: [String] {
+    reports.map {
+      switch $0 {
+      case .metricKitDiagnostic(let diagnostic): diagnostic.payloadJSON
+      case .androidExit(let exit): "an Android exit record: \(exit)"
+      }
+    }
+  }
 }
 
 func sealed(_ queue: LogQueue) throws -> [API.SendBatch.Input] {

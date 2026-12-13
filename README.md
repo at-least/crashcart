@@ -78,7 +78,7 @@ every step that failed:
    tests.
 
 `make format` rewrites the layout of the Swift and, on Linux, the Kotlin.
-`make generate` writes the generated code anew: the API's from sdk/api, and the
+`make generate` writes the generated code anew: the API's from sdk/api/v1, and the
 tombstone's when its inputs changed.
 
 `make linux` builds the server's binary for the box and starts it once;

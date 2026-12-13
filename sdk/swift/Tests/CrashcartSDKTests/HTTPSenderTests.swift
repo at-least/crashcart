@@ -5,7 +5,9 @@ import Testing
 @testable import CrashcartSDK
 
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
-  nonisolated(unsafe) static var answer: (status: Int, body: String) = (200, "{}")
+  nonisolated(unsafe) static var answer: (status: Int, body: String) = (
+    200, #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#
+  )
   nonisolated(unsafe) static var failure: URLError?
   nonisolated(unsafe) static var request: URLRequest?
   nonisolated(unsafe) static var body = Data()
@@ -45,7 +47,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
 /// The stub's answer is shared: these run one at a time.
 @Suite(.serialized) struct HTTPSenderTests {
   init() {
-    StubProtocol.answer = (200, "{}")
+    StubProtocol.answer = (200, #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#)
     StubProtocol.failure = nil
   }
 
@@ -59,7 +61,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
 
   private let batch = API.SendBatch.Input(
     batchID: "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b", launch: launch("2.2"), launchStart: true,
-    logs: [line("nav login")], androidExits: [], metricKitDiagnostics: [])
+    logs: [line("nav login")], reports: [])
 
   /// crashcart's error body, every field the API says it always has.
   private func refusal(_ status: Int, _ detail: String) -> String {
@@ -105,11 +107,18 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     #expect(StubProtocol.body == (try Data(contentsOf: file)))
   }
 
-  /// The status decides whatever the body holds: a 200 is stored, and a 400 that names no error is refused with its
-  /// body, cut short.
-  @Test func anAnswerThatIsNoErrorBodyIsJudgedByItsStatus() throws {
-    StubProtocol.answer = (200, "<html>Welcome</html>")
-    #expect(try sender().send(batch) == .stored)
+  /// A 200 of something in front of crashcart (Caddy's empty one where no route matches) stored nothing: the batch
+  /// stays on the device.
+  @Test func a200ThatIsNotCrashcartsAnswerIsLater() throws {
+    let long = String(repeating: "x", count: 300)
+    for (body, said) in [("", "an empty body"), ("{}", "{}"), (long, String(long.prefix(200)))] {
+      StubProtocol.answer = (200, body)
+      #expect(try sender().send(batch) == .later("http 200: not crashcart's answer: \(said)"))
+    }
+  }
+
+  /// A 400 that names no error is refused with its body, cut short.
+  @Test func a400ThatIsNoErrorBodyIsRefusedWithWhatItSays() throws {
     StubProtocol.answer = (400, "<html>" + String(repeating: "x", count: 300))
     #expect(try sender().send(batch) == .refused("<html>" + String(repeating: "x", count: 194)))
     StubProtocol.answer = (400, #"{"errors":[]}"#)

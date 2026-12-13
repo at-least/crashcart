@@ -381,9 +381,9 @@ actor DeployRows {
     let ci = try await createToken(server, "release-step", scope: "ci")
     let agent = try await createToken(server, "daily-agent")
     let uuid = "3aa44474-dc71-3f3c-aded-94c8db9fbbbb"
-    let ios = Platform.ios(
+    let ios = API.Platform.ios(
       executableUUID: try #require(UUID(uuidString: uuid)), appBinaries: ["MXProbe"])
-    let other = Platform.ios(executableUUID: UUID(), appBinaries: ["MXProbe"])
+    let other = API.Platform.ios(executableUUID: UUID(), appBinaries: ["MXProbe"])
     #expect(
       try await sendBatch(
         server, key: probeKey, makeBatch(environment: .debug, platform: other)
