@@ -1,7 +1,7 @@
 # crashcart
 
 Agents write this project entirely. It is fully optimized for agent vibe
-coding, debugging and recursive self-improvement (RSI).
+coding and debugging.
 
 This README is the only file written for people. Everything else — code,
 comments, DESIGN.md, RUNBOOK.md, server/SPEC.md — is written for agents: whatever code can
