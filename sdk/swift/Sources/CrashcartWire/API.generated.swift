@@ -557,6 +557,7 @@ public enum APICallError<Failure: Error>: Error {
     /// The server answered with another status than 200 and the schema's error body.
     case refused(method: String, status: Int, error: API.ErrorBody)
     /// The body is not JSON of what its status says it holds: a 200's the method's output, another's the error body.
+    /// why names the place and quotes nothing of the body, which may hold a token.
     case unreadableAnswer(method: String, response: APIResponse, why: String)
 }
 
@@ -594,7 +595,7 @@ extension APITransport {
         do {
             return try JSONDecoder().decode(Body.self, from: response.body)
         } catch {
-            throw .unreadableAnswer(method: method, response: response, why: "\(error)")
+            throw .unreadableAnswer(method: method, response: response, why: error.whyUnread)
         }
     }
 
@@ -614,5 +615,48 @@ extension JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return encoder
+    }
+}
+
+extension Error {
+    /// Why a body is not read, the place named by its JSON keys: note.tags[1]: expected a string. It quotes no value
+    /// of the body, which may be a secret.
+    fileprivate var whyUnread: String {
+        guard let error = self as? DecodingError else { return "\(self)" }
+        func path(_ keys: [any CodingKey]) -> String {
+            guard !keys.isEmpty else { return "the body" }
+            var path = ""
+            for key in keys {
+                if let index = key.intValue {
+                    path += "[\(index)]"
+                } else {
+                    path += (path.isEmpty ? "" : ".") + key.stringValue
+                }
+            }
+            return path
+        }
+        func kind(_ type: Any.Type) -> String {
+            switch type {
+            case is String.Type: "a string"
+            case is Bool.Type: "true or false"
+            case is any Numeric.Type: "a number"
+            case is [Any].Type: "an array"
+            default: "an object"
+            }
+        }
+        switch error {
+        case .valueNotFound(let type, let context):
+            return "\(path(context.codingPath)): expected \(kind(type)), found null"
+        case .typeMismatch(let type, let context):
+            return "\(path(context.codingPath)): expected \(kind(type))"
+        // a decoder may give a number of the wrong size or a fraction this error, with no path
+        case .dataCorrupted(let context) where context.codingPath.isEmpty:
+            return "the body is not JSON, or holds a number its field cannot"
+        case .dataCorrupted(let context):
+            return "\(path(context.codingPath)): a value the field cannot hold"
+        // keyNotFound too, which no generated type throws: a missing key reads as the field's zero value
+        default:
+            return "\(error)"
+        }
     }
 }
