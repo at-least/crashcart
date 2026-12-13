@@ -117,12 +117,12 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     }
   }
 
-  /// A 400 that names no error is refused with its body, cut short.
-  @Test func a400ThatIsNoErrorBodyIsRefusedWithWhatItSays() throws {
+  /// A 400 that is no error body is refused with its text, cut short, and one that names no error with no detail.
+  @Test func a400ThatNamesNoErrorIsRefused() throws {
     StubProtocol.answer = (400, "<html>" + String(repeating: "x", count: 300))
     #expect(try sender().send(batch) == .refused("<html>" + String(repeating: "x", count: 194)))
     StubProtocol.answer = (400, #"{"errors":[]}"#)
-    #expect(try sender().send(batch) == .refused(#"{"errors":[]}"#))
+    #expect(try sender().send(batch) == .refused("no detail"))
   }
 
   @Test func aProxysErrorPageIsLaterAndSaidAsItIs() throws {

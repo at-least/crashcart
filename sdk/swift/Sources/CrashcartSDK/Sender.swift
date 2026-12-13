@@ -57,7 +57,7 @@ struct HTTPSender: Sender {
         return .refused(why)
       case .refused(_, let status, let error):
         let detail = error.errors.first?.detail ?? ""
-        return answered(status, reason: detail.isEmpty ? transport.lastBody : detail)
+        return answered(status, reason: detail.isEmpty ? "no detail" : detail)
       case .unreadableAnswer(_, let response, _):
         // a proxy's page is no error body, and its 200 no stored batch
         return answered(response.status, reason: String(decoding: response.body, as: UTF8.self))
@@ -65,7 +65,7 @@ struct HTTPSender: Sender {
     }
   }
 
-  /// A refusal's detail, or the body itself when it names none, cut short.
+  /// What an answer that stored nothing means for the batch, its reason cut short.
   private static func answered(_ status: Int, reason: String) -> Sent {
     let reason = reason.isEmpty ? "an empty body" : String(reason.prefix(maxReasonCharacters))
     return switch status {
@@ -77,19 +77,10 @@ struct HTTPSender: Sender {
 }
 
 /// The API's requests, POSTed to the server at `base` with the ingest key as a bearer.
-private final class Transport: APITransport, @unchecked Sendable {
+private struct Transport: APITransport {
   let base: URL
   let key: String
   let session: URLSession
-  /// The last answer's body, as text: a refusal that names no error is said by it. One request at a time sets it, and
-  /// it is read after that request's answer.
-  private(set) var lastBody = ""
-
-  init(base: URL, key: String, session: URLSession) {
-    self.base = base
-    self.key = key
-    self.session = session
-  }
 
   struct Failure: Error, CustomStringConvertible {
     let description: String
@@ -110,7 +101,6 @@ private final class Transport: APITransport, @unchecked Sendable {
     guard let response = answer.1 as? HTTPURLResponse else {
       throw Failure(description: "no HTTP response")
     }
-    lastBody = String(decoding: answer.0, as: UTF8.self)
     return APIResponse(status: response.statusCode, body: answer.0)
   }
 }

@@ -109,6 +109,13 @@ class HttpSenderTest {
         }
     }
 
+    @Test
+    fun a400ThatNamesNoErrorIsRefused() {
+        status = 400
+        errorBody = """{"errors":[]}"""
+        assertEquals(Sent.Refused("no detail"), sender.send(batch))
+    }
+
     /** A 400 a proxy answered with its own page is refused too, its page said cut short. */
     @Test
     fun a400WithAProxysPageIsRefused() {

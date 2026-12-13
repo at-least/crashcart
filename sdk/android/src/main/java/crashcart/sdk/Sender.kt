@@ -5,6 +5,8 @@ import crashcart.sdk.api.ApiRefused
 import crashcart.sdk.api.ApiRequest
 import crashcart.sdk.api.ApiResponse
 import crashcart.sdk.api.ApiTransport
+import crashcart.sdk.api.ApiUnreadableAnswer
+import crashcart.sdk.api.ApiUnwritableInput
 import crashcart.sdk.api.SendBatch
 import crashcart.sdk.api.sendBatch
 import java.io.ByteArrayOutputStream
@@ -63,18 +65,16 @@ internal class HttpSender(private val url: String, private val key: String) : Se
             inPlace { transport.sendBatch(batch) }
             Sent.Stored
         } catch (e: ApiCallException) {
-            // a proxy's page is no error body, and its 200 no stored batch
-            val answered = transport.answer ?: return Sent.Refused(e.toString())
-            val reason =
-                cut(
-                    (e as? ApiRefused)?.error?.errors?.firstOrNull()?.detail?.ifEmpty { null }
-                        ?: answered.body.ifEmpty { "an empty body" },
-                    MAX_REASON_CHARS,
-                )
-            when (answered.status) {
-                200 -> Sent.Later("http 200: not crashcart's answer: $reason")
-                400 -> Sent.Refused(reason)
-                else -> Sent.Later("http ${answered.status}: $reason")
+            when (e) {
+                // a batch JSON cannot hold is one it never will
+                is ApiUnwritableInput -> Sent.Refused(e.toString())
+                is ApiRefused -> {
+                    val detail = e.error.errors.firstOrNull()?.detail.orEmpty()
+                    answered(e.status, detail.ifEmpty { "no detail" })
+                }
+                // a proxy's page is no error body, and its 200 no stored batch
+                is ApiUnreadableAnswer ->
+                    answered(e.response.status, e.response.body.ifEmpty { "an empty body" })
             }
         } catch (e: IOException) {
             Sent.Later(e.toString())
@@ -85,13 +85,19 @@ internal class HttpSender(private val url: String, private val key: String) : Se
         }
     }
 
-    /** The API's requests sent to [base]; [answer] is the last one's answer, null before one. */
-    private inner class Transport(private val base: String) : ApiTransport {
-        var answer: ApiResponse? = null
-            private set
+    /** What an answer that stored nothing means for the batch, its reason cut short. */
+    private fun answered(status: Int, reason: String): Sent {
+        val said = cut(reason, MAX_REASON_CHARS)
+        return when (status) {
+            200 -> Sent.Later("http 200: not crashcart's answer: $said")
+            400 -> Sent.Refused(said)
+            else -> Sent.Later("http $status: $said")
+        }
+    }
 
-        override suspend fun send(request: ApiRequest): ApiResponse =
-            post(base, request).also { answer = it }
+    /** The API's requests sent to [base]. */
+    private inner class Transport(private val base: String) : ApiTransport {
+        override suspend fun send(request: ApiRequest): ApiResponse = post(base, request)
     }
 
     /** One request, its body gzipped; the answer's body is read up to [MAX_ANSWER_BYTES]. */
