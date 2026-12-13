@@ -29,10 +29,8 @@ actor OldFormatRefusals {
   }
 }
 
-/// The name of sdk/api's one method, which the SDKs send every batch with.
-let sendBatch = "SendBatch"
-/// Its route: the path OneRPC gives it.
-let sendBatchPath = "/" + API.pathPrefix + sendBatch
+/// The route of sdk/api's one method, which the SDKs send every batch with: the path OneRPC gives it.
+let sendBatchPath = "/" + API.pathPrefix + "SendBatch"
 
 extension Routes {
   /// The route an installed build of an SDK before `SendBatch` still sends to. Such an SDK drops a batch on 400 alone
@@ -83,7 +81,7 @@ extension Routes {
     return try await naming(project: project.slug) {
       let body = try await readBatch(request)
       let answer = await apiAnswer(
-        to: .post(name: sendBatch, body: body),
+        verb: request.method.rawValue, path: request.uri.path, body: body,
         signedIn: BatchHandler(routes: self, time: time)
       ) { call throws(BatchFailure) in await call(project) }
       switch answer.outcome {

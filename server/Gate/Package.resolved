@@ -1,13 +1,13 @@
 {
-  "originHash" : "a46d0023043fdbe0c5a027e9f047474885c5ec041bf27fa69ef3fabd98b9de93",
+  "originHash" : "8755a93f2c8234d68e054408f1ef8184bcc82b54e28b8ea34fbb421ffd1d71f5",
   "pins" : [
     {
       "identity" : "onerpc",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/at-least/OneRPC.git",
       "state" : {
-        "revision" : "73700798c25ff995e1aadfd768cbd9214e512dc9",
-        "version" : "0.7.0"
+        "revision" : "f0735894d5152f09845b056f4c81cf65f89a90a3",
+        "version" : "0.8.1"
       }
     },
     {

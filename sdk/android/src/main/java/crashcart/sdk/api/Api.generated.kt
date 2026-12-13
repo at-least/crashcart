@@ -19,7 +19,6 @@ import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.longOrNull
 
 /**
  * The one Json of the wire format: a key it does not know is skipped, a missing or null key is
@@ -39,12 +38,55 @@ internal object ApiTimeSerializer : KSerializer<kotlin.time.Instant> {
   }
 
   override fun deserialize(decoder: Decoder): kotlin.time.Instant {
-    val number = (decoder as JsonDecoder).decodeJsonElement() as? JsonPrimitive
-    val milliseconds = number?.takeUnless { it.isString }?.longOrNull
-    requireNotNull(milliseconds) { API_NO_TIME }
-    return kotlin.time.Instant.fromEpochMilliseconds(milliseconds)
+    return kotlin.time.Instant.fromEpochMilliseconds(decoder.literal { whole(it) })
   }
 }
+
+private object ApiLongSerializer : KSerializer<Long> {
+  override val descriptor: SerialDescriptor =
+      PrimitiveSerialDescriptor("ApiLong", PrimitiveKind.LONG)
+
+  override fun serialize(encoder: Encoder, value: Long) {
+    encoder.encodeLong(value)
+  }
+
+  override fun deserialize(decoder: Decoder): Long = decoder.literal { whole(it) }
+}
+
+private object ApiBooleanSerializer : KSerializer<Boolean> {
+  override val descriptor: SerialDescriptor =
+      PrimitiveSerialDescriptor("ApiBoolean", PrimitiveKind.BOOLEAN)
+
+  override fun serialize(encoder: Encoder, value: Boolean) {
+    encoder.encodeBoolean(value)
+  }
+
+  override fun deserialize(decoder: Decoder): Boolean = decoder.literal { it.toBooleanStrictOrNull() }
+}
+
+/**
+ * What [value] makes of a JSON number, true or false. One in quotes is a string and refused, as Swift
+ * refuses it, though kotlinx.serialization's own decodeLong, decodeDouble and decodeBoolean take it.
+ */
+private fun <T : Any> Decoder.literal(value: (text: String) -> T?): T {
+  val element = (this as JsonDecoder).decodeJsonElement() as? JsonPrimitive
+  val read = element?.takeUnless { it.isString }?.content?.let(value)
+  if (read != null) return read
+  // refuses what follows the value, in a message with the value's path, which a message from here has not
+  decodeLong()
+  throw IllegalArgumentException("not the number, true or false that goes here")
+}
+
+/** A number as JSON spells it: toDouble takes 1f and toBigDecimal +1. */
+private val API_NUMBER = "-?(0|[1-9][0-9]*)([.][0-9]+)?([eE][+-]?[0-9]+)?".toRegex()
+
+/** 5, and 5.0 and 5e0, which are the same JSON number and which Swift reads as 5 too. */
+private fun whole(text: String): Long? =
+    try {
+      text.takeIf(API_NUMBER::matches)?.toBigDecimalOrNull()?.longValueExact()
+    } catch (expected: ArithmeticException) {
+      null
+    }
 
 /** What the launch that sealed the batch ran. */
 @Serializable
@@ -80,15 +122,15 @@ internal data class AndroidExit(
     /** The release the SDK planted in the process state summary; nil when the record holds none. */
     @SerialName("releaseVersion") public val releaseVersion: String? = null,
     @SerialName("releaseBuild") public val releaseBuild: String? = null,
-    @SerialName("reason") public val reason: Long,
-    @SerialName("status") public val status: Long,
-    @SerialName("importance") public val importance: Long,
-    @SerialName("pssKB") public val pssKB: Long,
-    @SerialName("rssKB") public val rssKB: Long,
+    @SerialName("reason") @Serializable(with = ApiLongSerializer::class) public val reason: Long,
+    @SerialName("status") @Serializable(with = ApiLongSerializer::class) public val status: Long,
+    @SerialName("importance") @Serializable(with = ApiLongSerializer::class) public val importance: Long,
+    @SerialName("pssKB") @Serializable(with = ApiLongSerializer::class) public val pssKB: Long,
+    @SerialName("rssKB") @Serializable(with = ApiLongSerializer::class) public val rssKB: Long,
     @SerialName("at") @Serializable(with = ApiTimeSerializer::class) public val at: kotlin.time.Instant? = null,
     @SerialName("description") public val description: String? = null,
     @SerialName("processName") public val processName: String,
-    @SerialName("pid") public val pid: Long,
+    @SerialName("pid") @Serializable(with = ApiLongSerializer::class) public val pid: Long,
     /** The trace stream as Android wrote it, base64: an ANR's text dump or a native crash's tombstone protobuf. */
     @SerialName("traceBase64") public val traceBase64: String? = null,
     @SerialName("javaStackTrace") public val javaStackTrace: String? = null,
@@ -109,7 +151,7 @@ internal data class ErrorSource(
 
 @Serializable
 internal data class ErrorMeta(
-    @SerialName("retry_after_seconds") public val retryAfterSeconds: Long,
+    @SerialName("retry_after_seconds") @Serializable(with = ApiLongSerializer::class) public val retryAfterSeconds: Long,
 )
 
 @Serializable
@@ -176,7 +218,7 @@ internal object SendBatch {
       @SerialName("batchID") public val batchID: String,
       @SerialName("launch") public val launch: Launch,
       /** The launch's first batch: the server counts a session by it. */
-      @SerialName("launchStart") public val launchStart: Boolean,
+      @SerialName("launchStart") @Serializable(with = ApiBooleanSerializer::class) public val launchStart: Boolean,
       @SerialName("logs") public val logs: List<Log>,
       @SerialName("androidExits") public val androidExits: List<AndroidExit>,
       @SerialName("metricKitDiagnostics") public val metricKitDiagnostics: List<MetricKitDiagnostic>,
@@ -185,8 +227,6 @@ internal object SendBatch {
 
 /** What every method's path starts with, relative to the server's base URL. */
 private const val API_PATH_PREFIX = "v1/"
-
-private const val API_NO_TIME = "a time is not the milliseconds since 1970"
 
 internal enum class ApiVerb {
   GET,
@@ -239,8 +279,8 @@ internal class ApiRefused(
 
 /**
  * The body is not JSON of what its status says it holds: a 200's the method's output, another's
- * the error body. [place] is where reading stopped, by the body's JSON keys: note.tags[1], the body
- * itself, or a time. The message quotes nothing of the body, which may hold a token.
+ * the error body. [place] is where reading stopped, by the body's JSON keys: note.tags[1], or the body
+ * itself. The message quotes nothing of the body, which may hold a token.
  */
 internal class ApiUnreadableAnswer(
     public val method: String,
@@ -275,7 +315,6 @@ private fun <T> read(response: ApiResponse, method: String, serializer: KSeriali
  */
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 private fun place(e: IllegalArgumentException, serializer: KSerializer<*>): String {
-  if (e.message == API_NO_TIME) return "a time"
   var rest = e.message.orEmpty().substringBefore("\nJSON input:").substringAfterLast("at path: $", "")
   var type = serializer.descriptor
   var place = ""

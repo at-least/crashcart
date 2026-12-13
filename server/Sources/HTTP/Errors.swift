@@ -145,10 +145,10 @@ extension APIError {
   /// A request OneRPC's `apiAnswer` answers itself.
   init(_ unanswered: APIUnanswered) {
     switch unanswered {
-    case .noSuchMethod(let name):
+    case .noSuchMethod(let path):
       self.init(
         status: .notFound, code: .notFound,
-        detail: "/\(API.pathPrefix)\(name) is no method: the SDKs send \(sendBatchPath)")
+        detail: "\(path) is no method: the SDKs send \(sendBatchPath)")
     case .wrongVerb(let method, let allowed):
       self.init(
         status: .methodNotAllowed, code: .methodNotAllowed,
