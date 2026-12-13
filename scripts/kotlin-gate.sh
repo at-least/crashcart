@@ -3,7 +3,7 @@
 # in the Kotlin coding conventions' style (4-space indent, 100 columns) for layout
 # and import order, detekt for every rule (sdk/android/detekt.yml), the compiler
 # with every warning an error, and the SDK's unit tests.
-# `scripts/kotlin-gate.sh format` rewrites the layout instead, with ktfmt.
+# `format` (`make format`) rewrites the layout instead, with ktfmt.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/test-steps.sh
@@ -72,7 +72,7 @@ if [ "${1:-}" = format ]; then
   exit 1
 fi
 if ! ktfmt --dry-run --set-exit-if-changed; then
-  echo "kotlin-gate: ktfmt would change the files above: scripts/kotlin-gate.sh format rewrites them" >&2
+  echo "kotlin-gate: ktfmt would change the files above: make format rewrites them" >&2
   exit 1
 fi
 

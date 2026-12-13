@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# The Swift SDK's gate, on the mini: swift-format, the root package an app takes the SDK by, the SDK's tests.
+# The Swift SDK's gate, on the mini: the root package an app takes the SDK by, then the SDK's tests. Its layout is
+# scripts/server-gate.sh's to check, which `make test` runs first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-scripts/swift-format.sh lint
+source scripts/test-steps.sh
 swift build
-(cd sdk/swift && swift test)
+swift build --package-path sdk/swift --build-tests
+test_step unit swift test --package-path sdk/swift --skip-build
+test_steps_end "the root package and the SDK's tests clean"

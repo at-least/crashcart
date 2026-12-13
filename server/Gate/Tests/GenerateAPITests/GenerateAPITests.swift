@@ -8,6 +8,6 @@ import Testing
   let stale = try staleFiles(config(), root: root())
   #expect(
     stale == [],
-    "not what sdk/api generates: swift run --package-path server/Gate GenerateAPI, and commit the result"
+    "not what sdk/api generates: run make generate, and commit the result"
   )
 }

@@ -49,29 +49,37 @@ an app's release step (curl)  ──symbol files, commits──┘
 
 ## Running it
 
-`make test` needs:
+`make test` is the gate, and runs what its machine can. It needs:
 
-- For the end-to-end test of the Android SDK: Java, the Android SDK (with
-  its command-line tools) and NDK at $ANDROID_HOME, and KVM:
-  e2e/android/emulator.sh fetches an API 34 system image once and starts an
-  emulator of the machine's architecture. Lab has all of it.
 - For the server's gate: Swift 6 and swift-format (on lab, swift.org's
   6.4.3 toolchain, installed by swiftly, which has swift-format); its first
   build fetches the server's packages, so it needs the network.
-- For the Kotlin SDK's gate: Java, and the Android SDK at $ANDROID_HOME with
-  the platform sdk/android/build.gradle's compileSdk names. Its first run
-  fetches ktfmt and detekt, so it needs the network.
+- For the end-to-end test of the Android SDK, part of the server's gate on
+  Linux: Java, the Android SDK (with its command-line tools) and NDK at
+  $ANDROID_HOME, and KVM: e2e/android/emulator.sh fetches an API 34 system
+  image once and starts an emulator of the machine's architecture. Lab has
+  all of it.
+- For the Kotlin SDK's gate, on Linux: Java, and the Android SDK at
+  $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names.
+  Its first run fetches ktfmt and detekt, so it needs the network.
+- For the Swift SDK's gate, on macOS: Xcode, and xcodegen for the iOS app's
+  end-to-end test.
 
-It runs these in this order (scripts/gate.sh). It stops at the first format,
-build or rule check that fails; a failing test lets the other tests run, and
-the last line names every step that failed:
+It runs these in this order. It stops at the first format, build or rule check
+that fails; a failing test lets the other tests run, and the last line names
+every step that failed:
 
-1. scripts/server-gate.sh, the server's (server/): swift-format, the checks of
-   server/SPEC.md section 7 and of the repository's texts and build files
-   (server/Gate), its build with warnings as errors, its tests.
-2. scripts/kotlin-gate.sh, the Kotlin SDK's: ktfmt (the Kotlin coding
-   conventions' layout, 100 columns), detekt, the compiler with its warnings
-   as errors, and the SDK's tests.
+1. The server's (server/): swift-format, the checks of server/SPEC.md section
+   7 and of the repository's texts and build files (server/Gate), its build
+   with warnings as errors, its tests.
+2. On Linux the Kotlin SDK's: ktfmt (the Kotlin coding conventions' layout,
+   100 columns), detekt, the compiler with its warnings as errors, and the
+   SDK's tests. On macOS the Swift SDK's: its build as an app takes it, and its
+   tests.
+
+`make format` rewrites the layout of the Swift and, on Linux, the Kotlin.
+`make generate` writes the generated code anew: the API's from sdk/api, and the
+tombstone's when its inputs changed.
 
 `make linux` builds the server's binary for the box and starts it once;
 `make release-check` also runs it alone in a bare Debian 13 container.

@@ -30,7 +30,7 @@ libraries=$(env -i ldd "$binary")
 while read -r library; do
   owner=$(dpkg -S "$(realpath "$library")" | cut -d: -f1)
   [[ $run_packages == *" $owner "* ]] \
-    || fail "$binary loads $library of the package $owner, which the run section of $list does not name: build with scripts/release-build.sh (--static-swift-stdlib), or add $owner there"
+    || fail "$binary loads $library of the package $owner, which the run section of $list does not name: build with make linux (--static-swift-stdlib), or add $owner there"
 done < <(sed -n 's/.* => \(\/[^ ]*\) .*/\1/p' <<<"$libraries")
 # Debian 13's glibc, the box's: a binary built where glibc is newer may need a symbol the box lacks
 debian_13_glibc=2.41
@@ -40,7 +40,7 @@ needed=$(objdump -T "$binary" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sor
 dynamic=$(readelf -d "$binary")
 runpath=$(sed -n 's/.*(RUNPATH).*\[\(.*\)\]/\1/p' <<<"$dynamic")
 [[ $runpath != */home/* && $runpath != */Users/* ]] \
-  || fail "$binary looks for libraries in a home directory ($runpath): build with scripts/release-build.sh"
+  || fail "$binary looks for libraries in a home directory ($runpath): build with make linux"
 
 if $in_debian; then
   name=crashcart-release-smoke-$$

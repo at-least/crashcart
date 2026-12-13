@@ -13,11 +13,7 @@ if [ "$(git config core.hooksPath || true)" != .githooks ]; then
   echo "server-gate: set core.hooksPath to .githooks" >&2
 fi
 scripts/swift-format.sh lint
-generated=server/Sources/Tombstone/tombstone.pb.swift
-[[ "$(tail -n 1 "$generated")" == "// inputs: $(scripts/tombstone-proto-inputs.sh)" ]] || {
-  echo "server-gate: $generated is not generated from its inputs as they are: run scripts/tombstone-proto.sh" >&2
-  exit 1
-}
+scripts/tombstone-fresh.sh
 # SwiftPM's native build system: a rebuild after an edit takes seconds where the default one's planning alone takes
 # about 10 (measured on lab, Swift 6.4.3)
 native=(--build-system native)
