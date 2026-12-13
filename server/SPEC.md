@@ -948,7 +948,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
   configuration shows is found at `make linux`, not at a commit's gate.
 - **The gate** (`scripts/server-gate.sh`, built with SwiftPM's native build system, deprecated but rebuilding an edit in
-  seconds where the default one's planning alone takes about 10): swift-format, the checks of section 7 (server/Gate, its own package so the
+  seconds where the default one's planning alone takes about 10): swift-format, ShellCheck over every script but the
+  vendored gradlew (lab alone), the checks of section 7 (server/Gate, its own package so the
   server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, each ending it where it fails; then, every one run whatever the others gave, the checks' own
   tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). The last line names each
@@ -1211,6 +1212,13 @@ What the server or an SDK needs is taken in this order:
     - The Swift server replaces the Go server on the box with an empty database, by RUNBOOK.md's steps, on the
       owner's word to deploy; the two never run side by side.
       CI and agents take new keys and tokens, and apps send only `SendBatch` from their next build.
+    - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
+      installed for years: the schema moves into a folder of its version, `v1` inside sdk/api; GenerateAPI calls OneRPC's
+      `release`, as a step of `make` that tagging the SDK runs, and the API.released.txt it writes is committed; and
+      `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes, as `generate` then refuses every field added to a released
+      method. From then on a change is a method of another name or a `v2` beside it. Until then the schema changes freely,
+      a field added to a batch as `T?`. `SendBatch`'s output stays empty: the SDKs take any 200 as stored, and HTTPS
+      leaves no proxy to answer for the server.
     - Tests: `theRunbooksQueriesRunOnADatabaseTheServerMade` (every `sql` block of RUNBOOK.md, run with the sqlite3
       CLI on a database made through the entry points; skipped where the CLI is not installed).
     - A week after it: Android's sessions (launches) are compared per release against its exit records, which every
