@@ -554,6 +554,7 @@ public enum APICallError<Failure: Error>: Error {
     /// The server answered with another status than 200 and the schema's error body.
     case refused(method: String, status: Int, error: API.ErrorBody)
     /// The body is not JSON of what its status says it holds: a 200's the method's output, another's the error body.
+    /// Whatever its status, a 200 too, the method is not known to have run: a proxy may have answered for the server.
     /// why names the place and quotes nothing of the body, which may hold a token.
     case unreadableAnswer(method: String, response: APIResponse, why: String)
 }

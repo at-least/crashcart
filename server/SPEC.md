@@ -1220,8 +1220,10 @@ What the server or an SDK needs is taken in this order:
     - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
       installed for years: GenerateAPI calls OneRPC's `release`, as a step of `make` that tagging the SDK runs, and the
       API.released.txt it writes into sdk/api/v1 is committed; and `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes,
-      as `generate` then refuses every field added to a released method. From then on a change is a method of another
-      name or a `v2` beside `v1`. Until then the schema changes freely, a field added to a batch as `T?`.
+      as `generate` then refuses every field added to a released method, a `T?` too. From then on a new kind of
+      report is a case more of `Report`, its server deployed before the SDK that sends it (an older server answers the
+      case 400, and the SDK deletes the batch), and any other change is a method of another name or a `v2` beside `v1`.
+      Until then the schema changes freely, a field added to a batch as `T?`.
     - Tests: `theRunbooksQueriesRunOnADatabaseTheServerMade` (every `sql` block of RUNBOOK.md, run with the sqlite3
       CLI on a database made through the entry points; skipped where the CLI is not installed).
     - A week after it: Android's sessions (launches) are compared per release against its exit records, which every

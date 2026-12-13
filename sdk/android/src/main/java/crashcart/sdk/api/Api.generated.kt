@@ -389,7 +389,8 @@ internal class ApiRefused(
 /**
  * The body is not JSON of what its status says it holds: a 200's the method's output, another's
  * the error body. [place] is where reading stopped, by the body's JSON keys: note.tags[1], or the body
- * itself. The message quotes nothing of the body, which may hold a token.
+ * itself. Whatever its status, a 200 too, the method is not known to have run: a proxy may have answered
+ * for the server. The message quotes nothing of the body, which may hold a token.
  */
 internal class ApiUnreadableAnswer(
     public val method: String,
