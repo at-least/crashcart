@@ -5,6 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 generated=server/Sources/Tombstone/tombstone.pb.swift
 [[ "$(tail -n 1 "$generated")" == "// inputs: $(scripts/tombstone-proto-inputs.sh)" ]] || {
-  echo "tombstone-fresh: $generated is not generated from its inputs as they are: make generate writes it" >&2
+  echo "tombstone-fresh: $generated is not generated from its inputs as they are: gate generate writes it" >&2
   exit 1
 }

@@ -43,7 +43,7 @@ private func checkLibraries(of binary: String, packages: [String]) throws {
     guard packages.contains(String(holder)) else {
       throw Refused(
         "\(binary) loads \(library) of the package \(holder), which the run section of debian/packages.txt does not "
-          + "name: build with make linux (--static-swift-stdlib), or add \(holder) there")
+          + "name: build with gate linux (--static-swift-stdlib), or add \(holder) there")
     }
   }
   try refuseNewerGlibc(inObjdump: answer(["objdump", "-T", binary]))
@@ -51,7 +51,7 @@ private func checkLibraries(of binary: String, packages: [String]) throws {
     try answer(["readelf", "-d", binary]).firstMatch(of: /\(RUNPATH\).*\[(.*)\]/)?.1 ?? ""
   guard !runpath.contains("/home/"), !runpath.contains("/Users/") else {
     throw Refused(
-      "\(binary) looks for libraries in a home directory (\(runpath)): build with make linux")
+      "\(binary) looks for libraries in a home directory (\(runpath)): build with gate linux")
   }
 }
 

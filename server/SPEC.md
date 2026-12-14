@@ -939,7 +939,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   checkout's own simulator (`crashcart-<checkout folder>`), launches it, and reads its lines back and no setup gap;
   the recorded iPhone payload goes through the SDK's subscriber path in `aMetricKitCrashSentByTheSwiftSDKIsBriefedWithItsFrames`.
   A person checks a real device's crash after each SDK release, and its payload is recorded as new testdata.
-- **The release binary**: `make linux` builds what the box runs (scripts/release-build.sh: the release configuration
+- **The release binary**: `gate linux` builds what the box runs (scripts/release-build.sh: the release configuration
   with `--static-swift-stdlib`, since the plain release build needs 13 libraries of the toolchain that no Debian
   package holds; stripped; stamped with the commit, 5.5's `version`) and the gate's ReleaseSmoke.swift runs that file: it
   runs on Debian 13 alone and refuses one that loads a library of a package (`dpkg -S`) outside the run section of
@@ -947,23 +947,23 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   says another version than the checkout's; then `init` makes its database in an empty directory, and there, under
   the unit's umask, serve listens, the database is 0640, a project is created, RUNBOOK.md's
   deploy-check batch is answered 200 and an old format's 400, `/health` and the attention tool (asked with a token made there) answer, SIGTERM ends it
-  with 0 and the journal holds no `error` line. `make release-check` adds the same run alone in a bare `debian:trixie`
+  with 0 and the journal holds no `error` line. `gate release-check` adds the same run alone in a bare `debian:trixie`
   container holding only the run section's packages, as an account without rights; RUNBOOK.md's install
-  step runs it before the binary is copied. Neither is part of `make test`: the release build takes 20 s when nothing
+  step runs it before the binary is copied. Neither is part of `gate test`: the release build takes 20 s when nothing
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
-  configuration shows is found at `make linux`, not at a commit's gate.
-- **The gate** (`make test` before each commit, the test steps a change reads; `make test all=1` every step; each
+  configuration shows is found at `gate linux`, not at a commit's gate.
+- **The gate** (`gate test` before each commit, the test steps a change reads; `gate test --all` every step; each
   runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
   after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
   native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
-  10). Its logic is Swift, which a compiler checks, where a shell script would run on past a mistake. The server's
-  part:
-  swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (Gate,
+  10). Before Gate's tests, OneGate's standard: the layout by swift-format and, on lab, ktfmt, every Swift target's
+  settings, and no configuration of the repository's own. Its logic is Swift, which a compiler checks, where a shell
+  script would run on past a mistake. The server's part: ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
   part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
-  (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `make test` holds the machine at a
+  (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `gate test` holds the machine at a
   time, a second waiting and saying so, as two checkouts' runs would share its cores and its one Android emulator.
 - **The repository's checks** are Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
@@ -1008,7 +1008,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 
 ## 10. Build order
 
-Each stage is gated (`make test`) and committed alone. A
+Each stage is gated (`gate test`) and committed alone. A
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
@@ -1226,7 +1226,7 @@ What the server or an SDK needs is taken in this order:
       owner's word to deploy; the two never run side by side.
       CI and agents take new keys and tokens, and apps send only `SendBatch` from their next build.
     - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
-      installed for years: GenerateAPI calls OneRPC's `release`, as a step of `make` that tagging the SDK runs, and the
+      installed for years: GenerateAPI calls OneRPC's `release`, as a step of `gate generate` that tagging the SDK runs, and the
       API.released.txt it writes into sdk/swift/Schema/v1 is committed; and
       `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes, as `generate` then refuses every field added to a released
       method, a `T?` too. From then on a new kind of report is a case more of `Report`, its server deployed before the

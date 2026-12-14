@@ -1,9 +1,9 @@
 // swift-tools-version: 6.2
-// What make runs: `gate`, every step of `make test`, `make format` and the release binary's check; RunGateChecks, the
-// checks no compiler or formatter holds: those of server/SPEC.md section 7 over the server's sources and its manifest,
-// and the repository's (section 8) over the files git lists; and GenerateAPI, which writes the SDKs' API from
-// sdk/swift/Schema/v1 with OneRPC. `gate` links neither library, so make builds it in seconds. Its own package, so
-// neither the server's build nor its test binary links swift-syntax or OneRPC.
+// What `gate` runs: the gate, its every step and the release binary's check; RunGateChecks, the checks no compiler or
+// formatter holds: those of server/SPEC.md section 7 over the server's sources and its manifest, and the
+// repository's (section 8) over the files git lists; and GenerateAPI, which writes the SDKs' API from
+// sdk/swift/Schema/v1 with OneRPC. `gate` links neither library, so it builds in seconds. Its own package, so neither
+// the server's build nor its test binary links swift-syntax or OneRPC.
 import PackageDescription
 
 let strict: [SwiftSetting] = [

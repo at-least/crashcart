@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerates server/Sources/Tombstone/tombstone.pb.swift: Android's tombstone.proto (debuggerd's schema) at the tag
 # below, compiled by protoc with protoc-gen-swift built from swift-protobuf at the version server/Package.swift pins.
-# The last line records the inputs' SHA-256 (the .proto and this script), which `make test` compares, so the
+# The last line records the inputs' SHA-256 (the .proto and this script), which `gate test` compares, so the
 # gate needs neither protoc nor the network while the inputs stay as they are.
 set -euo pipefail
 cd "$(dirname "$0")/.."

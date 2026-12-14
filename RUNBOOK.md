@@ -36,13 +36,13 @@ binary.
 Lab is Debian 13 as the box is: the binary takes the builder's glibc, so it is built on no other system.
 
 ```
-make test all=1
-make release-check            # builds bin/crashcart-linux-amd64, starts it once here and once alone in bare Debian 13
+gate test --all
+gate release-check            # builds bin/crashcart-linux-amd64, starts it once here and once alone in bare Debian 13
 scp bin/crashcart-linux-amd64 root@crashcart.example.com:/opt/crashcart/bin/crashcart.new
 ssh root@crashcart.example.com 'chown crashcart:crashcart /opt/crashcart/bin/crashcart.new && mv /opt/crashcart/bin/crashcart.new /opt/crashcart/bin/crashcart'
 ```
 
-- `make release-check` is required before the copy: `make test` builds the debug configuration alone. It refuses a
+- `gate release-check` is required before the copy: `gate test` builds the debug configuration alone. It refuses a
   binary that loads a library of a package step 1 does not install, needs a glibc newer than Debian 13's, or whose
   `crashcart version` is not the checkout's commit.
 - Copy to `.new` and move it into place: Linux refuses to write a running executable, and scp fails with

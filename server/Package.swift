@@ -180,7 +180,7 @@ let package = Package(
     // inputs crafted to cost a reader more than their size, which the readers' tests and ReaderFuzz read
     .target(name: "CraftedInputs", dependencies: ["CZlib"], swiftSettings: strict),
     // the crafted inputs and mutations of server/testdata's fixtures through the reader entries, which
-    // `make test` runs for a few seconds
+    // `gate test` runs for a few seconds
     .executableTarget(
       name: "ReaderFuzz",
       dependencies: [

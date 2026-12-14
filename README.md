@@ -49,7 +49,9 @@ an app's release step (curl)  ──symbol files, commits──┘
 
 ## Running it
 
-`make test all=1` is the whole gate, and runs what its machine can. It needs:
+`gate test --all` is the whole gate, and runs what its machine can. `gate` is
+OneGate's command (github.com/at-least/OneGate, whose README installs it), which
+builds and runs this repository's Gate/. It needs:
 
 - For the server's gate: Swift 6 and swift-format (on lab, swift.org's
   6.4.3 toolchain, installed by swiftly, which has swift-format); its first
@@ -71,26 +73,27 @@ It runs these in this order. It stops at the first format, build or rule check
 that fails; a failing test lets the other tests run, and the last line names
 every step that failed:
 
-1. The server's (server/): swift-format, the checks of server/SPEC.md section
+0. OneGate's standard (the layout by swift-format and, on Linux, ktfmt; every
+   Swift target's settings), then Gate's own tests.
+1. The server's (server/): the checks of server/SPEC.md section
    7 and of the repository's texts and build files (Gate), its build
    with warnings as errors, its tests.
-2. On Linux the Kotlin SDK's: ktfmt (the Kotlin coding conventions' layout,
-   100 columns), detekt, the compiler with its warnings as errors, and the
+2. On Linux the Kotlin SDK's: detekt, the compiler with its warnings as errors, and the
    SDK's tests. On macOS the Swift SDK's: its build as an app takes it, and its
    tests.
 
-A pass is recorded for the tree of the files and the machine's system: `make test all=1`
-on a tree that already passed says so and runs nothing. `make test`, before each
+A pass is recorded for the tree of the files and the machine's system: `gate test --all`
+on a tree that already passed says so and runs nothing. `gate test`, before each
 commit, runs every check and only the test steps that read a path changed since the
-last commit every step passed for, and records nothing; `make test all=1` runs after
+last commit every step passed for, and records nothing; `gate test --all` runs after
 several commits, and before a release or a tag.
 
-`make format` rewrites the layout of the Swift and, on Linux, the Kotlin.
-`make generate` writes the generated code anew: the API's from
+`gate format` rewrites the layout of the Swift and, on Linux, the Kotlin.
+`gate generate` writes the generated code anew: the API's from
 sdk/swift/Schema/v1, and the tombstone's when its inputs changed.
 
-`make linux` builds the server's binary for the box and starts it once;
-`make release-check` also runs it alone in a bare Debian 13 container.
+`gate linux` builds the server's binary for the box and starts it once;
+`gate release-check` also runs it alone in a bare Debian 13 container.
 
 Deployment and operations are RUNBOOK.md, an app's setup DESIGN.md, and the
 server's design server/SPEC.md. All three are for agents.

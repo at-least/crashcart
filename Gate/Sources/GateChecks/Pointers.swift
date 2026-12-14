@@ -113,13 +113,13 @@ func danglingPointers(_ files: [RepositoryFile], unbuilt: [Unbuilt]) -> [Finding
   return findings
 }
 
-/// The bytes of `file` a pointer is read in, line for line: the whole of a document, a script, a hook or the Makefile, the
+/// The bytes of `file` a pointer is read in, line for line: the whole of a document, a script or a hook, the
 /// whole-line comments of a Swift file, and nil for any other file.
 private func pointerText(of file: RepositoryFile) -> [UInt8]? {
   let path = file.path
   let isDocument = !path.contains("/") && file.fileExtension == ".md"
   let isOperation = ["scripts/", "deploy/", ".githooks/"].contains { path.hasPrefix($0) }
-  if isDocument || isOperation || path == specPath || path == "Makefile" {
+  if isDocument || isOperation || path == specPath {
     return file.bytes
   }
   let isSwift = ["server/", "sdk/swift/"].contains { path.hasPrefix($0) }

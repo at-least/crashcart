@@ -34,7 +34,7 @@ dependencies {
 kotlin {
     // every public declaration says it is public and its type: an app calls only what was written to be called
     explicitApi()
-    // `make test` builds with -Pcrashcart.gate. An app compiles these sources too (a source dependency,
+    // `gate test` builds with -Pcrashcart.gate. An app compiles these sources too (a source dependency,
     // or e2e/android's module), and a warning a later Kotlin or AGP adds must not fail its build.
     if (providers.gradleProperty('crashcart.gate').isPresent()) {
         compilerOptions {
@@ -44,7 +44,7 @@ kotlin {
     }
 }
 
-// `make test` runs gradlew -q, which names no failed test by itself
+// `gate test` runs gradlew -q, which names no failed test by itself
 tasks.withType(Test).configureEach {
     testLogging {
         quiet {

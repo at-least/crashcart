@@ -115,7 +115,6 @@ private func repository() -> [RepositoryFile] {
       RepositoryFile(
         path: "RUNBOOK.md", text: "first\nrun scripts/no-such.sh, then read OPERATIONS.md\n"),
       RepositoryFile(path: "deploy/unit.service", text: "ExecStart=server/Sources/Gone/Main.swift"),
-      RepositoryFile(path: "Makefile", text: "linux:\n\tscripts/no-such-build.sh\n"),
       RepositoryFile(
         path: "server/Sources/Domain/Ids.swift",
         text:
@@ -147,11 +146,6 @@ private func repository() -> [RepositoryFile] {
         message:
           "names the path server/Sources/Gone/Main.swift, which does not exist: correct the path, or the "
           + "text if what it named is gone"),
-      Finding(
-        place: "Makefile:2",
-        message:
-          "names the path scripts/no-such-build.sh, which does not exist: correct the path, or the text if "
-          + "what it named is gone"),
       Finding(
         place: "server/Sources/Domain/Ids.swift:2",
         message:

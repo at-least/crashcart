@@ -21,13 +21,12 @@ private let otherName = "deb" + "ug fi" + "le"
     RepositoryFile(path: "x/testdata/recorded.md", text: "(\(who))"),
     RepositoryFile(path: "data.txt", text: "(\(who))"),
     RepositoryFile(path: "deploy/unit.service", text: "# (\(who))"),
-    RepositoryFile(path: "Makefile", text: "# (\(who))"),
   ]
   let findings = ownerMarks(files)
   #expect(
     findings.map(\.place) == [
       "docs/a.md:1", "docs/a.md:3", "docs/a.md:4", "docs/a.md:5", "docs/a.md:6", "docs/a.md:7",
-      "docs/a.md:8", "b.swift:1", "deploy/unit.service:1", "Makefile:1",
+      "docs/a.md:8", "b.swift:1", "deploy/unit.service:1",
     ])
   #expect(
     findings.first?.message

@@ -138,8 +138,7 @@ func ownerMarks(_ files: [RepositoryFile]) -> [Finding] {
     ".md", ".kt", ".swift", ".sh", ".yml", ".gradle", ".service",
   ]
   let read = files.filter {
-    $0.isCommitted && !$0.isRecordedOrOthers
-      && (kinds.contains($0.fileExtension) || $0.name == "Makefile")
+    $0.isCommitted && !$0.isRecordedOrOthers && kinds.contains($0.fileExtension)
   }
   let who = markWords[0]
   let mark: Regex<AnyRegexOutput>
