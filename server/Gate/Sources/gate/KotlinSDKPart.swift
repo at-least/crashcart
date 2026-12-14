@@ -32,7 +32,7 @@
     // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
     let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
     try run(gradle + ["compileDebugUnitTestSources"])
-    steps.step("unit") { try run(gradle + ["testDebugUnitTest"]) }
+    try steps.step("unit", reads: ["sdk/android"]) { try run(gradle + ["testDebugUnitTest"]) }
   }
 
   func formatKotlin() throws {

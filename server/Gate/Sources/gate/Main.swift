@@ -5,14 +5,16 @@ import GateRun
 @main struct Gate {
   static func main() {
     cleanUpWhenInterrupted()
+    #if os(macOS)
+      let parts = [serverPart, swiftSDKPart]
+    #else
+      let parts = [serverPart, kotlinSDKPart]
+    #endif
     switch Array(CommandLine.arguments.dropFirst()) {
     case ["test"]:
-      #if os(macOS)
-        let sdk = swiftSDKPart
-      #else
-        let sdk = kotlinSDKPart
-      #endif
-      exit(runGate([serverPart, sdk], say: say))
+      exit(runGate(parts, repository: ".", run: .whole, say: say))
+    case ["quick"]:
+      exit(runGate(parts, repository: ".", run: .quick(gate: "server/Gate"), say: say))
     case ["format"]:
       orExit {
         try swiftFormat(["format", "--in-place", "--parallel"])
@@ -25,7 +27,7 @@ import GateRun
     case ["release-smoke", "--in-debian"]:
       orExit { try releaseSmoke(inDebian: true) }
     default:
-      say(.failed("gate: want test, format or release-smoke [--in-debian]: make runs each"))
+      say(.failed("gate: want test, quick, format or release-smoke [--in-debian]: make runs each"))
       exit(2)
     }
   }

@@ -18,14 +18,15 @@ let gateRun: Target.Dependency = .product(name: "GateRun", package: "GateRun")
 
 let package = Package(
   name: "crashcart-gate",
-  platforms: [.macOS(.v15)],
+  // GateRun starts a program in a folder with posix_spawn_file_actions_addchdir, which macOS 26 has
+  platforms: [.macOS(.v26)],
   dependencies: [
     // the release that parses the Swift of the toolchain the gate runs (6.4)
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     // writes both sides of the SDKs' API from one schema
     .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.14.0"),
     // what a gate is made of: its parts and steps, the programs they start by posix_spawn, the shared detekt check
-    .package(url: "https://github.com/newlix/GateRun.git", exact: "0.1.0"),
+    .package(url: "https://github.com/newlix/GateRun.git", exact: "0.2.0"),
   ],
   targets: [
     // what is read of the release binary and its journal, from what the tools and the server print

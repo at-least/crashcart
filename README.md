@@ -79,6 +79,11 @@ every step that failed:
    SDK's tests. On macOS the Swift SDK's: its build as an app takes it, and its
    tests.
 
+A pass is recorded for the tree of the files and the machine's system: `make test` on
+a tree that already passed says so and runs nothing. `make quick`, while working, runs
+every check and only the test steps that read a path changed since the branch left
+main; it is not the gate and records nothing.
+
 `make format` rewrites the layout of the Swift and, on Linux, the Kotlin.
 `make generate` writes the generated code anew: the API's from
 sdk/swift/Schema/v1, and the tombstone's when its inputs changed.

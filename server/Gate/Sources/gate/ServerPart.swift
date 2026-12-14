@@ -36,13 +36,18 @@ let serverPart = Part(
   let products = try productsFolder(of: "server")
   try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
 
-  steps.step("checks-tests") {
+  // the checks' tests read their own package alone
+  try steps.step("checks-tests", reads: ["server/Gate"]) {
     try run(["swift", "test", "--package-path", "server/Gate", "--skip-build"] + native)
   }
-  steps.step("tests") {
+  // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
+  // (e2e/, the root Package.swift and sdk/)
+  try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
     try run(["swift", "test", "--package-path", "server", "--skip-build"] + native)
   }
-  steps.step("fuzz") { try readerFuzz("\(products)/ReaderFuzz") }
+  try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
+    try readerFuzz("\(products)/ReaderFuzz")
+  }
 }
 
 private func productsFolder(of package: String) throws -> String {
