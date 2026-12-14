@@ -60,8 +60,10 @@ an app's release step (curl)  ──symbol files, commits──┘
   image once and starts an emulator of the machine's architecture. Lab has
   all of it.
 - For the Kotlin SDK's gate, on Linux: Java, and the Android SDK at
-  $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names.
-  Its first run fetches ktfmt and detekt, so it needs the network.
+  $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names,
+  and ~/.config/detekt/detekt.yml, whose detekt configuration
+  sdk/android/detekt.yml must equal byte for byte. Its first run fetches
+  ktfmt and detekt, so it needs the network.
 - For the Swift SDK's gate, on macOS: Xcode, and xcodegen for the iOS app's
   end-to-end test.
 

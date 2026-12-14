@@ -5,16 +5,20 @@
   private let sdk = "sdk/android"
 
   /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME): ktfmt in the Kotlin coding conventions' style
-  /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml), the
-  /// compiler with every warning an error, and the SDK's unit tests.
+  /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml, the
+  /// shared configuration of every Kotlin project byte for byte, then detekt-local.yml beside it when there is one),
+  /// the compiler with every warning an error, and the SDK's unit tests.
   let kotlinSDKPart = Part(
     "kotlin-sdk",
-    holds: "ktfmt, detekt (a planted println reported), the compiler's warnings and the SDK's tests"
+    holds:
+      "ktfmt, detekt (its shared configuration, a planted println reported), the compiler's warnings and the SDK's tests"
   ) { steps in
     let ktfmt = try Ktfmt()
     guard try ktfmt.run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
       throw Refused("ktfmt would change the files above: make format rewrites them")
     }
+    try refuseADetektConfigurationOtherThan(
+      shared: sharedDetektConfiguration, project: "\(sdk)/detekt.yml")
     let detekt = try Detekt()
     try run(detekt.words(for: "\(sdk)/src"))
     try aPlantedPrintlnIsReported(by: detekt)
@@ -73,8 +77,8 @@
   private struct Ktfmt {
     private let jar: String
     /// A *.generated.kt file is OneRPC's output, from sdk/api/v1, in OneRPC's own layout: ktfmt does not read it and
-    /// detekt reports nothing of it (detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the
-    /// schema generates.
+    /// detekt reports nothing of it (the shared detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds
+    /// it to what the schema generates.
     private let files: [String]
 
     init() throws {
@@ -144,10 +148,13 @@
         .joined(separator: ":")
     }
 
-    /// The command that reads `source`.
+    /// The command that reads `source`, with the project's own rules after the shared ones when it has any.
     func words(for source: String) -> [String] {
-      [
-        "java", "-jar", jar, "--input", source, "--config", "\(sdk)/detekt.yml",
+      let local = "\(sdk)/detekt-local.yml"
+      let configs =
+        ["\(sdk)/detekt.yml"] + (FileManager.default.fileExists(atPath: local) ? [local] : [])
+      return [
+        "java", "-jar", jar, "--input", source, "--config", configs.joined(separator: ","),
         "--build-upon-default-config", "--classpath", classpath, "--jvm-target", "17",
       ]
     }
