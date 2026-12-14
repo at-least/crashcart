@@ -10,7 +10,7 @@
   let kotlinSDKPart = Part("kotlin-sdk") { (steps) throws(PartStopped) in
     try steps.check("detekt") {
       let detekt = try Detekt()
-      try run(detekt.words(for: "\(sdk)/src"))
+      try detekt.refuseWhatItReports(reading: "\(sdk)/src")
       try aPlantedPrintlnIsReported(by: detekt)
     }
     try steps.check("compile") { try run(gradle(["-q", "compileDebugUnitTestSources"]), in: sdk) }
@@ -111,7 +111,13 @@
         .deletingLastPathComponent().deletingLastPathComponent().path
     }
 
-    /// The command that reads `source`.
+    /// Refuses what detekt reports in `source`, and an analysis that could not resolve some of its lines.
+    func refuseWhatItReports(reading source: String) throws {
+      try refuseWhatDetektReports(
+        reading: source, classpath: classpath, jdkHome: jdk, jvmTarget: "17")
+    }
+
+    /// The command that reads `source`, for the plant's run.
     func words(for source: String) throws -> [String] {
       try detekt(reading: source, classpath: classpath, jdkHome: jdk, jvmTarget: "17")
     }
