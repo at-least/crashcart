@@ -12,6 +12,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.PrintStream
 import java.nio.file.Files
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -331,10 +332,10 @@ class RecorderTest {
             )
         val padded =
             body.replace(
-                "\"message\":\"\"",
-                "\"message\":\"" + "$letter".repeat(bytes - body.length) + "\"",
+                """"message":""""",
+                """"message":"""" + "$letter".repeat(bytes - body.length) + "\"",
             )
-        File(dir, "%013d-0001-%d-0-0-%s.batch".format(atMs, lines, UUID.randomUUID()))
+        File(dir, "%013d-0001-%d-0-0-%s.batch".format(Locale.ROOT, atMs, lines, UUID.randomUUID()))
             .writeText(padded)
     }
 
@@ -414,7 +415,7 @@ class RecorderTest {
      */
     @Test
     fun aBatchFileThatCannotBeReadIsDeletedAndSaysSo() {
-        File(dir, "%013d-0001-1-0-0-%s.batch".format(1, UUID.randomUUID()))
+        File(dir, "%013d-0001-1-0-0-%s.batch".format(Locale.ROOT, 1, UUID.randomUUID()))
             .writeText("""{"batchID":"$INSTALL"}""")
         recorder.start()
         recorder.tickNow()

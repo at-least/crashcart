@@ -103,17 +103,29 @@
     }
   }
 
-  /// detekt with the classpath that gives it the types its type-resolving rules read (!!, a platform type, println):
-  /// without it they are silent, with no error.
+  /// detekt 2 in its full analysis, with the classpath and the JDK that give it the types its type-resolving rules read
+  /// (!!, a platform type, println): without either they are silent, with no error.
   private struct Detekt {
     private let jar: String
     private let classpath: String
+    private let jdk: String
 
     init() throws {
       jar = try Jar(
-        url: "https://github.com/detekt/detekt/releases/download/v1.23.8/detekt-cli-1.23.8-all.jar",
-        sha256: "2ce2ff952e150baf28a29cda70a363b0340b3e81a55f43e51ec5edffc3d066c1"
+        url:
+          "https://github.com/detekt/detekt/releases/download/v2.0.0-alpha.8/detekt-cli-2.0.0-alpha.8-all.jar",
+        sha256: "ccd64e300167dea08270c51b67d5aee0cf1d5f89b1be9f03da8a9dfd4f7dcc4c"
       ).path()
+      // the build's Kotlin, whose standard library detekt resolves calls against: AGP 9 compiles with its own, the
+      // version settings.gradle gives the serialization plugin, which must match it
+      let kotlin = "2.2.10"
+      let settings = try String(contentsOfFile: "\(sdk)/settings.gradle", encoding: .utf8)
+      guard settings.contains("id 'org.jetbrains.kotlin.plugin.serialization' version '\(kotlin)'")
+      else {
+        throw Refused(
+          "\(sdk)/settings.gradle builds with no Kotlin \(kotlin): give KotlinSDKPart.swift its version and the "
+            + "sha256 of its standard library")
+      }
       let gradle = try String(contentsOfFile: "\(sdk)/build.gradle", encoding: .utf8)
       // the SDK's one dependency, at build.gradle's version, so detekt resolves its annotations and types
       let version = "1.9.0"
@@ -121,6 +133,13 @@
         throw Refused(
           "\(sdk)/build.gradle takes no kotlinx-serialization-json \(version): give KotlinSDKPart.swift its version"
         )
+      }
+      // the tests' one dependency, so detekt resolves their annotations and assertions
+      let junit = "4.13.2"
+      guard gradle.contains("testImplementation 'junit:junit:\(junit)'") else {
+        throw Refused(
+          "\(sdk)/build.gradle tests with no junit \(junit): give KotlinSDKPart.swift its version and the sha256 of "
+            + "its jar")
       }
       // the platform build.gradle's compileSdk names
       guard let compileSDK = gradle.firstMatch(of: /(?m)^ *compileSdk *= *(\d+) *$/)?.1 else {
@@ -131,12 +150,9 @@
       }
       let maven = "https://repo1.maven.org/maven2/org/jetbrains"
       let libraries = [
-        // the standard library of the Kotlin detekt 1.23.8 embeds. Given the build's newer one, though it holds
-        // kotlin.time.Instant, detekt resolves no standard library call, every rule that needs one (println,
-        // exitProcess) is silent, with no error, and its rules call reachable code unreachable
         Jar(
-          url: "\(maven)/kotlin/kotlin-stdlib/2.0.21/kotlin-stdlib-2.0.21.jar",
-          sha256: "f31cc53f105a7e48c093683bbd5437561d1233920513774b470805641bedbc09"),
+          url: "\(maven)/kotlin/kotlin-stdlib/\(kotlin)/kotlin-stdlib-\(kotlin).jar",
+          sha256: "9c67cc79efd6b9215b49d2a4308f5f3433537376c7c88e89bdd6729bd096e61a"),
         Jar(
           url:
             "\(maven)/kotlinx/kotlinx-serialization-core-jvm/\(version)/kotlinx-serialization-core-jvm-\(version).jar",
@@ -145,19 +161,27 @@
           url:
             "\(maven)/kotlinx/kotlinx-serialization-json-jvm/\(version)/kotlinx-serialization-json-jvm-\(version).jar",
           sha256: "d94cc34cae39246a1af74fda63f9c4812ce12216ef641d5fa3bbbb539a6922d8"),
+        Jar(
+          url: "https://repo1.maven.org/maven2/junit/junit/\(junit)/junit-\(junit).jar",
+          sha256: "8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3"),
       ]
       classpath = try
         (["\(android)/platforms/android-\(compileSDK).0/android.jar"]
         + libraries.map { try $0.path() })
         .joined(separator: ":")
+      // the JDK java runs from: its bin/java's folder's folder
+      let java = try answer(["sh", "-c", "readlink -f \"$(command -v java)\""])
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      jdk = URL(fileURLWithPath: java).deletingLastPathComponent().deletingLastPathComponent().path
     }
 
     /// The command that reads `source`, with the rules of `local` after the shared ones.
     func words(for source: String, local: String?) -> [String] {
       let configs = ["\(sdk)/detekt.yml"] + (local.map { [$0] } ?? [])
       return [
-        "java", "-jar", jar, "--input", source, "--config", configs.joined(separator: ","),
-        "--build-upon-default-config", "--classpath", classpath, "--jvm-target", "17",
+        "java", "-jar", jar, "--input", source, "--analysis-mode", "full", "--config",
+        configs.joined(separator: ":"), "--build-upon-default-config", "--classpath", classpath,
+        "--jdk-home", jdk, "--jvm-target", "17",
       ]
     }
   }
@@ -173,7 +197,7 @@
         toFile: "\(copy)/main/java/crashcart/sdk/GatePlant.kt", atomically: false, encoding: .utf8)
       let planted = try attempt(detekt.words(for: copy, local: nil))
       guard planted.end != .exited(0),
-        planted.text.contains(/GatePlant\.kt:4:5: .*\[ForbiddenMethodCall\]/)
+        planted.text.contains(/GatePlant\.kt:4:5 .*\[ForbiddenMethodCall\]/)
       else {
         throw Refused(
           "detekt did not report the planted println, so its type-resolving rules are silent:\n\(planted.text)"

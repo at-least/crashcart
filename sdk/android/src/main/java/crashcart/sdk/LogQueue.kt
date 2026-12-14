@@ -11,6 +11,7 @@ import crashcart.sdk.api.SendBatch
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.KSerializer
 
@@ -165,6 +166,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 dir,
                 "%013d-%04d-%d-%d-%d-%s.batch"
                     .format(
+                        Locale.ROOT,
                         System.currentTimeMillis(),
                         sealedCount,
                         held.lines,

@@ -1,4 +1,4 @@
-# The detekt 1.23.8 configuration of every Kotlin project (kotlin.md), run on top of detekt's default rules
+# The detekt 2.0.0-alpha.8 configuration of every Kotlin project (kotlin.md), run on top of detekt's default rules
 # (--build-upon-default-config): each rule below is turned on or off against that default, with its reason. A project
 # holds it byte for byte as detekt.yml, which its gate compares with this file; what is the project's own (an excluded
 # file of its, a rule its sources alone ask for) is in its detekt-local.yml, given after it, each with its reason.
@@ -12,6 +12,11 @@ comments:
   excludes: ['**/*.generated.kt']
 coroutines:
   excludes: ['**/*.generated.kt']
+  InjectDispatcher:
+    active: true
+    # a test leaves its virtual-time dispatcher for a real one on purpose; the one type that provides the dispatchers
+    # names them, and is a project's detekt-local.yml exclude
+    excludes: ['**/*.generated.kt', '**/test/**', '**/androidTest/**', '**/androidHostTest/**']
 empty-blocks:
   excludes: ['**/*.generated.kt']
 performance:
@@ -34,7 +39,11 @@ potential-bugs:
   excludes: ['**/*.generated.kt']
   ExitOutsideMain:
     active: true
+standard-library:
+  excludes: ['**/*.generated.kt']
   DoubleMutabilityForCollection:
+    active: false # no source asks for it
+  UseOrEmpty:
     active: false # no source asks for it
 naming:
   excludes: ['**/*.generated.kt']
@@ -76,15 +85,17 @@ style:
         value: 'kotlin.io.println'
   OptionalUnit:
     active: true
-  UntilInsteadOfRangeTo:
+  RangeUntilInsteadOfRangeTo:
     active: true
-  UnusedImports:
+  UnusedImport:
     active: true
   WildcardImport:
     active: true
     # the default lets java.util.* pass
     excludeImports: []
   ReturnCount:
+    active: false # a threshold
+  ThrowsCount:
     active: false # a threshold
   MagicNumber:
     active: false # HTTP statuses and unit factors, and no source asks that each number be named
@@ -96,8 +107,6 @@ style:
     maxLineLength: 100
     excludeCommentStatements: false
   FunctionOnlyReturningConstant:
-    active: false # no source asks for it
-  UseOrEmpty:
     active: false # no source asks for it
   DestructuringDeclarationWithTooManyEntries:
     active: false # a threshold
