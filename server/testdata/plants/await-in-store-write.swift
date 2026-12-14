@@ -1,4 +1,4 @@
-// Hazard 3: the gate (server/Gate/Sources/gate/ServerPart.swift) typechecks this file against the built Store, once as it
+// Hazard 3: the gate (Gate/Sources/gate/ServerPart.swift) typechecks this file against the built Store, once as it
 // is and once with -D PLANT, and expects the planted await to be refused at its line.
 import Store
 

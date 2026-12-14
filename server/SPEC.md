@@ -220,7 +220,7 @@ last line cut by a kill, a launch file it cannot decode). An iOS executable link
 a version or a build does: no dSYM could be found for its frames.
 
 - **One source.** The API is a OneRPC schema, sdk/swift/Schema/v1/Batches.swift, plain Swift no target compiles:
-  `SendBatch`'s input and output, the types its fields hold, and the error shape (`ErrorBody`). server/Gate's
+  `SendBatch`'s input and output, the types its fields hold, and the error shape (`ErrorBody`). Gate's
   GenerateAPI writes from it, with OneRPC at an exact tag and sdk/swift the root its paths follow from,
   `API.generated.swift` in CrashcartWire (the types and the client the Swift SDK calls; a target of
   sdk/swift/Package.swift and of the root Package.swift, so the SDK still takes nothing from outside, and the server
@@ -953,18 +953,19 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
   configuration shows is found at `make linux`, not at a commit's gate.
 - **The gate** (`make test` before each commit, the test steps a change reads; `make test all=1` every step; each
-  runs server/Gate's `gate`, its parts in server/Gate/Sources/gate; built with SwiftPM's native build system,
-  deprecated but rebuilding an edit in seconds where the default one's planning alone takes about 10). Its logic is
-  Swift, which a compiler checks, where a shell script would run on past a mistake. The server's part:
-  swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (server/Gate,
+  runs `gate`, OneGate's command, which builds the package Gate/ with SwiftPM's default build system and runs its
+  program, its parts in Gate/Sources/gate, after Gate's own tests in every run). Its logic is Swift, which a compiler
+  checks, where a shell script would run on past a mistake. The server's part, its build and tests with SwiftPM's
+  native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
+  10:
+  swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
-  written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the checks' own
-  tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
+  written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
   part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
   (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `make test` holds the machine at a
   time, a second waiting and saying so, as two checkouts' runs would share its cores and its one Android emulator.
-- **The repository's checks** are server/Gate's too, run in the same step over the files git lists (those it has
+- **The repository's checks** are Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
   refusal when it reads too little:
   - No text marks whose decision a sentence is, with a date or without: a test named for the behavior holds it, and
@@ -977,7 +978,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   - The Android SDK takes kotlinx-serialization-json and its two plugins alone; the root Package.swift and
     sdk/swift/Package.swift name no package and the targets CrashcartWire and CrashcartSDK, the second depending on
     the first alone, and sdk/swift/Package.swift also CrashcartWireServer, depending on CrashcartWire alone;
-    server/Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
+    Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
     held by the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
@@ -1011,7 +1012,7 @@ Each stage is gated (`make test`) and committed alone. A
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
-(3), swift-syntax (6, in server/Gate alone), OneRPC (7, in server/Gate alone, which generates the API's code), OneDB (8), swift-collections (where an ordered accumulator is first written),
+(3), swift-syntax (6, in Gate alone), OneRPC (7, in Gate alone, which generates the API's code), OneDB (8), swift-collections (where an ordered accumulator is first written),
 Hummingbird 2, swift-http-types and swift-nio (named for the types of Hummingbird's and AsyncHTTPClient's answers that
 HTTP and Outbound read), swift-argument-parser and swift-crypto (SHA-256 of a
 token and a diagnostic; Apple's, already built for AsyncHTTPClient) (9), swift-protobuf
@@ -1040,7 +1041,7 @@ What the server or an SDK needs is taken in this order:
    refuses one in a declaration Outbound exports.
 4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
 5. The API between the SDKs and the server is the owner's OneRPC (github.com/newlix/OneRPC, at an exact tag, in
-   server/Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
+   Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
    code can drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and
    2 take.
 6. SQLite is the owner's OneDB (github.com/at-least/OneDB, at an exact tag): SQLite's own interface is C, and OneDB holds
@@ -1088,7 +1089,7 @@ What the server or an SDK needs is taken in this order:
    dependencies (the decision and acceptance targets', OneDB in Store alone, Hummingbird in HTTP alone, NIO in HTTP and
    Outbound, AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
    Depends on 1. Tests: a planted case of each check is refused.
-7. **The API.** sdk/swift/Schema/v1's OneRPC schema and server/Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
+7. **The API.** sdk/swift/Schema/v1's OneRPC schema and Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
    package alone), writing CrashcartWire's `API.generated.swift`, CrashcartWireServer's `API.server.generated.swift` and
    the Android SDK's `Api.generated.kt`; `Domain` (Timestamp, the ids, `FindingSubject`, `FindingState`, `Verdict`,
    `Refusal`, `PersonReason`, `Line`) in server/. Tests: `theGeneratedFilesAreWhatTheSchemaGenerates`; the stored JSON
@@ -1205,7 +1206,7 @@ What the server or an SDK needs is taken in this order:
     `reportsWaitingLessThanTenMinutesAreNoBacklog`, `aSignalIsStaleFromADayOld`,
     `unsymbolicatedErrorsAreANoticeOnceTheyWouldOpenAnOngoingFinding`,
     `theNoticesStandInOneOrderTheServersFirstThenEachProjects`.
-20. **The repository's tests in Swift.** What the root Go tests held is server/Gate's repository checks
+20. **The repository's tests in Swift.** What the root Go tests held is Gate's repository checks
     (section 8): no text marks whose decision a sentence is, a symbol file has one name, texts
     point at what exists (paths, the root's documents, and the tests this section names), every ported Swift file is
     in the notices, the SDKs' dependencies are the allowed list and one surface, no fixture names an account, no

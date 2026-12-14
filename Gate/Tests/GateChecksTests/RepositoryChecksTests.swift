@@ -335,7 +335,7 @@ private let withServer = sdkManifest.replacing(
 }
 
 @Test func theGatesPackageTakesSwiftSyntaxOneRPCAndOneGateAlone() {
-  let path = "server/Gate/Package.swift"
+  let path = "Gate/Package.swift"
   let manifest = """
     let package = Package(
       name: "crashcart-gate",

@@ -27,7 +27,7 @@ public func check(_ manifest: Manifest, path: String) -> [Finding] {
         message:
           "remove \(source) from the dependencies of \(path): the server's packages are those "
           + "server/SPEC.md section 10 lists and no other; for one of that list a stage first needs, add its URL "
-          + "to Role.serverPackages in server/Gate/Sources/GateChecks/Roles.swift"))
+          + "to Role.serverPackages in Gate/Sources/GateChecks/Roles.swift"))
   }
   func refuse(_ target: String, _ dependency: String, _ why: String) {
     findings.append(

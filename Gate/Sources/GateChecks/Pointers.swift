@@ -25,7 +25,7 @@ let pointerTextsRead = [
 ]
 
 let specPath = "server/SPEC.md"
-private let thisFile = "server/Gate/Sources/GateChecks/Pointers.swift"
+private let thisFile = "Gate/Sources/GateChecks/Pointers.swift"
 
 /// The texts an agent reads point at what exists: in the root's documents, server/SPEC.md, the scripts, deploy/,
 /// the git hooks and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the
@@ -79,7 +79,7 @@ func danglingPointers(_ files: [RepositoryFile], unbuilt: [Unbuilt]) -> [Finding
     for pointer in named where !tests.contains(pointer.text) {
       refuse(
         file, pointer.line, pointer.text, "the test",
-        "name a test function as it is written (a Swift `@Test func` under server/Tests, server/Gate/Tests or "
+        "name a test function as it is written (a Swift `@Test func` under server/Tests, Gate/Tests or "
           + "sdk/swift/Tests, a Kotlin `fun` under sdk/android/src/test), or write the test")
     }
     if named.isEmpty {
@@ -242,7 +242,7 @@ private func isTestName(_ name: Substring) -> Bool {
 /// inside a string, a test's planted source, is none), and a Kotlin `fun` under the Android SDK's test sources.
 private func testFunctions(_ files: [RepositoryFile]) -> Set<String> {
   var names: Set<String> = []
-  let swiftTests = ["server/Tests/", "server/Gate/Tests/", "sdk/swift/Tests/"]
+  let swiftTests = ["server/Tests/", "Gate/Tests/", "sdk/swift/Tests/"]
   for file in files {
     let bytes = file.bytes
     let mark: String

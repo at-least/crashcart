@@ -1,7 +1,7 @@
 # Runbook
 
 For agents operating crashcart's deployments. The server is server/'s, built from server/SPEC.md;
-What is checked from here is in deploy/, scripts/ and server/Gate; what lives on
+What is checked from here is in deploy/, scripts/ and Gate; what lives on
 a box or in another repository is marked *unchecked from here* and must be verified there before relying on it.
 
 ## Deployments

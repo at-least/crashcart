@@ -16,7 +16,7 @@ func config() -> Config {
 func root() -> URL {
   URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("sdk/swift")
+    .deletingLastPathComponent().appendingPathComponent("sdk/swift")
 }
 
 do {

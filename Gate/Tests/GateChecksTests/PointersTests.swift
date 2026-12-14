@@ -93,7 +93,7 @@ private func repository() -> [RepositoryFile] {
       path: "sdk/android/src/test/java/crashcart/sdk/QueueTest.kt",
       text: "class QueueTest {\n    @Test\n    fun aKotlinTestIsFound() {}\n}\n"),
     RepositoryFile(
-      path: "server/Gate/Tests/GateChecksTests/GateTests.swift",
+      path: "Gate/Tests/GateChecksTests/GateTests.swift",
       text: "@Test func noSuchTestIsWritten() {}\n"),
   ]
   return texts + tests + [
@@ -130,7 +130,7 @@ private func repository() -> [RepositoryFile] {
         place: "server/SPEC.md:13",
         message:
           "names the test noSuchTestIsWritten, which does not exist: name a test function as it is "
-          + "written (a Swift `@Test func` under server/Tests, server/Gate/Tests or sdk/swift/Tests, a Kotlin "
+          + "written (a Swift `@Test func` under server/Tests, Gate/Tests or sdk/swift/Tests, a Kotlin "
           + "`fun` under sdk/android/src/test), or write the test"),
       Finding(
         place: "RUNBOOK.md:2",
@@ -177,7 +177,7 @@ private func repository() -> [RepositoryFile] {
   #expect(
     danglingPointers(repository() + [built]).map(\.message) == [
       "server/later-tests is let dangle until stage 99, a later stage and exists now: remove it from notYetBuilt in "
-        + "server/Gate/Sources/GateChecks/Pointers.swift"
+        + "Gate/Sources/GateChecks/Pointers.swift"
     ])
   let test = RepositoryFile(
     path: "server/Tests/AcceptanceTests/LaterTests.swift",
@@ -185,7 +185,7 @@ private func repository() -> [RepositoryFile] {
   #expect(
     danglingPointers(repository() + [test]).map(\.message) == [
       "aLaterStageIsTested is let dangle until stage 99, a later stage and exists now: remove it from "
-        + "notYetBuilt in server/Gate/Sources/GateChecks/Pointers.swift"
+        + "notYetBuilt in Gate/Sources/GateChecks/Pointers.swift"
     ])
   let unnamed = repository().map {
     $0.path == specPath ? RepositoryFile(path: specPath, text: spec) : $0
@@ -193,7 +193,7 @@ private func repository() -> [RepositoryFile] {
   #expect(
     danglingPointers(unnamed).first?.message
       == "server/later-tests is let dangle until stage 99, a later stage and no text names it: remove it from "
-      + "notYetBuilt in server/Gate/Sources/GateChecks/Pointers.swift")
+      + "notYetBuilt in Gate/Sources/GateChecks/Pointers.swift")
   #expect(danglingPointers(unnamed).count == planted.count)
 }
 

@@ -333,7 +333,7 @@ func accountsInFixtures(_ files: [RepositoryFile]) -> [Finding] {
 /// The build files the server, the gate, the SDKs and the end-to-end app are built from, which the check must read.
 let buildFilesRead = [
   "Package.swift", "sdk/swift/Package.swift", "server/Package.swift", "server/Package.resolved",
-  "server/Gate/Package.swift", "server/Gate/Package.resolved", "sdk/android/build.gradle",
+  "Gate/Package.swift", "Gate/Package.resolved", "sdk/android/build.gradle",
   "sdk/android/settings.gradle", "e2e/android/build.gradle", "e2e/android/settings.gradle",
   "e2e/android/app/build.gradle",
 ]
@@ -362,7 +362,7 @@ func sentryInBuildFiles(_ files: [RepositoryFile]) -> [Finding] {
         message:
           "is not among the build files read, so the check of Sentry's reads too little: run "
           + "RunGateChecks from the repository's root, or correct buildFilesRead in "
-          + "server/Gate/Sources/GateChecks/RepositoryChecks.swift if the file moved"))
+          + "Gate/Sources/GateChecks/RepositoryChecks.swift if the file moved"))
   }
   return findings
 }
@@ -568,7 +568,7 @@ let gatePackages = [
 /// by the manifest check, which reads what `swift package dump-package` gives; the gate's own package, which this
 /// reads as Swift, takes `gatePackages` alone.
 func gateDependencies(_ files: [RepositoryFile]) -> [Finding] {
-  let path = "server/Gate/Package.swift"
+  let path = "Gate/Package.swift"
   guard let manifest = files.first(where: { $0.path == path }) else {
     return [missingManifest(path, "the gate's")]
   }

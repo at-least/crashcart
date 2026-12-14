@@ -196,7 +196,7 @@ func messages(_ targets: [Target]) -> [String] {
   let fix =
     " from the dependencies of server/Package.swift: the server's packages are those server/SPEC.md section 10 "
     + "lists and no other; for one of that list a stage first needs, add its URL to Role.serverPackages in "
-    + "server/Gate/Sources/GateChecks/Roles.swift"
+    + "Gate/Sources/GateChecks/Roles.swift"
   #expect(
     messages(Role.serverPackages.sorted().map { .url($0) } + [.path("/checkout/sdk/swift")]) == [])
   #expect(

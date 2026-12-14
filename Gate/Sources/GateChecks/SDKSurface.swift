@@ -88,7 +88,7 @@ func sdkBatchCaps(_ files: [RepositoryFile]) -> [Finding] {
           place: path,
           message:
             "holds no batch cap written as \(pattern), so the SDKs' caps are not compared: correct batchCaps in "
-            + "server/Gate/Sources/GateChecks/SDKSurface.swift if it moved"))
+            + "Gate/Sources/GateChecks/SDKSurface.swift if it moved"))
       continue
     }
     caps.append(factor << shift)
@@ -110,7 +110,7 @@ func sdkBatchCaps(_ files: [RepositoryFile]) -> [Finding] {
         place: path,
         message:
           "holds no `\(capDefault)`: cap the queue at CrashcartWire's number, which ingest refuses a batch past, or "
-          + "correct swiftCapDefaults in server/Gate/Sources/GateChecks/SDKSurface.swift if it moved"
+          + "correct swiftCapDefaults in Gate/Sources/GateChecks/SDKSurface.swift if it moved"
       ))
   }
   return findings

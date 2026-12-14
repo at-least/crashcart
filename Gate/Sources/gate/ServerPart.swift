@@ -9,7 +9,7 @@ private let native = ["--build-system", "native"]
 /// alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
-/// Store.write refused. Its test steps: the checks' own tests, the server's, and ReaderFuzz.
+/// Store.write refused. Its test steps: the server's tests and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
 let serverPart = Part("server") { (steps) throws(PartStopped) in
   try steps.check("hooks") {
     // the hooks are the repository's: a fresh clone gets them here
@@ -25,10 +25,8 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     try steps.check("shellcheck") { try shellCheck() }
   #endif
   try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
-  try steps.check("checks") {
-    try run(["swift", "build", "--package-path", "server/Gate", "--build-tests"] + native)
-    try runGateChecks()
-  }
+  // gate built Gate's products, RunGateChecks among them, before its own tests
+  try steps.check("checks") { try runGateChecks() }
   var products = ""
   try steps.check("build") {
     try run(["swift", "build", "--package-path", "server", "--build-tests"] + native)
@@ -38,10 +36,6 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
   }
 
-  // the checks' tests read their own package alone
-  try steps.step("checks-tests", reads: ["server/Gate"]) {
-    try nativeSwiftTestsPass(package: "server/Gate")
-  }
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
   try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
@@ -70,7 +64,8 @@ private func shellCheck() throws {
 
 private func runGateChecks() throws {
   let manifest = try answer(["swift", "package", "--package-path", "server", "dump-package"])
-  let checks = try productsFolder(of: "server/Gate") + "/RunGateChecks"
+  let checks =
+    try answer(["swift", "build", "--package-path", "Gate", "--show-bin-path"]) + "/RunGateChecks"
   try inFolder { folder in
     let input = "\(folder)/manifest.json"
     try manifest.write(toFile: input, atomically: false, encoding: .utf8)

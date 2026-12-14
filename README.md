@@ -72,7 +72,7 @@ that fails; a failing test lets the other tests run, and the last line names
 every step that failed:
 
 1. The server's (server/): swift-format, the checks of server/SPEC.md section
-   7 and of the repository's texts and build files (server/Gate), its build
+   7 and of the repository's texts and build files (Gate), its build
    with warnings as errors, its tests.
 2. On Linux the Kotlin SDK's: ktfmt (the Kotlin coding conventions' layout,
    100 columns), detekt, the compiler with its warnings as errors, and the
