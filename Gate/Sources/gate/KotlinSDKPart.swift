@@ -6,15 +6,10 @@
   /// crashcart's own detekt rules, given after the shared ones, when it has any.
   private let localDetekt = "\(sdk)/detekt-local.yml"
 
-  /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME): ktfmt in the Kotlin coding conventions' style
-  /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml, the
+  /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt for every rule (sdk/android/detekt.yml, the
   /// shared configuration of every Kotlin project byte for byte, then detekt-local.yml beside it when there is one),
   /// the compiler with every warning an error, and the SDK's unit tests.
   let kotlinSDKPart = Part("kotlin-sdk") { (steps) throws(PartStopped) in
-    try steps.check("ktfmt") {
-      try refuseFilesKtfmtWouldChange(
-        kotlinFiles(), jarFolder: jars(), fix: "make format rewrites them")
-    }
     try steps.check("detekt") {
       try refuseADetektConfigurationOtherThan(
         shared: NSHomeDirectory() + "/.config/detekt/detekt.yml",
@@ -40,12 +35,8 @@
     }
   }
 
-  func formatKotlin() throws {
-    try rewriteByKtfmt(kotlinFiles(), jarFolder: jars())
-  }
-
   /// The folder the gate's jars are kept in, each fetched once at its pinned version and checked against its sha256:
-  /// nothing of them is in the repository or in the SDK's build.gradle, which an app's build reads, so ktfmt runs from
+  /// nothing of them is in the repository or in the SDK's build.gradle, which an app's build reads, so detekt runs from
   /// its jar and not its Gradle plugin.
   private func jars() -> String {
     let caches = ProcessInfo.processInfo.environment["XDG_CACHE_HOME"].flatMap {
@@ -54,13 +45,9 @@
     return (caches ?? NSHomeDirectory() + "/.cache") + "/crashcart-gate"
   }
 
-  /// The Kotlin files written by hand under `folder`. A *.generated.kt file is OneRPC's output, from
-  /// sdk/swift/Schema/v1, in OneRPC's own layout: ktfmt does not read it and detekt reports nothing of it (the shared
-  /// detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the schema generates.
-  private func kotlinFiles(in folder: String = "\(sdk)/src") throws -> [String] {
-    let listed = try files(under: [folder], endingIn: ".kt", repository: ".").filter {
-      !$0.hasSuffix(".generated.kt")
-    }
+  /// The Kotlin files of `folder`, the unit tests' sources.
+  private func kotlinFiles(in folder: String) throws -> [String] {
+    let listed = try files(under: [folder], endingIn: ".kt", repository: ".")
     guard !listed.isEmpty else { throw Refused("\(folder) holds no Kotlin file") }
     return listed
   }

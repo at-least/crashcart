@@ -6,12 +6,14 @@ import PackageDescription
 // sources, with CrashcartSDK its one product. sdk/swift's package also holds the server's CrashcartWireServer, which
 // no app needs, and the tests (`swift test` there).
 
-// the language features sdk/swift/Package.swift builds the SDK with, so the same sources compile alike here; the
-// app's own settings decide its warnings
-let languageFeatures: [SwiftSetting] = [
+// the settings sdk/swift/Package.swift builds the SDK with, OneGate's standard, so the same sources compile alike
+// here; SwiftPM ignores a remote package's warning settings, so an app's build of the SDK does not fail on a warning
+let strict: [SwiftSetting] = [
+  .treatAllWarnings(as: .error),
   .enableUpcomingFeature("ExistentialAny"),
   .enableUpcomingFeature("MemberImportVisibility"),
   .enableUpcomingFeature("InternalImportsByDefault"),
+  .strictMemorySafety(),
 ]
 
 let package = Package(
@@ -21,9 +23,9 @@ let package = Package(
   targets: [
     .target(
       name: "CrashcartWire", path: "sdk/swift/Sources/CrashcartWire",
-      swiftSettings: languageFeatures),
+      swiftSettings: strict),
     .target(
       name: "CrashcartSDK", dependencies: ["CrashcartWire"], path: "sdk/swift/Sources/CrashcartSDK",
-      swiftSettings: languageFeatures),
+      swiftSettings: strict),
   ]
 )

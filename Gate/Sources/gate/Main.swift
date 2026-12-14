@@ -1,7 +1,8 @@
 import Foundation
 import OneGate
 
-/// What `gate` runs from the repository's root: `test [--all]`, `format` and `release-smoke [--in-debian]`.
+/// What `gate` runs from the repository's root beside OneGate's `test [--all]` and `format`: `release-smoke
+/// [--in-debian]`.
 @main struct Gate {
   static func main() {
     gateMain(
@@ -15,15 +16,9 @@ import OneGate
         #endif
       },
       commands: [
-        Command("format") { _, _ in
-          try rewriteBySwiftFormat(swiftFiles())
-          #if os(Linux)
-            try formatKotlin()
-          #endif
-        },
         Command("release-smoke", flags: ["--in-debian"]) { _, flags in
           try releaseSmoke(inDebian: flags["--in-debian"])
-        },
+        }
       ])
   }
 }

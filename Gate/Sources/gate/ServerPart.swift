@@ -5,7 +5,7 @@ import OneGate
 /// alone takes about 10 (measured on lab, Swift 6.4.3).
 private let native = ["--build-system", "native"]
 
-/// The Swift server's part, on lab (swift.org's toolchain) or the mini: swift-format, ShellCheck (on lab
+/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard: ShellCheck (on lab
 /// alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
@@ -17,9 +17,6 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
       try run(["git", "config", "core.hooksPath", ".githooks"])
       steps.say("set core.hooksPath to .githooks")
     }
-  }
-  try steps.check("swift-format") {
-    try refuseFilesSwiftFormatWouldChange(swiftFiles(), fix: "make format rewrites them")
   }
   #if os(Linux)
     try steps.check("shellcheck") { try shellCheck() }
@@ -123,19 +120,4 @@ private func nativeSwiftTestsPass(package: String) throws {
   let counts = try swiftTests(package: package, options: native)
   let (end, output) = try attempt(["swift", "test", "--skip-build"] + native, in: package)
   try refuseSwiftTestsOtherThan(counts, end: end, output: output)
-}
-
-/// The Swift files swift-format lays out, with the repository's .swift-format: every one but server/testdata's, the
-/// source of the recorded dSYM fixtures, whose line tables the tests compare; OneRPC's output (*.generated.swift),
-/// written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests; and .claude's, an agent's own files.
-func swiftFiles() throws -> [String] {
-  let listed = try files(under: ["."], endingIn: ".swift", repository: ".").filter {
-    !$0.hasPrefix("server/testdata/") && !$0.hasSuffix(".generated.swift")
-      && !$0.hasPrefix(".claude/")
-  }
-  guard listed.contains("Package.swift") else {
-    throw Refused(
-      "swift-format would not read Package.swift: git lists \(listed.count) Swift files")
-  }
-  return listed
 }
