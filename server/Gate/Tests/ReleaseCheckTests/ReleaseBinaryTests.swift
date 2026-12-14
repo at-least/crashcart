@@ -1,4 +1,5 @@
 import GateRun
+import ReleaseCheck
 import Testing
 
 @Test func aBinaryThatNeedsANewerGlibcThanTheBoxsIsRefused() throws {

@@ -19,9 +19,12 @@
     guard try ktfmt.run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
       throw Refused("ktfmt would change the files above: make format rewrites them")
     }
-    try refuseADetektConfigurationOtherThan(
-      shared: NSHomeDirectory() + "/.config/detekt/detekt.yml",
-      project: "\(sdk)/detekt.yml")
+    let shared = NSHomeDirectory() + "/.config/detekt/detekt.yml"
+    guard FileManager.default.fileExists(atPath: shared) else {
+      throw Refused(
+        "\(shared) is not there: put it there")
+    }
+    try refuseADetektConfigurationOtherThan(shared: shared, project: "\(sdk)/detekt.yml")
     let detekt = try Detekt()
     let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
     try run(detekt.words(for: "\(sdk)/src", local: local))

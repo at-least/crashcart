@@ -896,7 +896,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
     every descriptor from 3 itself and starting with no signal blocked, which the tasks' threads block) is the one way
     a program is run, a test's command through its `run`; a swift-syntax check refuses `Process` and `NSTask` in
     every target, and the C library's spawn, fork and exec calls outside CrashcartHarness; the gate's own
-    package, which the check does not read, runs every program by posix_spawn too (GateRun). A child's end says whether
+    package, which the check does not read, runs every program by posix_spawn too (github.com/newlix/GateRun). A child's end says whether
     it exited or a signal ended it (`ChildEnd`), so a signal's number is never read as an exit status.
 
 ## 8. How it is verified
@@ -961,7 +961,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the checks' own
   tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
   part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
-  (GateRun, whose tests `make test` runs first, by themselves).
+  (github.com/newlix/GateRun, at an exact tag, whose own gate tests it).
 - **The repository's checks** are server/Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
   refusal when it reads too little:
@@ -975,8 +975,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   - The Android SDK takes kotlinx-serialization-json and its two plugins alone; the root Package.swift and
     sdk/swift/Package.swift name no package and the targets CrashcartWire and CrashcartSDK, the second depending on
     the first alone, and sdk/swift/Package.swift also CrashcartWireServer, depending on CrashcartWire alone;
-    server/Gate/Package.swift takes swift-syntax and OneRPC alone. The packages server/Package.swift names are held by
-    the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
+    server/Gate/Package.swift takes swift-syntax, OneRPC and GateRun alone. The packages server/Package.swift names are
+    held by the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
     error and fatal; and the Android SDK's cap on a batch is CrashcartWire's, which the Swift SDK and ingest read.

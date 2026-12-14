@@ -6,10 +6,8 @@
 package = --package-path server/Gate --build-system native
 
 # this machine's whole gate: the server's, then the Kotlin SDK's on Linux or the Swift SDK's on macOS. A failing check
-# or build ends it; every test step past those runs, and the last line names each that failed. What runs the steps is
-# tested before it is trusted with them
+# or build ends it; every test step past those runs, and the last line names each that failed
 test: gate
-	swift test $(package) --filter GateRunTests
 	server/Gate/.build/debug/gate test
 
 # rewrites the layout of the Swift and, on lab, of the Kotlin

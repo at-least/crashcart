@@ -14,6 +14,8 @@ let strict: [SwiftSetting] = [
   .strictMemorySafety(),
 ]
 
+let gateRun: Target.Dependency = .product(name: "GateRun", package: "GateRun")
+
 let package = Package(
   name: "crashcart-gate",
   platforms: [.macOS(.v15)],
@@ -22,11 +24,16 @@ let package = Package(
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     // writes both sides of the SDKs' API from one schema
     .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.14.0"),
+    // what a gate is made of: its parts and steps, the programs they start by posix_spawn, the shared detekt check
+    .package(url: "https://github.com/newlix/GateRun.git", exact: "0.1.0"),
   ],
   targets: [
-    .target(name: "GateRun", swiftSettings: strict),
-    .executableTarget(name: "gate", dependencies: ["GateRun"], swiftSettings: strict),
-    .testTarget(name: "GateRunTests", dependencies: ["GateRun"], swiftSettings: strict),
+    // what is read of the release binary and its journal, from what the tools and the server print
+    .target(name: "ReleaseCheck", dependencies: [gateRun], swiftSettings: strict),
+    .executableTarget(
+      name: "gate", dependencies: [gateRun, "ReleaseCheck"], swiftSettings: strict),
+    .testTarget(
+      name: "ReleaseCheckTests", dependencies: [gateRun, "ReleaseCheck"], swiftSettings: strict),
     .target(
       name: "GateChecks",
       dependencies: [
@@ -35,7 +42,7 @@ let package = Package(
       ],
       swiftSettings: strict),
     .executableTarget(
-      name: "RunGateChecks", dependencies: ["GateChecks", "GateRun"], swiftSettings: strict),
+      name: "RunGateChecks", dependencies: ["GateChecks", gateRun], swiftSettings: strict),
     .testTarget(name: "GateChecksTests", dependencies: ["GateChecks"], swiftSettings: strict),
     .executableTarget(
       name: "GenerateAPI", dependencies: [.product(name: "OneRPC", package: "OneRPC")],

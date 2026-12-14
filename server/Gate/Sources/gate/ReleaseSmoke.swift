@@ -1,5 +1,6 @@
 import Foundation
 import GateRun
+import ReleaseCheck
 
 /// Runs bin/crashcart-linux-amd64, the binary the box will run (scripts/release-build.sh makes it), before it is copied
 /// there, on Debian 13, the box's release. It refuses a binary that loads a library of a package outside the run section

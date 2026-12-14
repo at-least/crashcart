@@ -334,7 +334,7 @@ private let withServer = sdkManifest.replacing(
     ])
 }
 
-@Test func theGatesPackageTakesSwiftSyntaxAndOneRPCAlone() {
+@Test func theGatesPackageTakesSwiftSyntaxOneRPCAndGateRunAlone() {
   let path = "server/Gate/Package.swift"
   let manifest = """
     let package = Package(
@@ -342,6 +342,7 @@ private let withServer = sdkManifest.replacing(
       dependencies: [
         .package(url: "\(gatePackages[0])", exact: "604.0.0"),
         .package(url: "\(gatePackages[1])", revision: "4d522d9"),
+        .package(url: "\(gatePackages[2])", exact: "0.1.0"),
       ]
     )
     """
@@ -360,6 +361,6 @@ private let withServer = sdkManifest.replacing(
           + "\(gatePackages.joined(separator: " and ")) alone and is otherwise its own code")
     ])
   let none = RepositoryFile(path: path, text: "let package = Package(name: \"crashcart-gate\")")
-  #expect(gateDependencies([none]).map(\.place) == [path, path])
+  #expect(gateDependencies([none]).map(\.place) == [path, path, path])
   #expect(gateDependencies([]).map(\.place) == [path])
 }
