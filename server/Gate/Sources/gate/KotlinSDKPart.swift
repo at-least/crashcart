@@ -159,7 +159,11 @@
         package: "crashcart.sdk", in: "\(copy)/main/java/crashcart/sdk"
       ) { plant in
         let overridden = try attempt(detekt.words(for: copy, local: local))
-        guard !overridden.text.contains(URL(fileURLWithPath: plant).lastPathComponent) else {
+        let file = URL(fileURLWithPath: plant).lastPathComponent
+        let silenced = !overridden.text.split(separator: "\n").contains {
+          $0.contains(file) && $0.hasSuffix("[ForbiddenMethodCall]")
+        }
+        guard silenced else {
           throw Refused(
             "a detekt-local.yml that turns ForbiddenMethodCall off left the planted println reported, so detekt "
               + "does not take a project's own rules over the shared ones:\n\(overridden.text)")

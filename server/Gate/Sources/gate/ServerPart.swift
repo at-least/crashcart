@@ -45,7 +45,12 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
   try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
-    try nativeSwiftTestsPass(package: "server")
+    // OneGate 0.5.3's swiftTests misses a test `swift test list` names with its file (two tests of one name), so
+    // this run is held to some tests that ran and passed until it counts them
+    try passing(
+      ["swift", "test", "--package-path", "server", "--skip-build"] + native,
+      fix: "a run that says no passed \"Test run with\" ran no test: mend what the lines above say",
+      passed: { swiftTestsPassedInAll($0) > 0 })
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
     try readerFuzz("\(products)/ReaderFuzz")
@@ -123,14 +128,12 @@ private func readerFuzz(_ program: String) throws {
   try FileManager.default.removeItem(atPath: found)
 }
 
-/// A package's tests, built already by SwiftPM's native build. swiftTests(package:) counts them by its default build,
-/// and SwiftPM runs every test target's tests in one run, which refuseSwiftTestsOtherThan takes for one target's, so
-/// the run is held to some tests that ran and passed, how many not known.
+/// A package's tests, built already by SwiftPM's native build: each test target's counted, and the run refused unless
+/// it held them all.
 private func nativeSwiftTestsPass(package: String) throws {
-  try passing(
-    ["swift", "test", "--package-path", package, "--skip-build"] + native,
-    fix: "a run that says no passed \"Test run with\" ran no test: mend what the lines above say",
-    passed: { swiftTestsPassedInAll($0) > 0 })
+  let counts = try swiftTests(package: package, options: native)
+  let (end, output) = try attempt(["swift", "test", "--skip-build"] + native, in: package)
+  try refuseSwiftTestsOtherThan(counts, end: end, output: output)
 }
 
 /// The Swift files swift-format lays out, with the repository's .swift-format: every one but server/testdata's, the
