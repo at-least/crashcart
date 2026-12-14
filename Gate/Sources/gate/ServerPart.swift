@@ -64,8 +64,7 @@ private func shellCheck() throws {
 
 private func runGateChecks() throws {
   let manifest = try answer(["swift", "package", "--package-path", "server", "dump-package"])
-  let checks =
-    try answer(["swift", "build", "--package-path", "Gate", "--show-bin-path"]) + "/RunGateChecks"
+  let checks = try productsFolder(of: "Gate") + "/RunGateChecks"
   try inFolder { folder in
     let input = "\(folder)/manifest.json"
     try manifest.write(toFile: input, atomically: false, encoding: .utf8)

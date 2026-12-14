@@ -953,11 +953,11 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
   configuration shows is found at `make linux`, not at a commit's gate.
 - **The gate** (`make test` before each commit, the test steps a change reads; `make test all=1` every step; each
-  runs `gate`, OneGate's command, which builds the package Gate/ with SwiftPM's default build system and runs its
-  program, its parts in Gate/Sources/gate, after Gate's own tests in every run). Its logic is Swift, which a compiler
-  checks, where a shell script would run on past a mistake. The server's part, its build and tests with SwiftPM's
+  runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
+  after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
   native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
-  10:
+  10). Its logic is Swift, which a compiler checks, where a shell script would run on past a mistake. The server's
+  part:
   swift-format, ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
