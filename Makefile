@@ -10,7 +10,7 @@ package = --package-path server/Gate --build-system native
 # and the test steps that read a path changed since the last commit every step passed for (a change under server/Gate
 # runs them all); with all=1, after several commits and before a release or a tag, every step, its pass recorded
 test: gate
-	server/Gate/.build/debug/gate test$(if $(all), all)
+	server/Gate/.build/debug/gate test$(if $(all), --all)
 
 # rewrites the layout of the Swift and, on lab, of the Kotlin
 format: gate

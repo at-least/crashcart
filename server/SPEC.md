@@ -962,7 +962,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the checks' own
   tests, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
   part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
-  (github.com/at-least/OneGate, at an exact tag, whose own gate tests it).
+  (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `make test` holds the machine at a
+  time, a second waiting and saying so, as two checkouts' runs would share its cores and its one Android emulator.
 - **The repository's checks** are server/Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
   refusal when it reads too little:
