@@ -156,23 +156,27 @@ private func smoke(_ box: Box, version: String, journal: Journal, errors: String
   let server = try Running(
     box.words("umask 027; echo $$ >\(box.data)/pid; \(settings) exec \(box.program) serve"),
     output: journal.path, errors: errors)
+  // by the pid serve's shell wrote, not Running.signal: in a container the program run here is docker exec, which
+  // passes no signal on
   let kill = { (signal: String) in
     _ = try attempt(box.words("kill -\(signal) $(cat \(box.data)/pid)"))
   }
   do {
     try askEverything(box, settings: settings, version: version, journal: journal, errors: errors)
   } catch {
+    // the server, given up unwaited as this throws, is waited for
     try kill("KILL")
-    _ = try server.wait(upTo: 10)
     throw error
   }
   try kill("TERM")
-  guard let end = try server.wait(upTo: 10) else {
+  switch try server.wait(upTo: 10) {
+  case .ended(let end):
+    guard end == .exited(0) else {
+      throw Refused("serve ended with \(end) after SIGTERM, not 0: \(tail(errors))")
+    }
+  case .running:
     try kill("KILL")
     throw Refused("serve did not end within 10 s of SIGTERM")
-  }
-  guard end == .exited(0) else {
-    throw Refused("serve ended with \(end) after SIGTERM, not 0: \(tail(errors))")
   }
   try refuseErrors(inJournal: journal.text)
 }

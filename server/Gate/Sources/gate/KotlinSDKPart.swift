@@ -14,24 +14,27 @@
     "kotlin-sdk",
     holds:
       "ktfmt, detekt (its shared configuration, a planted println reported), the compiler's warnings and the SDK's tests"
-  ) { steps in
-    let ktfmt = try Ktfmt()
-    guard try ktfmt.run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
-      throw Refused("ktfmt would change the files above: make format rewrites them")
+  ) { (steps) throws(PartStopped) in
+    try steps.check("ktfmt") {
+      guard try Ktfmt().run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
+        throw Refused("ktfmt would change the files above: make format rewrites them")
+      }
     }
-    let shared = NSHomeDirectory() + "/.config/detekt/detekt.yml"
-    guard FileManager.default.fileExists(atPath: shared) else {
-      throw Refused(
-        "\(shared) is not there: put it there")
+    try steps.check("detekt") {
+      let shared = NSHomeDirectory() + "/.config/detekt/detekt.yml"
+      guard FileManager.default.fileExists(atPath: shared) else {
+        throw Refused(
+          "\(shared) is not there: put it there")
+      }
+      try refuseADetektConfigurationOtherThan(shared: shared, project: "\(sdk)/detekt.yml")
+      let detekt = try Detekt()
+      let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
+      try run(detekt.words(for: "\(sdk)/src", local: local))
+      try aPlantedPrintlnIsReported(by: detekt)
     }
-    try refuseADetektConfigurationOtherThan(shared: shared, project: "\(sdk)/detekt.yml")
-    let detekt = try Detekt()
-    let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
-    try run(detekt.words(for: "\(sdk)/src", local: local))
-    try aPlantedPrintlnIsReported(by: detekt)
     // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
     let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
-    try run(gradle + ["compileDebugUnitTestSources"])
+    try steps.check("compile") { try run(gradle + ["compileDebugUnitTestSources"]) }
     try steps.step("unit", reads: ["sdk/android"]) { try run(gradle + ["testDebugUnitTest"]) }
   }
 

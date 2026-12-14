@@ -1,13 +1,13 @@
 {
-  "originHash" : "c8217724f5e10bfbc2f6cbdc5b3672ccecc78cc5d86194a13a2924d8311a87b0",
+  "originHash" : "829d17d6d82c653754e6312202ecb62fe27a471620e9c2376df95c935a6423f4",
   "pins" : [
     {
       "identity" : "gaterun",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/newlix/GateRun.git",
       "state" : {
-        "revision" : "40b98eeb87f962df46e6797d8bf8d0c755911d3c",
-        "version" : "0.2.0"
+        "revision" : "17736e7c21b83cc1f1285dfc7362be473559a6a7",
+        "version" : "0.3.0"
       }
     },
     {

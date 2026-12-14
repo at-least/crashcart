@@ -14,27 +14,38 @@ let serverPart = Part(
   "server",
   holds:
     "swift-format, the section 7 and repository checks, the server's build, its tests and ReaderFuzz"
-) { steps in
-  // the hooks are the repository's: a fresh clone gets them here
-  if try attempt(["git", "config", "core.hooksPath"]).text != ".githooks" {
-    try run(["git", "config", "core.hooksPath", ".githooks"])
-    say(.passed("server: set core.hooksPath to .githooks"))
+) { (steps) throws(PartStopped) in
+  try steps.check("hooks") {
+    // the hooks are the repository's: a fresh clone gets them here
+    if try attempt(["git", "config", "core.hooksPath"]).text != ".githooks" {
+      try run(["git", "config", "core.hooksPath", ".githooks"])
+      say(.passed("server: set core.hooksPath to .githooks"))
+    }
   }
-  do {
-    try swiftFormat(["lint", "--strict", "--parallel"])
-  } catch {
-    throw Refused(
-      "the files above are not in the repository's layout: make format rewrites them (\(error))")
+  try steps.check("swift-format") {
+    do {
+      try swiftFormat(["lint", "--strict", "--parallel"])
+    } catch {
+      throw Refused(
+        "the files above are not in the repository's layout: make format rewrites them (\(error))")
+    }
   }
   #if os(Linux)
-    try shellCheck()
+    try steps.check("shellcheck") { try shellCheck() }
   #endif
-  try run(["scripts/tombstone-fresh.sh"])
-  try run(["swift", "build", "--package-path", "server/Gate", "--build-tests"] + native)
-  try runGateChecks()
-  try run(["swift", "build", "--package-path", "server", "--build-tests"] + native)
-  let products = try productsFolder(of: "server")
-  try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
+  try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
+  try steps.check("checks") {
+    try run(["swift", "build", "--package-path", "server/Gate", "--build-tests"] + native)
+    try runGateChecks()
+  }
+  var products = ""
+  try steps.check("build") {
+    try run(["swift", "build", "--package-path", "server", "--build-tests"] + native)
+    products = try productsFolder(of: "server")
+  }
+  try steps.check("await-in-store-write") {
+    try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
+  }
 
   // the checks' tests read their own package alone
   try steps.step("checks-tests", reads: ["server/Gate"]) {
