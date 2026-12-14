@@ -5,6 +5,7 @@ import crashcart.sdk.api.ApiJson
 import crashcart.sdk.api.SendBatch
 import java.net.InetSocketAddress
 import java.util.zip.GZIPInputStream
+import kotlinx.serialization.serializer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -55,7 +56,7 @@ class HttpSenderTest {
         assertEquals(Sent.Stored, sender.send(batch))
         assertEquals("/v1/SendBatch", path)
         assertArrayEquals(
-            ApiJson.encodeToString(SendBatch.Input.serializer(), batch).toByteArray(),
+            ApiJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray(),
             got,
         )
         assertEquals("Bearer key-1", auth)

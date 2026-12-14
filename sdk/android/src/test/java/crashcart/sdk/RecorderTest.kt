@@ -22,6 +22,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Instant
+import kotlinx.serialization.serializer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -327,7 +328,7 @@ class RecorderTest {
     private fun plantBatch(atMs: Long, lines: Int, bytes: Int, letter: Char) {
         val body =
             ApiJson.encodeToString(
-                SendBatch.Input.serializer(),
+                serializer<SendBatch.Input>(),
                 batchOf(launchOf("218"), UUID.randomUUID().toString(), logs = listOf(lineOf(""))),
             )
         val padded =
@@ -462,7 +463,7 @@ class RecorderTest {
         val launch = launchOf("v".repeat(256)).copy(deviceModel = "m".repeat(256))
         val body =
             ApiJson.encodeToString(
-                SendBatch.Input.serializer(),
+                serializer<SendBatch.Input>(),
                 batchOf(launch, exits = listOf(record)),
             )
         assertTrue("${body.length} bytes", body.toByteArray().size <= BATCH_LIMIT_BYTES)

@@ -14,6 +14,7 @@ import java.io.IOException
 import java.util.Locale
 import java.util.UUID
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.serializer
 
 /**
  * The most bytes a batch holds, sent and inflated: crashcart's ingest refuses a longer body, and
@@ -67,7 +68,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         deleteCutWrites(nowMs)
         val left =
             if (currentLaunch.exists()) {
-                this.launch = decodeOrNull(Launch.serializer(), currentLaunch.readText())
+                this.launch = decodeOrNull(serializer<Launch>(), currentLaunch.readText())
                 seal()
             } else {
                 SealResult(sealed = false, unreadableLines = 0)
@@ -75,7 +76,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         this.launch = launch
         writeAtomically(
             currentLaunch,
-            ApiJson.encodeToString(Launch.serializer(), launch).toByteArray(),
+            ApiJson.encodeToString(serializer<Launch>(), launch).toByteArray(),
         )
         openCurrent()
         writeBatch(launchStart = true)
@@ -98,7 +99,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      */
     fun append(log: Log) {
         val o = checkNotNull(out) { "LogQueue.append before open" }
-        val bytes = (ApiJson.encodeToString(Log.serializer(), log) + "\n").toByteArray()
+        val bytes = (ApiJson.encodeToString(serializer<Log>(), log) + "\n").toByteArray()
         o.write(bytes)
         o.flush()
         pendingLines++
@@ -117,7 +118,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         out = null
         // what follows the last newline: "" after a whole line
         val written = if (current.exists()) current.readText().split("\n") else listOf("")
-        val lines = written.dropLast(1).map { decodeOrNull(Log.serializer(), it) }
+        val lines = written.dropLast(1).map { decodeOrNull(serializer<Log>(), it) }
         val logs = lines.filterNotNull()
         val sealing = launch
         val sealed =
@@ -152,7 +153,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 logs = logs,
                 reports = exits.map { Report.androidExit(it) },
             )
-        val body = ApiJson.encodeToString(SendBatch.Input.serializer(), batch).toByteArray()
+        val body = ApiJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
             tooLarge++
             return false
@@ -225,7 +226,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
 
     /** The batch [batch] holds, or null for a file that holds none this SDK reads. */
     fun read(batch: File): SendBatch.Input? =
-        decodeOrNull(SendBatch.Input.serializer(), batch.readText())
+        decodeOrNull(serializer<SendBatch.Input>(), batch.readText())
 
     /** What batches held that were deleted unsent, by kind. */
     data class Dropped(val lines: Int = 0, val exits: Int = 0, val starts: Int = 0) {
