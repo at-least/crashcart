@@ -1,7 +1,8 @@
 import Foundation
 import OneGate
 
-/// What the Makefile's targets run, from the repository's root.
+/// What the Makefile's targets run, from the repository's root: the gate's other commands are matched first, and
+/// what is left asks for a run, `--all` for every step.
 @main struct Gate {
   static func main() {
     #if os(macOS)
@@ -9,21 +10,7 @@ import OneGate
     #else
       let parts = [serverPart, kotlinSDKPart]
     #endif
-    let words = Array(CommandLine.arguments.dropFirst())
-    switch words {
-    case _ where words.first == "test":
-      exit(
-        exitOnError {
-          let asked = try Run.asked(by: Array(words.dropFirst()), gate: "server/Gate")
-          guard asked.rest.isEmpty else {
-            throw Refused(
-              "the gate's test takes no \(asked.rest.joined(separator: " ")): make test, or make test all=1 for every step"
-            )
-          }
-          // two checkouts' runs share the machine's cores and its one Android emulator, crashcart-api34 on port 5580
-          try holdTheGateLock(named: "crashcart")
-          return runGate(parts, repository: ".", run: asked.run)
-        })
+    switch Array(CommandLine.arguments.dropFirst()) {
     case ["format"]:
       exitOnError {
         try rewriteBySwiftFormat(swiftFiles())
@@ -35,9 +22,14 @@ import OneGate
       exitOnError { try releaseSmoke(inDebian: false) }
     case ["release-smoke", "--in-debian"]:
       exitOnError { try releaseSmoke(inDebian: true) }
-    default:
-      say(.failed("gate: want test [--all], format or release-smoke [--in-debian]: make runs each"))
-      exit(2)
+    case let words:
+      exit(
+        exitOnError {
+          let run = try Run.asked(by: words, gate: "server/Gate")
+          // two checkouts' runs share the machine's cores and its one Android emulator, crashcart-api34 on port 5580
+          try holdTheGateLock(named: "crashcart")
+          return runGate(parts, repository: ".", run: run)
+        })
     }
   }
 }
