@@ -18,7 +18,8 @@ public enum UnwritableJournal: Sendable {
 }
 
 /// Starts `crashcart serve` in `folder` with its standard output `journal`, runs `body`, and answers how serve ended:
-/// stopped by the harness after `body`, or by itself before. The port is one the harness found free, as no
+/// stopped by the harness after `body`, or by itself during it; a serve that ends before it answers /health throws
+/// what it said. The port is one the harness found free, as no
 /// `serve: listening` line can be read.
 public func withServer(
   in folder: URL, unwritable journal: UnwritableJournal, _ body: (Server) async throws -> Void
@@ -69,9 +70,12 @@ private func withServer(
       }
       try await Task.sleep(for: .milliseconds(50))
     }
-    if serving.isRunning {
-      try await body(server)
+    guard serving.isRunning else {
+      let said =
+        (try? String(contentsOf: folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
+      throw HarnessError(description: "serve ended before it answered /health, saying: \(said)")
     }
+    try await body(server)
     await serving.stop()
     return await serving.end
   } catch {
@@ -80,7 +84,11 @@ private func withServer(
   }
 }
 
-/// A port of 127.0.0.1 nothing listened on a moment ago.
+/// A port of 127.0.0.1 nothing listened on a moment ago, below the ports the system hands a server that asks for any
+/// (32768 and up on Linux, 49152 and up on macOS): the tests beside this one start such servers all the time, and one
+/// of them took a port found free here before serve bound it.
+private let belowAssignedPorts: ClosedRange<UInt16> = 20000...29999
+
 private func freePort() throws -> UInt16 {
   #if canImport(Glibc)
     let stream = Int32(SOCK_STREAM.rawValue)
@@ -93,13 +101,18 @@ private func freePort() throws -> UInt16 {
   var address = sockaddr_in()
   address.sin_family = sa_family_t(AF_INET)
   address.sin_addr.s_addr = unsafe inet_addr("127.0.0.1")
-  address.sin_port = 0
-  var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-  let bound = withUnsafeMutablePointer(to: &address) { pointer in
-    unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
-      unsafe bind(probe, target, length) == 0 && getsockname(probe, target, &length) == 0
+  let length = socklen_t(MemoryLayout<sockaddr_in>.size)
+  let first = UInt16.random(in: belowAssignedPorts)
+  for port in [first...belowAssignedPorts.upperBound, belowAssignedPorts.lowerBound...first]
+    .joined()
+  {
+    address.sin_port = port.bigEndian
+    let bound = withUnsafeMutablePointer(to: &address) { pointer in
+      unsafe pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { target in
+        unsafe bind(probe, target, length) == 0
+      }
     }
+    if bound { return port }
   }
-  guard bound else { throw HarnessError(description: "no free port on 127.0.0.1") }
-  return UInt16(bigEndian: address.sin_port)
+  throw HarnessError(description: "no free port on 127.0.0.1 in \(belowAssignedPorts)")
 }
