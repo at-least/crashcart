@@ -113,10 +113,10 @@ private func readerFuzz(_ program: String) throws {
   try FileManager.default.createDirectory(atPath: found, withIntermediateDirectories: true)
   var words = [program, "5", seed, "server/testdata", found]
   #if os(Linux)
-    words = ["sh", "-c", #"ulimit -v 4194304 && exec timeout 120 "$@""#, "sh"] + words
+    words = ["sh", "-c", #"ulimit -v 4194304 && exec "$@""#, "sh"] + words
   #endif
   do {
-    try run(words, environment: ["SWIFT_DETERMINISTIC_HASHING": "1"])
+    try run(words, environment: ["SWIFT_DETERMINISTIC_HASHING": "1"], stoppingAfter: 120)
   } catch {
     throw Refused("ReaderFuzz failed with seed \(seed); its input is in \(found) (\(error))")
   }
@@ -135,15 +135,13 @@ private func nativeSwiftTestsPass(package: String) throws {
 /// source of the recorded dSYM fixtures, whose line tables the tests compare; OneRPC's output (*.generated.swift),
 /// written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests; and .claude's, an agent's own files.
 func swiftFiles() throws -> [String] {
-  let files = try answer([
-    "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.swift",
-    ":!server/testdata/*", ":!*.generated.swift", ":!.claude/*",
-  ])
-  .split(separator: "\0").map(String.init)
-  // a file deleted and not yet committed is listed too
-  .filter { FileManager.default.fileExists(atPath: $0) }
-  guard files.contains("Package.swift") else {
-    throw Refused("swift-format would not read Package.swift: git lists \(files.count) Swift files")
+  let listed = try files(under: ["."], endingIn: ".swift", repository: ".").filter {
+    !$0.hasPrefix("server/testdata/") && !$0.hasSuffix(".generated.swift")
+      && !$0.hasPrefix(".claude/")
   }
-  return files
+  guard listed.contains("Package.swift") else {
+    throw Refused(
+      "swift-format would not read Package.swift: git lists \(listed.count) Swift files")
+  }
+  return listed
 }

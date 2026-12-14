@@ -58,11 +58,11 @@
   /// sdk/swift/Schema/v1, in OneRPC's own layout: ktfmt does not read it and detekt reports nothing of it (the shared
   /// detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the schema generates.
   private func kotlinFiles(in folder: String = "\(sdk)/src") throws -> [String] {
-    let files = (FileManager.default.enumerator(atPath: folder)?.allObjects as? [String] ?? [])
-      .filter { $0.hasSuffix(".kt") && !$0.hasSuffix(".generated.kt") }
-      .map { "\(folder)/\($0)" }.sorted()
-    guard !files.isEmpty else { throw Refused("\(folder) holds no Kotlin file") }
-    return files
+    let listed = try files(under: [folder], endingIn: ".kt", repository: ".").filter {
+      !$0.hasSuffix(".generated.kt")
+    }
+    guard !listed.isEmpty else { throw Refused("\(folder) holds no Kotlin file") }
+    return listed
   }
 
   /// detekt 2 in its full analysis, with the classpath and the JDK that give it the types its type-resolving rules read
