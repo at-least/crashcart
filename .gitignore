@@ -1,2 +1,5 @@
 /bin
 .build/
+# Claude Code's own files on this machine (its worktrees, settings): none is the project's, and the gate's record of
+# a tree counts every file git does not ignore
+/.claude/
