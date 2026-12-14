@@ -59,7 +59,7 @@ actor Telegram {
     }
     let body: Data
     do {
-      body = try makeJSONEncoder().encode(Message(chatID: chat, text: text))
+      body = try APIWire.encoder.encode(Message(chatID: chat, text: text))
     } catch {
       preconditionFailure("a number and a string always encode: \(error)")
     }

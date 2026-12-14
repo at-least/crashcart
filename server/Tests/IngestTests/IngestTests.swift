@@ -163,8 +163,8 @@ extension API.SendBatch.Input {
   #expect(try plan(batch).startsSession == false)
 }
 
-/// An installed app sends these words for good: a case renamed in sdk/api/v1 keeps its word as its raw value, or the
-/// batches of every build before it count nothing, lose their lines or are refused.
+/// An installed app sends these words for good: a case renamed in sdk/swift/Schema/v1 keeps its word as its raw value,
+/// or the batches of every build before it count nothing, lose their lines or are refused.
 @Test func theWordsInstalledAppsSendStayAsTheyAre() throws {
   let environments: [API.Environment] = [.debug, .testflight, .production]
   #expect(environments.map(\.rawValue) == ["debug", "testflight", "production"])
@@ -175,9 +175,9 @@ extension API.SendBatch.Input {
   #expect(try plan(batch).lines.map(\.severity) == [.info, .warn, .error, .fatal])
 }
 
-/// The keys every installed app's batch has, no more. This fails when sdk/api/v1 gains a field that is no `T?`: installed
-/// apps do not send it, so each of their batches would be answered 400 and deleted. Write the field `T?`; never add its
-/// key here.
+/// The keys every installed app's batch has, no more. This fails when sdk/swift/Schema/v1 gains a field that is no
+/// `T?`: installed apps do not send it, so each of their batches would be answered 400 and deleted. Write the field
+/// `T?`; never add its key here.
 @Test func aBatchOfTheKeysInstalledAppsSendIsStillTaken() throws {
   let sent = #"""
     {"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",
@@ -199,8 +199,8 @@ extension API.SendBatch.Input {
   #expect(try plan(batch).launch.appBinaries == ["Shop"])
 }
 
-/// A severity added to sdk/api/v1 alone compiles, and its lines would be dropped as unreadable: Domain's Severity takes
-/// it too.
+/// A severity added to sdk/swift/Schema/v1 alone compiles, and its lines would be dropped as unreadable: Domain's
+/// Severity takes it too.
 @Test func aLineOfEverySeverityTheAPINamesIsKept() throws {
   var batch = iosBatch()
   batch.logs = API.LogSeverity.known.map {

@@ -1,4 +1,5 @@
 import CrashcartWire
+import CrashcartWireServer
 import Domain
 import Foundation
 import Hummingbird
@@ -39,7 +40,7 @@ struct APIError: Error {
     APIError(status: .badRequest, code: code, detail: detail, parameter: name)
   }
 
-  /// The one error shape, sdk/api/v1's `ErrorBody`, which the SDKs' generated client reads.
+  /// The one error shape, sdk/swift/Schema/v1's `ErrorBody`, which the SDKs' generated client reads.
   var errorBody: API.ErrorBody {
     API.ErrorBody(errors: [
       API.ErrorEntry(
@@ -65,7 +66,7 @@ struct APIError: Error {
 /// shown, whichever field carries it.
 func encoded(_ value: some Encodable) -> Data {
   do {
-    return shownJSON(try makeJSONEncoder().encode(value))
+    return shownJSON(try APIWire.encoder.encode(value))
   } catch {
     preconditionFailure("an answer of plain values always encodes: \(error)")
   }

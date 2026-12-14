@@ -1,5 +1,6 @@
-// The API the SDKs send to: OneRPC reads this folder as syntax and writes CrashcartWire's API.generated.swift, the
-// server's handlers and the Android SDK's Api.generated.kt from it (server/Gate's GenerateAPI). No target compiles it.
+// The API the SDKs send to: OneRPC reads this folder as syntax and writes CrashcartWire's API.generated.swift,
+// CrashcartWireServer's API.server.generated.swift and the Android SDK's Api.generated.kt from it (server/Gate's
+// GenerateAPI). No target compiles it.
 // A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
 import Foundation
 

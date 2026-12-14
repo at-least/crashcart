@@ -1,4 +1,5 @@
 import CrashcartWire
+import CrashcartWireServer
 import Domain
 import Foundation
 import Hummingbird
@@ -29,7 +30,7 @@ actor OldFormatRefusals {
   }
 }
 
-/// The route of sdk/api/v1's one method, which the SDKs send every batch with: the path OneRPC gives it.
+/// The route of sdk/swift/Schema/v1's one method, which the SDKs send every batch with: the path OneRPC gives it.
 let sendBatchPath = "/" + API.pathPrefix + "SendBatch"
 
 extension Routes {
@@ -82,7 +83,7 @@ extension Routes {
       let body = try await readBatch(request)
       let answer = await apiAnswer(
         verb: request.method.rawValue, path: request.uri.path, body: body,
-        signedIn: BatchHandler(routes: self, time: time)
+        signedOut: NoSignedOutMethod(), signedIn: BatchHandler(routes: self, time: time)
       ) { call throws(BatchFailure) in await call(project) }
       switch answer.outcome {
       case .output:
@@ -136,6 +137,11 @@ extension Routes {
         detail: "Content-Encoding \(other) is not taken: send gzip or a plain body")
     }
   }
+}
+
+/// The API has no signed-out method: every batch is sent with its project's key.
+struct NoSignedOutMethod: APISignedOutHandler {
+  typealias Failure = BatchFailure
 }
 
 /// `SendBatch`'s handler: the batch planned, stored in one transaction, and said in the journal.

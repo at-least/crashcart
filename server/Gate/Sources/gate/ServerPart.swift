@@ -6,8 +6,8 @@ import GateRun
 private let native = ["--build-system", "native"]
 
 /// The Swift server's part, on lab (swift.org's toolchain) or the mini: swift-format, ShellCheck (on lab
-/// alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets, the CrashcartWire it takes from
-/// sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
+/// alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
+/// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
 /// Store.write refused. Its test steps: the checks' own tests, the server's, and ReaderFuzz.
 let serverPart = Part(
@@ -68,7 +68,10 @@ private func runGateChecks() throws {
     let input = "\(folder)/manifest.json"
     try manifest.write(toFile: input, atomically: false, encoding: .utf8)
     let end = try Running(
-      [checks, "CrashcartWire=sdk/swift/Sources/CrashcartWire"], input: input
+      [
+        checks, "CrashcartWire=sdk/swift/Sources/CrashcartWire",
+        "CrashcartWireServer=sdk/swift/Sources/CrashcartWireServer",
+      ], input: input
     ).wait()
     guard end == .exited(0) else { throw Refused("RunGateChecks ended with \(end)") }
   }

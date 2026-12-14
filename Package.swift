@@ -2,8 +2,9 @@
 import PackageDescription
 
 // The package an app takes by this repository's git URL at a tag (SwiftPM reads a package at
-// the repository's root only): the targets of sdk/swift/Package.swift, built from the same
-// sources, with CrashcartSDK its one product. sdk/swift's package holds the tests (`swift test` there).
+// the repository's root only): sdk/swift/Package.swift's CrashcartWire and CrashcartSDK, built from the same
+// sources, with CrashcartSDK its one product. sdk/swift's package also holds the server's CrashcartWireServer, which
+// no app needs, and the tests (`swift test` there).
 
 // the language features sdk/swift/Package.swift builds the SDK with, so the same sources compile alike here; the
 // app's own settings decide its warnings

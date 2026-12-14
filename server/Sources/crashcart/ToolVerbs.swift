@@ -34,7 +34,7 @@ func runTool(_ tool: Tool, _ arguments: [String], settings: Settings) async -> I
   var body: Data?
   if tool.method == .post {
     do {
-      body = try makeJSONEncoder().encode(given)
+      body = try APIWire.encoder.encode(given)
     } catch {
       preconditionFailure("an object of strings always encodes: \(error)")
     }

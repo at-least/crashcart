@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 func json(_ value: some Encodable) throws -> String {
-  String(decoding: try makeJSONEncoder().encode(value), as: UTF8.self)
+  String(decoding: try APIWire.encoder.encode(value), as: UTF8.self)
 }
 
 let sha = CommitSHA(rawValue: "4c17d73f")
@@ -38,7 +38,7 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
     .dismissed(reason: "a test device", by: token, at: at),
   ]
   let read = try JSONDecoder().decode(
-    [FindingState].self, from: try makeJSONEncoder().encode(states))
+    [FindingState].self, from: try APIWire.encoder.encode(states))
   #expect(read == states)
 }
 

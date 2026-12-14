@@ -60,7 +60,7 @@ func makeBatch(
   let launch = API.Launch(
     installID: install.uuidString.lowercased(), version: version, build: build,
     environment: environment, osVersion: "14", deviceModel: "Pixel 8", platform: platform)
-  return try makeJSONEncoder().encode(
+  return try APIWire.encoder.encode(
     API.SendBatch.Input(
       batchID: batchID.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
       reports: exits.map { .androidExit($0) }

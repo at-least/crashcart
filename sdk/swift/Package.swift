@@ -19,11 +19,15 @@ let package = Package(
     .library(name: "CrashcartSDK", targets: ["CrashcartSDK"]),
     // the batch's types, which the server takes by path (server/Package.swift)
     .library(name: "CrashcartWire", targets: ["CrashcartWire"]),
+    // the server's side of the API, OneRPC's handler protocols and apiAnswer: the server's HTTP target alone takes it,
+    // and the root Package.swift an app takes leaves it out
+    .library(name: "CrashcartWireServer", targets: ["CrashcartWireServer"]),
   ],
-  // no dependencies, as the root Package.swift an app takes has none: these are the same sources
+  // no dependencies, as the root Package.swift an app takes has none: its two targets are built from the same sources
   targets: [
     .target(name: "CrashcartWire", swiftSettings: strict),
     .target(name: "CrashcartSDK", dependencies: ["CrashcartWire"], swiftSettings: strict),
+    .target(name: "CrashcartWireServer", dependencies: ["CrashcartWire"], swiftSettings: strict),
     .testTarget(
       name: "CrashcartSDKTests", dependencies: ["CrashcartSDK", "CrashcartWire"],
       swiftSettings: strict),

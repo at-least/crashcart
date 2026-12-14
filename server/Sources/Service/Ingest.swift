@@ -71,7 +71,7 @@ extension Service {
         try tx.keepInstall(plan.installID, project: project, day: today)
         if let times = plan.lineTimes {
           let key = BlobKey.dated(.lines, project: project, at: now, name: plan.batchID)
-          try blobs.write(try makeJSONEncoder().encode(plan.lines), to: key)
+          try blobs.write(try APIWire.encoder.encode(plan.lines), to: key)
           try tx.insertLines(
             project: project, release: release, install: plan.installID,
             from: times.lowerBound, to: times.upperBound, receivedAt: now, blobKey: key.rawValue)

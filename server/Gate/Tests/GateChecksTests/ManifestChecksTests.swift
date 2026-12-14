@@ -33,7 +33,8 @@ func messages(_ targets: [Target]) -> [String] {
     Target(name: "Store", type: .regular, dependencies: [.product("OneDB")]),
     Target(name: "StoreTests", type: .test, dependencies: [.product("OneDB")]),
     Target(
-      name: "HTTP", type: .regular, dependencies: [.product("Hummingbird"), .byName("NIOCore")]),
+      name: "HTTP", type: .regular,
+      dependencies: [.product("Hummingbird"), .byName("NIOCore"), .product("CrashcartWireServer")]),
     Target(
       name: "Outbound", type: .regular,
       dependencies: [.product("AsyncHTTPClient"), .product("NIOHTTP1")]),
@@ -45,6 +46,7 @@ func messages(_ targets: [Target]) -> [String] {
     Target(name: "Worker", type: .regular, dependencies: [.product("AsyncHTTPClient")]),
     Target(name: "Service", type: .regular, dependencies: [.product("NIOCore")]),
     Target(name: "AcceptanceTests", type: .test, dependencies: [.product("AsyncHTTPClient")]),
+    Target(name: "Worker", type: .regular, dependencies: [.product("CrashcartWireServer")]),
   ]
   #expect(
     messages(others) == [
@@ -60,6 +62,8 @@ func messages(_ targets: [Target]) -> [String] {
         + "may import AsyncHTTPClient, so call Outbound's functions",
       "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests takes only "
         + "CrashcartHarness and CrashcartSDK and CrashcartWire, and goes in through HTTP and the CLI",
+      "remove \"CrashcartWireServer\" from Worker's dependencies in Package.swift: only HTTP may import "
+        + "CrashcartWireServer, the API's apiAnswer and handler protocols, so call HTTP's functions",
     ])
 }
 

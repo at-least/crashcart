@@ -27,7 +27,7 @@ public enum Role {
     "https://github.com/apple/swift-crypto.git",
     "https://github.com/apple/swift-protobuf.git", "https://github.com/apple/swift-log.git",
   ]
-  /// The one package server/Package.swift takes by path: the Swift SDK's, for CrashcartWire.
+  /// The one package server/Package.swift takes by path: the Swift SDK's, for CrashcartWire and CrashcartWireServer.
   public static let serverPackageFolder = "/sdk/swift"
   /// The targets written in C, which no Swift setting holds.
   static let cTargets: Set<String> = ["CVersion"]
@@ -45,7 +45,7 @@ public enum Role {
 
 /// A package only its own targets may import, and those targets' tests.
 public enum Library: Sendable {
-  case database, httpServer, httpClient, nio
+  case database, httpServer, httpClient, nio, apiServer
 
   /// The library a module or product of that name belongs to, if any.
   public init?(module: String) {
@@ -57,6 +57,8 @@ public enum Library: Sendable {
       self = .nio
     } else if module == "AsyncHTTPClient" {
       self = .httpClient
+    } else if module == "CrashcartWireServer" {
+      self = .apiServer
     } else {
       return nil
     }
@@ -74,6 +76,7 @@ public enum Library: Sendable {
     case .httpClient: [Role.outbound]
     // what Hummingbird and AsyncHTTPClient answer with: a file that reads a member of NIO's types imports NIO
     case .nio: [Role.http, Role.outbound]
+    case .apiServer: [Role.http]
     }
   }
 
@@ -83,6 +86,7 @@ public enum Library: Sendable {
     case .httpServer: "Hummingbird and HTTPTypes"
     case .httpClient: "AsyncHTTPClient"
     case .nio: "NIO"
+    case .apiServer: "CrashcartWireServer, the API's apiAnswer and handler protocols"
     }
   }
 

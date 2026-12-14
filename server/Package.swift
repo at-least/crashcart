@@ -22,7 +22,8 @@ let package = Package(
   dependencies: [
     // zstd's own package, built from its C source on every platform, so no system libzstd is needed
     .package(url: "https://github.com/facebook/zstd.git", exact: "1.5.7"),
-    // CrashcartWire, the batch's types, compiled by the Swift SDK and the server alike
+    // CrashcartWire, the batch's types, compiled by the Swift SDK and the server alike, and CrashcartWireServer, the
+    // API's handler side, which HTTP alone takes
     .package(path: "../sdk/swift"),
     // the owner's SQLite package, which carries SQLite itself; only Store and its tests import it
     .package(url: "https://github.com/at-least/OneDB.git", exact: "0.12.0"),
@@ -122,6 +123,7 @@ let package = Package(
         "CZlib",
         .product(name: "Logging", package: "swift-log"),
         .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "CrashcartWireServer", package: "swift"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Hummingbird", package: "hummingbird"),
         .product(name: "NIOCore", package: "swift-nio"),

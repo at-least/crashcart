@@ -110,7 +110,7 @@ Every subject is verified by a deploy, so no finding verifies itself.
 
 SQLite through OneDB, which carries its own SQLite. A row's columns are read by name into the type the place asks for,
 an id, a time or a plain enum by its raw value (`SQLiteRow.raw`, which refuses a value the type does not hold) and any
-other value of ours by its Codable JSON (`SQLiteRow.json`; written through `makeJSONEncoder()`, declared `JSONTEXT`, so
+other value of ours by its Codable JSON (`SQLiteRow.json`; written through `APIWire.encoder`, declared `JSONTEXT`, so
 hazard 7's test tells it from text). Times are `Timestamp`, Int64 microseconds, so a nanosecond `Date` never meets a
 microsecond column. The schema is version 1, its statements in Schema.swift run in one write with
 `PRAGMA user_version = 1`, by `init` alone; every other command refuses a file of another version, 0 being a file
@@ -219,17 +219,18 @@ payload on iOS and an exit record on Android. A `warn` line also says the lines 
 last line cut by a kill, a launch file it cannot decode). An iOS executable linked without an LC_UUID ends the app at `start`, as an Info.plist without
 a version or a build does: no dSYM could be found for its frames.
 
-- **One source.** The API is a OneRPC schema, sdk/api/v1/Batches.swift, plain Swift no target compiles: `SendBatch`'s
-  input and output, the types its fields hold, and the error shape (`ErrorBody`). server/Gate's GenerateAPI writes
-  from it, with OneRPC at an exact tag, `API.generated.swift` in CrashcartWire (the types and the client the Swift
-  SDK calls; a target of sdk/swift/Package.swift and of the root Package.swift, so the SDK still takes nothing from
-  outside, and the server takes sdk/swift by path for it), the server's `API.server.generated.swift` in HTTP
-  (`apiAnswer` and the handler protocol, so a method the server does not handle does not compile), and the Android
-  SDK's `Api.generated.kt` (kotlinx.serialization types and the client, each `internal`, so an app that takes the SDK
-  can name none of them). GenerateAPITests, in the gate's tests, fails
-  while a generated file differs from what the schema generates. The wire format (JSON names, a missing or null key
-  refused unless its field is `T?`, numbers, times) is OneRPC's and is tested in OneRPC on every shape it writes: no
-  test here holds it, and no coder of it is written here.
+- **One source.** The API is a OneRPC schema, sdk/swift/Schema/v1/Batches.swift, plain Swift no target compiles:
+  `SendBatch`'s input and output, the types its fields hold, and the error shape (`ErrorBody`). server/Gate's
+  GenerateAPI writes from it, with OneRPC at an exact tag and sdk/swift the root its paths follow from,
+  `API.generated.swift` in CrashcartWire (the types and the client the Swift SDK calls; a target of
+  sdk/swift/Package.swift and of the root Package.swift, so the SDK still takes nothing from outside, and the server
+  takes sdk/swift by path for it), the server's `API.server.generated.swift` in CrashcartWireServer (`apiAnswer` and
+  the handler protocols, so a method the server does not handle does not compile; a target of sdk/swift/Package.swift
+  alone, which HTTP alone takes, as no app needs it), and the Android SDK's `Api.generated.kt` (kotlinx.serialization
+  types and the client, each `internal`, so an app that takes the SDK can name none of them). GenerateAPITests, in the
+  gate's tests, fails while a generated file differs from what the schema generates. The wire format (JSON names, a
+  missing or null key refused unless its field is `T?`, numbers, times) is OneRPC's and is tested in OneRPC on every
+  shape it writes: no test here holds it, and no coder of it is written here.
 - **The batch.** `batchID` and the launch's `installID` are lowercase UUIDs; `launch` holds `version` and `build` (two
   fields), `environment`, `osVersion`, `deviceModel`, and `platform`, which is `ios` or `android` with what that
   platform's builds alone have; `logs` is the lines, and `reports` what the platform kept of a process's end or a hang,
@@ -238,8 +239,8 @@ a version or a build does: no dSYM could be found for its frames.
   is no base64 or a number of its past Android's 32 bits, each naming its field's path; it skips a line of a severity
   it does not know, counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key it does
   not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a refusal. A
-  batch without a field sdk/api/v1 does not write `T?`, or of a platform or a report of no known kind, is a 400 too,
-  OneRPC's, which names the field.
+  batch without a field sdk/swift/Schema/v1 does not write `T?`, or of a platform or a report of no known kind, is a 400
+  too, OneRPC's, which names the field.
 - **The answer** to a stored batch, now or before, is 200 and its `batchID`. An SDK takes nothing else for stored: a 200
   without it is the answer of something in front of crashcart (Caddy gives an empty one where no route matches), which
   stored nothing, and the batch waits as after a 5xx. Deleting it would lose every report while one line of the
@@ -761,10 +762,10 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 1. **Map order.** Rows inserted, lines printed or keys encoded in a dictionary's order differ between runs; Swift's
    `Dictionary` order is seeded per process. An accumulator that is written, printed or encoded is an
    `OrderedDictionary` (swift-collections) or an array sorted by a named key. Every `JSONEncoder` comes from one
-   factory that sets `.sortedKeys`, CrashcartWire's `makeJSONEncoder()`. A `Set`'s order is seeded the same way. Held
+   factory that sets `.sortedKeys`, CrashcartWire's generated `APIWire.encoder`. A `Set`'s order is seeded the same way. Held
    by the gate (a swift-syntax check refuses a `Dictionary` type or an inferred dictionary literal under Sources/, and a
    `Set` type or a `Set(…)` not sorted where it is made (`Set(x).sorted()`, `Array(Set(x)).sorted()`), except a lookup
-   marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the factory) and by a test
+   marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the generated file) and by a test
    that produces each golden output (brief, answers, row ids) in two processes and compares them.
 2. **A write outside a transaction.** Only the `Store` target and its tests import OneDB. Its write functions take a `WriteTx`, which
    only `Store.write { tx in … }` makes (one OneDB write transaction); reads get a `ReadTx` from `Store.read`. Held by
@@ -909,11 +910,11 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   committed.
 - **Unit tests** of the decision targets take values and no database. `Store` tests write a SQLite file of their own.
   The readers' tests read the recorded answers of the platforms' tools under server/testdata.
-- **The API**: GenerateAPITests holds the generated files to sdk/api/v1's schema, and OneRPC's own tests hold its wire
-  format on Linux's and Apple's Foundation and in Kotlin; `Ingest.plan`'s unit tests hold what ingest refuses, skips
-  and counts; AcceptanceTests on the mini (the SDK is Apple's alone) runs the Swift SDK's real queue and sender against a
-  harness server of its own: what it stores, what it refuses, and the recorded iPhone payload passed through the
-  subscriber's path, a new error whose brief names the frames of the fixture dSYM.
+- **The API**: GenerateAPITests holds the generated files to sdk/swift/Schema/v1's schema, and OneRPC's own tests hold
+  its wire format on Linux's and Apple's Foundation and in Kotlin; `Ingest.plan`'s unit tests hold what ingest refuses,
+  skips and counts; AcceptanceTests on the mini (the SDK is Apple's alone) runs the Swift SDK's real queue and sender
+  against a harness server of its own: what it stores, what it refuses, and the recorded iPhone payload passed through
+  the subscriber's path, a new error whose brief names the frames of the fixture dSYM.
 - **The person's reading**: the `attention` tool through the CLI and MCP (AcceptanceTests), its notices decided from
   values (FindingsTests). No page is served, so no test opens a browser, and every test of the server is Swift.
 - **Android end to end** on lab's emulator (API 34, e2e/android, started by its emulator.sh), AcceptanceTests'
@@ -973,9 +974,9 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   - No build file (a Package.swift, Package.resolved, .gradle file) names Sentry.
   - The Android SDK takes kotlinx-serialization-json and its two plugins alone; the root Package.swift and
     sdk/swift/Package.swift name no package and the targets CrashcartWire and CrashcartSDK, the second depending on
-    the first alone; server/Gate/Package.swift takes swift-syntax and OneRPC alone. The packages server/Package.swift names
-    are held by the manifest check against the list of section 10, by URL (its direct ones: what they bring is
-    theirs).
+    the first alone, and sdk/swift/Package.swift also CrashcartWireServer, depending on CrashcartWire alone;
+    server/Gate/Package.swift takes swift-syntax and OneRPC alone. The packages server/Package.swift names are held by
+    the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
     error and fatal; and the Android SDK's cap on a batch is CrashcartWire's, which the Swift SDK and ingest read.
@@ -1037,9 +1038,9 @@ What the server or an SDK needs is taken in this order:
    refuses one in a declaration Outbound exports.
 4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
 5. The API between the SDKs and the server is the owner's OneRPC (github.com/newlix/OneRPC, at an exact tag, in
-   server/Gate alone): both sides' types and calls are generated from one schema, sdk/api/v1, so neither side's code can
-   drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and 2
-   take.
+   server/Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
+   code can drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and
+   2 take.
 6. SQLite is the owner's OneDB (github.com/at-least/OneDB, at an exact tag): SQLite's own interface is C, and OneDB holds
    by the compiler what this server asks of storage (no statement outside a transaction, no `await` while the writer is
    held, no value joined into a SQL literal as text; its one way round, `SQL(trusted:)`, the gate refuses), stops a read at its time limit, and carries SQLite itself, so the binary
@@ -1085,11 +1086,11 @@ What the server or an SDK needs is taken in this order:
    dependencies (the decision and acceptance targets', OneDB in Store alone, Hummingbird in HTTP alone, NIO in HTTP and
    Outbound, AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
    Depends on 1. Tests: a planted case of each check is refused.
-7. **The API.** sdk/api/v1's OneRPC schema and server/Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
-   package alone), writing CrashcartWire's `API.generated.swift`, HTTP's `API.server.generated.swift` and the Android
-   SDK's `Api.generated.kt`; `Domain` (Timestamp, the ids, `FindingSubject`, `FindingState`, `Verdict`, `Refusal`,
-   `PersonReason`, `Line`) in server/. Tests: `theGeneratedFilesAreWhatTheSchemaGenerates`; the stored JSON of a
-   finding's subject and state.
+7. **The API.** sdk/swift/Schema/v1's OneRPC schema and server/Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
+   package alone), writing CrashcartWire's `API.generated.swift`, CrashcartWireServer's `API.server.generated.swift` and
+   the Android SDK's `Api.generated.kt`; `Domain` (Timestamp, the ids, `FindingSubject`, `FindingState`, `Verdict`,
+   `Refusal`, `PersonReason`, `Line`) in server/. Tests: `theGeneratedFilesAreWhatTheSchemaGenerates`; the stored JSON
+   of a finding's subject and state.
 8. **Storage.** OneDB, the schema of section 4, `Store` (the only target importing OneDB, `WriteTx` and `ReadTx`),
    `Blobs` (temporary file and rename, dated keys). Depends on 6, 7. Tests: Store tests on SQLite files of their own;
    the TEXT-column allow-list; the planted `await` inside `Store.write` fails to build;
@@ -1223,11 +1224,12 @@ What the server or an SDK needs is taken in this order:
       CI and agents take new keys and tokens, and apps send only `SendBatch` from their next build.
     - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
       installed for years: GenerateAPI calls OneRPC's `release`, as a step of `make` that tagging the SDK runs, and the
-      API.released.txt it writes into sdk/api/v1 is committed; and `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes,
-      as `generate` then refuses every field added to a released method, a `T?` too. From then on a new kind of
-      report is a case more of `Report`, its server deployed before the SDK that sends it (an older server answers the
-      case 400, and the SDK deletes the batch), and any other change is a method of another name or a `v2` beside `v1`.
-      Until then the schema changes freely, a field added to a batch as `T?`.
+      API.released.txt it writes into sdk/swift/Schema/v1 is committed; and
+      `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes, as `generate` then refuses every field added to a released
+      method, a `T?` too. From then on a new kind of report is a case more of `Report`, its server deployed before the
+      SDK that sends it (an older server answers the case 400, and the SDK deletes the batch), and any other change is a
+      method of another name or a `v2` beside `v1`. Until then the schema changes freely, a field added to a batch as
+      `T?`.
     - Tests: `theRunbooksQueriesRunOnADatabaseTheServerMade` (every `sql` block of RUNBOOK.md, run with the sqlite3
       CLI on a database made through the entry points; skipped where the CLI is not installed).
     - A week after it: Android's sessions (launches) are compared per release against its exit records, which every

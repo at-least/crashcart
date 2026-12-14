@@ -160,7 +160,7 @@ curl -X POST https://crashcart.example.com/v1/SendBatch \
 
 It answers 200 and `{"batchID":"<the batch's>"}`; a 200 without it is Caddy's, not crashcart's: its route to
 127.0.0.1:9003 is missing (step 4). `at` or `pid` must differ from an earlier check's (a report is stored once), as must
-`batchID`. The body is sdk/api/v1's `SendBatch` input: a key left out is answered 400, unless its field is
+`batchID`. The body is sdk/swift/Schema/v1's `SendBatch` input: a key left out is answered 400, unless its field is
 written `T?` there. Then:
 
 ```sql

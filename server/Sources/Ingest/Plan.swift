@@ -178,7 +178,7 @@ private func planExit(_ exit: AndroidExit, installID: String, launchRelease: Rel
   }
   let body: Data
   do {
-    body = try makeJSONEncoder().encode(exit)
+    body = try APIWire.encoder.encode(exit)
   } catch {
     preconditionFailure("an exit record always encodes, its fields plain values: \(error)")
   }

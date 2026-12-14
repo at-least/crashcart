@@ -18,9 +18,9 @@ final class LogQueue {
   private let cap: Int
   private let current: URL
   private let currentLaunch: URL
-  /// The generated client's encoding (API.generated.swift's `body`: keys sorted, `/` bare), so a batch is held to the
-  /// cap as the bytes `sendBatch` sends, which encodes it again.
-  private let encoder = makeJSONEncoder()
+  /// The generated client's own encoder (keys sorted, `/` bare), so a batch is held to the cap as the bytes
+  /// `sendBatch` sends, which encodes it again.
+  private let encoder = APIWire.encoder
   private var out: FileHandle?
   private var launch: API.Launch?
   private(set) var pendingLines = 0

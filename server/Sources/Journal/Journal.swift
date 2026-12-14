@@ -137,7 +137,7 @@ struct Stamped<Event: Encodable>: Encodable {
 private func write(_ line: some Encodable) {
   let bytes: Data
   do {
-    bytes = try makeJSONEncoder().encode(line) + [UInt8(ascii: "\n")]
+    bytes = try APIWire.encoder.encode(line) + [UInt8(ascii: "\n")]
   } catch {
     FileHandle.standardError.write(Data("journal: a line did not encode: \(error)\n".utf8))
     return

@@ -251,14 +251,14 @@ private let sdkManifest = """
   """
 
 @Test func theSwiftSDKTakesNoPackage() {
-  #expect(swiftSDKManifest(sdkManifest, path: "Package.swift") == [])
+  #expect(swiftSDKManifest(sdkManifest, .root) == [])
   let withPackage = sdkManifest.replacing(
     "  targets: [",
     with:
       "  dependencies: [\n    .package(url: \"https://example.com/lib.git\", from: \"1.0.0\")\n  ],\n  targets: ["
   )
   #expect(
-    swiftSDKManifest(withPackage, path: "Package.swift") == [
+    swiftSDKManifest(withPackage, .root) == [
       Finding(
         place: "Package.swift:7",
         message:
@@ -269,19 +269,19 @@ private let sdkManifest = """
   let spelledOut = withPackage.replacing(
     "    .package(url:", with: "    Package.Dependency.package(url:")
   #expect(spelledOut != withPackage)
-  #expect(swiftSDKManifest(spelledOut, path: "Package.swift").map(\.place) == ["Package.swift:7"])
+  #expect(swiftSDKManifest(spelledOut, .root).map(\.place) == ["Package.swift:7"])
   // an empty list of dependencies is none
   let empty = sdkManifest.replacing(
     "path: \"sdk/swift/Sources/CrashcartWire\"", with: "dependencies: []")
   #expect(empty != sdkManifest)
-  #expect(swiftSDKManifest(empty, path: "Package.swift") == [])
+  #expect(swiftSDKManifest(empty, .root) == [])
 }
 
 @Test func theSwiftSDKsTargetsAreTheWireAndTheSDK() {
   let third = sdkManifest.replacing(
     "    .testTarget(", with: "    .target(name: \"Extras\"),\n    .testTarget(")
   #expect(
-    swiftSDKManifest(third, path: "Package.swift").map(\.message) == [
+    swiftSDKManifest(third, .root).map(\.message) == [
       "has the library targets [\"CrashcartWire\", \"CrashcartSDK\", \"Extras\"], want CrashcartWire then "
         + "CrashcartSDK alone: the batch's types, which the server takes too, and the SDK"
     ])
@@ -289,20 +289,43 @@ private let sdkManifest = """
     "dependencies: [\"CrashcartWire\"]),",
     with: "dependencies: [\"CrashcartWire\", .product(name: \"Lib\", package: \"lib\")]),")
   #expect(
-    swiftSDKManifest(product, path: "Package.swift").map(\.message) == [
+    swiftSDKManifest(product, .root).map(\.message) == [
       "CrashcartSDK depends on [\"CrashcartWire\", \"<not a string literal>\"], want nothing but "
         + "\"CrashcartWire\": an app gets the SDK with no dependency"
     ])
   let wireDepends = sdkManifest.replacing(
     "path: \"sdk/swift/Sources/CrashcartWire\"", with: "dependencies: [\"Other\"]")
-  #expect(swiftSDKManifest(wireDepends, path: "Package.swift").map(\.place) == ["Package.swift"])
+  #expect(swiftSDKManifest(wireDepends, .root).map(\.place) == ["Package.swift"])
+}
+
+/// sdk/swift/Package.swift's manifest: the root's targets and the server's side of the API.
+private let withServer = sdkManifest.replacing(
+  "    .testTarget(",
+  with:
+    "    .target(name: \"CrashcartWireServer\", dependencies: [\"CrashcartWire\"]),\n    .testTarget("
+)
+
+@Test func theServersSideOfTheAPIIsInTheSDKsOwnPackageAlone() {
+  #expect(withServer != sdkManifest)
+  #expect(swiftSDKManifest(withServer, .sdk) == [])
+  #expect(
+    swiftSDKManifest(sdkManifest, .sdk).map(\.message) == [
+      "has the library targets [\"CrashcartWire\", \"CrashcartSDK\"], want CrashcartWire, CrashcartSDK "
+        + "then CrashcartWireServer alone: the batch's types, which the server takes too, the SDK, and the "
+        + "server's side of the API, which OneRPC writes beside the types"
+    ])
+  #expect(
+    swiftSDKManifest(withServer, .root).map(\.message) == [
+      "has the library targets [\"CrashcartWire\", \"CrashcartSDK\", \"CrashcartWireServer\"], want "
+        + "CrashcartWire then CrashcartSDK alone: the batch's types, which the server takes too, and the SDK"
+    ])
 }
 
 @Test func theSDKsBuildFilesAreRead() {
   let files = [
     RepositoryFile(path: "sdk/android/build.gradle", text: gradle),
     RepositoryFile(path: "Package.swift", text: sdkManifest),
-    RepositoryFile(path: "sdk/swift/Package.swift", text: sdkManifest),
+    RepositoryFile(path: "sdk/swift/Package.swift", text: withServer),
   ]
   #expect(sdkDependencies(files) == [])
   #expect(

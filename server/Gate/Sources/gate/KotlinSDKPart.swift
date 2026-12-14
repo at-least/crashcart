@@ -3,6 +3,8 @@
   import GateRun
 
   private let sdk = "sdk/android"
+  /// crashcart's own detekt rules, given after the shared ones, when it has any.
+  private let localDetekt = "\(sdk)/detekt-local.yml"
 
   /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME): ktfmt in the Kotlin coding conventions' style
   /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml, the
@@ -18,9 +20,11 @@
       throw Refused("ktfmt would change the files above: make format rewrites them")
     }
     try refuseADetektConfigurationOtherThan(
-      shared: sharedDetektConfiguration, project: "\(sdk)/detekt.yml")
+      shared: NSHomeDirectory() + "/.config/detekt/detekt.yml",
+      project: "\(sdk)/detekt.yml")
     let detekt = try Detekt()
-    try run(detekt.words(for: "\(sdk)/src"))
+    let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
+    try run(detekt.words(for: "\(sdk)/src", local: local))
     try aPlantedPrintlnIsReported(by: detekt)
     // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
     let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
@@ -76,9 +80,9 @@
   /// be resolved in the app's build.
   private struct Ktfmt {
     private let jar: String
-    /// A *.generated.kt file is OneRPC's output, from sdk/api/v1, in OneRPC's own layout: ktfmt does not read it and
-    /// detekt reports nothing of it (the shared detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds
-    /// it to what the schema generates.
+    /// A *.generated.kt file is OneRPC's output, from sdk/swift/Schema/v1, in OneRPC's own layout: ktfmt does not read
+    /// it and detekt reports nothing of it (the shared detekt.yml), as OneRPC's tests hold its code and
+    /// GenerateAPITests holds it to what the schema generates.
     private let files: [String]
 
     init() throws {
@@ -148,11 +152,9 @@
         .joined(separator: ":")
     }
 
-    /// The command that reads `source`, with the project's own rules after the shared ones when it has any.
-    func words(for source: String) -> [String] {
-      let local = "\(sdk)/detekt-local.yml"
-      let configs =
-        ["\(sdk)/detekt.yml"] + (FileManager.default.fileExists(atPath: local) ? [local] : [])
+    /// The command that reads `source`, with the rules of `local` after the shared ones.
+    func words(for source: String, local: String?) -> [String] {
+      let configs = ["\(sdk)/detekt.yml"] + (local.map { [$0] } ?? [])
       return [
         "java", "-jar", jar, "--input", source, "--config", configs.joined(separator: ","),
         "--build-upon-default-config", "--classpath", classpath, "--jvm-target", "17",
@@ -161,20 +163,30 @@
   }
 
   /// The failure the classpath guards against is silence, so a println planted in a copy of the sources must still be
-  /// reported.
+  /// reported; and a planted detekt-local.yml that turns its rule off must silence it, so a project's own file is read
+  /// and its rules win over the shared ones.
   private func aPlantedPrintlnIsReported(by detekt: Detekt) throws {
     try inFolder { folder in
       let copy = "\(folder)/src"
       try FileManager.default.copyItem(atPath: "\(sdk)/src", toPath: copy)
       try "package crashcart.sdk\n\ninternal fun gatePlant() {\n    println(\"plant\")\n}\n".write(
         toFile: "\(copy)/main/java/crashcart/sdk/GatePlant.kt", atomically: false, encoding: .utf8)
-      let planted = try attempt(detekt.words(for: copy))
+      let planted = try attempt(detekt.words(for: copy, local: nil))
       guard planted.end != .exited(0),
         planted.text.contains(/GatePlant\.kt:4:5: .*\[ForbiddenMethodCall\]/)
       else {
         throw Refused(
           "detekt did not report the planted println, so its type-resolving rules are silent:\n\(planted.text)"
         )
+      }
+      let local = "\(folder)/detekt-local.yml"
+      try "style:\n  ForbiddenMethodCall:\n    active: false\n".write(
+        toFile: local, atomically: false, encoding: .utf8)
+      let overridden = try attempt(detekt.words(for: copy, local: local))
+      guard !overridden.text.contains("GatePlant.kt") else {
+        throw Refused(
+          "a detekt-local.yml that turns ForbiddenMethodCall off left the planted println reported, so detekt does "
+            + "not take a project's own rules over the shared ones:\n\(overridden.text)")
       }
     }
   }

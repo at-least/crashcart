@@ -16,8 +16,8 @@ test: gate
 format: gate
 	server/Gate/.build/debug/gate format
 
-# writes the API's code from sdk/api/v1, and the tombstone's from Android's tombstone.proto when what it is generated from
-# changed (that one needs protoc and the network)
+# writes the API's code from sdk/swift/Schema/v1, and the tombstone's from Android's tombstone.proto when what it is
+# generated from changed (that one needs protoc and the network)
 generate:
 	swift run --package-path server/Gate GenerateAPI
 	scripts/tombstone-fresh.sh || scripts/tombstone-proto.sh
