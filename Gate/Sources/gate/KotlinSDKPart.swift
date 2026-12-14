@@ -3,30 +3,22 @@
   import OneGate
 
   private let sdk = "sdk/android"
-  /// crashcart's own detekt rules, given after the shared ones, when it has any.
-  private let localDetekt = "\(sdk)/detekt-local.yml"
 
-  /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt for every rule (sdk/android/detekt.yml, the
-  /// shared configuration of every Kotlin project byte for byte, then detekt-local.yml beside it when there is one),
-  /// the compiler with every warning an error, and the SDK's unit tests.
+  /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt by
+  /// OneGate's configuration, its program reading the sources (the SDK is a library an app takes as source), the
+  /// compiler with OneGate's warnings as errors (its Gradle init script), and the SDK's unit tests.
   let kotlinSDKPart = Part("kotlin-sdk") { (steps) throws(PartStopped) in
     try steps.check("detekt") {
-      try refuseADetektConfigurationOtherThan(
-        shared: NSHomeDirectory() + "/.config/detekt/detekt.yml",
-        project: "\(sdk)/detekt.yml")
       let detekt = try Detekt()
-      let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
-      try run(detekt.words(for: "\(sdk)/src", local: local))
+      try run(detekt.words(for: "\(sdk)/src"))
       try aPlantedPrintlnIsReported(by: detekt)
     }
-    // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
-    let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
-    try steps.check("compile") { try run(gradle + ["compileDebugUnitTestSources"]) }
+    try steps.check("compile") { try run(gradle(["-q", "compileDebugUnitTestSources"]), in: sdk) }
     try steps.step("unit", reads: ["sdk/android"]) {
       let declared = try kotlinFiles(in: "\(sdk)/src/test").reduce(0) {
         $0 + kotlinTestsDeclared(in: try String(contentsOfFile: $1, encoding: .utf8))
       }
-      let (end, output) = try attempt(gradle + ["testDebugUnitTest"])
+      let (end, output) = try attempt(gradle(["-q", "testDebugUnitTest"]), in: sdk)
       let results = "\(sdk)/build/test-results/testDebugUnitTest"
       let reports = try (FileManager.default.contentsOfDirectory(atPath: results))
         .filter { $0.hasSuffix(".xml") }
@@ -55,12 +47,10 @@
   /// detekt 2 in its full analysis, with the classpath and the JDK that give it the types its type-resolving rules read
   /// (!!, a platform type, println): without either they are silent, with no error.
   private struct Detekt {
-    private let jar: String
     private let classpath: String
     private let jdk: String
 
     init() throws {
-      jar = try Jar.detekt.fetched(into: jars())
       // the build's Kotlin, whose standard library detekt resolves calls against: AGP 9 compiles with its own, the
       // version settings.gradle gives the serialization plugin, which must match it
       let kotlin = "2.2.10"
@@ -121,42 +111,21 @@
         .deletingLastPathComponent().deletingLastPathComponent().path
     }
 
-    /// The command that reads `source`, with the rules of `local` after the shared ones.
-    func words(for source: String, local: String?) -> [String] {
-      let configs = ["\(sdk)/detekt.yml"] + (local.map { [$0] } ?? [])
-      return [
-        "java", "-jar", jar, "--input", source, "--analysis-mode", "full", "--config",
-        configs.joined(separator: ":"), "--build-upon-default-config", "--classpath", classpath,
-        "--jdk-home", jdk, "--jvm-target", "17",
-      ]
+    /// The command that reads `source`.
+    func words(for source: String) throws -> [String] {
+      try detekt(reading: source, classpath: classpath, jdkHome: jdk, jvmTarget: "17")
     }
   }
 
   /// The failure the classpath guards against is silence, so a println planted in a copy of the sources must still be
-  /// reported; and a detekt-local.yml that turns its rule off must silence it, so a project's own file is read and its
-  /// rules win over the shared ones.
+  /// reported.
   private func aPlantedPrintlnIsReported(by detekt: Detekt) throws {
     try inFolder { folder in
       let copy = "\(folder)/src"
       try FileManager.default.copyItem(atPath: "\(sdk)/src", toPath: copy)
-      let local = "\(folder)/detekt-local.yml"
-      try "style:\n  ForbiddenMethodCall:\n    active: false\n".write(
-        toFile: local, atomically: false, encoding: .utf8)
       try refuseADetektThatMissesThePlant(
         package: "crashcart.sdk", in: "\(copy)/main/java/crashcart/sdk"
-      ) { plant in
-        let overridden = try attempt(detekt.words(for: copy, local: local))
-        let file = URL(fileURLWithPath: plant).lastPathComponent
-        let silenced = !overridden.text.split(separator: "\n").contains {
-          $0.contains(file) && $0.hasSuffix("[ForbiddenMethodCall]")
-        }
-        guard silenced else {
-          throw Refused(
-            "a detekt-local.yml that turns ForbiddenMethodCall off left the planted println reported, so detekt "
-              + "does not take a project's own rules over the shared ones:\n\(overridden.text)")
-        }
-        return try attempt(detekt.words(for: copy, local: nil))
-      }
+      ) { _ in try attempt(detekt.words(for: copy)) }
     }
   }
 #endif

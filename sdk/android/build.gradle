@@ -34,14 +34,9 @@ dependencies {
 kotlin {
     // every public declaration says it is public and its type: an app calls only what was written to be called
     explicitApi()
-    // `gate test` builds with -Pcrashcart.gate. An app compiles these sources too (a source dependency,
-    // or e2e/android's module), and a warning a later Kotlin or AGP adds must not fail its build.
-    if (providers.gradleProperty('crashcart.gate').isPresent()) {
-        compilerOptions {
-            allWarningsAsErrors = true
-            extraWarnings = true
-        }
-    }
+    // `gate test` makes every warning an error by OneGate's init script; an app compiles these sources
+    // too (a source dependency, or e2e/android's module), and a warning a later Kotlin or AGP adds must
+    // not fail its build.
 }
 
 // `gate test` runs gradlew -q, which names no failed test by itself

@@ -278,18 +278,15 @@ public object Crashcart {
  * The crash is a line, and its stack kept for the exit record, written before the process ends; the
  * handler before this one (the system's, which ends the process) runs after it whatever this one's
  * work throws: a crashed thread left without it neither ends the process nor leaves a record of the
- * crash.
+ * crash. What the work threw goes on past it, where the JVM ignores it.
  */
 internal class CrashHandler(
     private val previous: Thread.UncaughtExceptionHandler?,
     private val work: (Thread, Throwable) -> Unit,
 ) : Thread.UncaughtExceptionHandler {
-    @Suppress("TooGenericExceptionCaught", "SwallowedException")
     override fun uncaughtException(thread: Thread, e: Throwable) {
         try {
             work(thread, e)
-        } catch (ignored: Throwable) {
-            // the process is ending, and the handler below ends it: nothing is left to tell
         } finally {
             previous?.uncaughtException(thread, e)
         }
