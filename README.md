@@ -49,7 +49,7 @@ an app's release step (curl)  ──symbol files, commits──┘
 
 ## Running it
 
-`make test` is the gate, and runs what its machine can. It needs:
+`make test all=1` is the whole gate, and runs what its machine can. It needs:
 
 - For the server's gate: Swift 6 and swift-format (on lab, swift.org's
   6.4.3 toolchain, installed by swiftly, which has swift-format); its first
@@ -79,10 +79,11 @@ every step that failed:
    SDK's tests. On macOS the Swift SDK's: its build as an app takes it, and its
    tests.
 
-A pass is recorded for the tree of the files and the machine's system: `make test` on
-a tree that already passed says so and runs nothing. `make quick`, while working, runs
-every check and only the test steps that read a path changed since the branch left
-main; it is not the gate and records nothing.
+A pass is recorded for the tree of the files and the machine's system: `make test all=1`
+on a tree that already passed says so and runs nothing. `make test`, before each
+commit, runs every check and only the test steps that read a path changed since the
+last commit every step passed for, and records nothing; `make test all=1` runs after
+several commits, and before a release or a tag.
 
 `make format` rewrites the layout of the Swift and, on Linux, the Kotlin.
 `make generate` writes the generated code anew: the API's from

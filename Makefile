@@ -1,19 +1,16 @@
 # Every command a person or an agent runs on the whole repository, run from here. The gate's logic is Swift,
 # server/Gate's `gate`; scripts/ holds the release build's and the tombstone's commands.
-.PHONY: test quick format generate linux release-check gate
+.PHONY: test format generate linux release-check gate
 
 # SwiftPM's native build system, deprecated: an edit rebuilds in seconds (server/SPEC.md section 8)
 package = --package-path server/Gate --build-system native
 
-# this machine's whole gate: the server's, then the Kotlin SDK's on Linux or the Swift SDK's on macOS. A failing check
-# or build ends it; every test step past those runs, and the last line names each that failed
+# the gate: the server's part, then the Kotlin SDK's on Linux or the Swift SDK's on macOS. A failing check or build
+# ends it; every test step past those runs, and the last line names each that failed. Before each commit, every check
+# and the test steps that read a path changed since the last commit every step passed for (a change under server/Gate
+# runs them all); with all=1, after several commits and before a release or a tag, every step, its pass recorded
 test: gate
-	server/Gate/.build/debug/gate test
-
-# while working, not the gate: every check, and the test steps that read a path changed since the branch left main (a
-# change under server/Gate runs them all); it records nothing, and its last line names what it skipped
-quick: gate
-	server/Gate/.build/debug/gate quick
+	server/Gate/.build/debug/gate test$(if $(all), all)
 
 # rewrites the layout of the Swift and, on lab, of the Kotlin
 format: gate

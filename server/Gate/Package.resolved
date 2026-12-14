@@ -1,13 +1,13 @@
 {
-  "originHash" : "38a798d8d88536b36855bd13e60fbfcd3f4593419652bd150d1c7e9ad5fbd0b0",
+  "originHash" : "233ee3c601e5445fab4fc38ab4a51c29fda2879ed713a99577b50b3d124c01ec",
   "pins" : [
     {
       "identity" : "onegate",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/at-least/OneGate.git",
       "state" : {
-        "revision" : "3550245e837045fe17e8246402693a294e13dd2e",
-        "version" : "0.5.4"
+        "revision" : "71df74eb57666bf52b3148d74d90d0a93680848b",
+        "version" : "0.6.1"
       }
     },
     {

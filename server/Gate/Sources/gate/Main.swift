@@ -11,9 +11,9 @@ import OneGate
     #endif
     switch Array(CommandLine.arguments.dropFirst()) {
     case ["test"]:
-      exit(runGate(parts, repository: ".", run: .whole))
-    case ["quick"]:
-      exit(runGate(parts, repository: ".", run: .quick(gate: "server/Gate")))
+      exit(runGate(parts, repository: ".", run: .changed(gate: "server/Gate")))
+    case ["test", "all"]:
+      exit(runGate(parts, repository: ".", run: .all))
     case ["format"]:
       exitOnError {
         try rewriteBySwiftFormat(swiftFiles())
@@ -26,7 +26,7 @@ import OneGate
     case ["release-smoke", "--in-debian"]:
       exitOnError { try releaseSmoke(inDebian: true) }
     default:
-      say(.failed("gate: want test, quick, format or release-smoke [--in-debian]: make runs each"))
+      say(.failed("gate: want test [all], format or release-smoke [--in-debian]: make runs each"))
       exit(2)
     }
   }

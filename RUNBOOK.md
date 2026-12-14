@@ -36,7 +36,7 @@ binary.
 Lab is Debian 13 as the box is: the binary takes the builder's glibc, so it is built on no other system.
 
 ```
-make test
+make test all=1
 make release-check            # builds bin/crashcart-linux-amd64, starts it once here and once alone in bare Debian 13
 scp bin/crashcart-linux-amd64 root@crashcart.example.com:/opt/crashcart/bin/crashcart.new
 ssh root@crashcart.example.com 'chown crashcart:crashcart /opt/crashcart/bin/crashcart.new && mv /opt/crashcart/bin/crashcart.new /opt/crashcart/bin/crashcart'
