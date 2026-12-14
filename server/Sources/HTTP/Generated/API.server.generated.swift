@@ -63,7 +63,7 @@ private func writtenError(_ body: API.ErrorBody, status: Int) -> (response: APIR
     do {
         return (APIResponse(status: status, body: try JSONEncoder.wire.encode(body)), nil)
     } catch {
-        return (APIResponse(status: 500, body: Data("{}".utf8)), "\(error)")
+        return (APIResponse(status: 500, body: Data("{}".utf8)), error.whyUnwritten)
     }
 }
 
@@ -178,7 +178,7 @@ private enum APIAnswerError<Failure: APIFailure>: Error {
         do {
             return try JSONEncoder.wire.encode(output)
         } catch {
-            throw .unanswered(.unwritableOutput(method: method, why: "\(error)"))
+            throw .unanswered(.unwritableOutput(method: method, why: error.whyUnwritten))
         }
     }
 }
@@ -193,23 +193,36 @@ extension JSONEncoder {
     }
 }
 
+extension Array where Element == any CodingKey {
+    /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or the body itself.
+    fileprivate var place: String {
+        guard !isEmpty else { return "the body" }
+        var place = ""
+        for key in self {
+            if let index = key.intValue {
+                place += "[\(index)]"
+            } else {
+                place += (place.isEmpty ? "" : ".") + key.stringValue
+            }
+        }
+        return place
+    }
+}
+
 extension Error {
-    /// Why a body is not read, the place named by its JSON keys: note.tags[1]: expected a string. It quotes no value
-    /// of the body, which may be a secret.
+    /// Why a value is not written as JSON, by its place: note.marks[1]: a value JSON cannot hold. It quotes no value,
+    /// which may be a secret.
+    fileprivate var whyUnwritten: String {
+        guard case .invalidValue(_, let context) = self as? EncodingError else { return "a value JSON cannot hold" }
+        return "\(context.codingPath.place): a value JSON cannot hold"
+    }
+}
+
+extension Error {
+    /// Why a body is not read, by its place: note.tags[1]: expected a string. It quotes no value of the body,
+    /// which may be a secret.
     fileprivate var whyUnread: String {
         guard let error = self as? DecodingError else { return "\(self)" }
-        func path(_ keys: [any CodingKey]) -> String {
-            guard !keys.isEmpty else { return "the body" }
-            var path = ""
-            for key in keys {
-                if let index = key.intValue {
-                    path += "[\(index)]"
-                } else {
-                    path += (path.isEmpty ? "" : ".") + key.stringValue
-                }
-            }
-            return path
-        }
         func kind(_ type: Any.Type) -> String {
             switch type {
             case is String.Type: "a string"
@@ -221,16 +234,16 @@ extension Error {
         }
         switch error {
         case .valueNotFound(let type, let context):
-            return "\(path(context.codingPath)): expected \(kind(type)), found null"
+            return "\(context.codingPath.place): expected \(kind(type)), found null"
         case .typeMismatch(let type, let context):
-            return "\(path(context.codingPath)): expected \(kind(type))"
+            return "\(context.codingPath.place): expected \(kind(type))"
         // a decoder may give a number of the wrong size or a fraction this error, with no path
         case .dataCorrupted(let context) where context.codingPath.isEmpty:
             return "the body is not JSON, or holds a number its field cannot"
         case .dataCorrupted(let context):
-            return "\(path(context.codingPath)): a value the field cannot hold"
+            return "\(context.codingPath.place): a value the field cannot hold"
         case .keyNotFound(let key, let context):
-            return "\(path(context.codingPath + [key])): missing"
+            return "\((context.codingPath + [key]).place): missing"
         @unknown default:
             return "\(error)"
         }

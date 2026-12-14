@@ -21,7 +21,7 @@ let package = Package(
     // the release that parses the Swift of the toolchain the gate runs (6.4)
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     // writes both sides of the SDKs' API from one schema
-    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.10.1"),
+    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.11.0"),
   ],
   targets: [
     .target(name: "GateRun", swiftSettings: strict),

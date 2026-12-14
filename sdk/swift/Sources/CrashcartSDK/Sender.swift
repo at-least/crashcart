@@ -77,7 +77,7 @@ struct HTTPSender: Sender {
 }
 
 /// The API's requests, POSTed to the server at `base` with the ingest key as a bearer.
-private struct Transport: APITransport {
+private struct Transport: APISignedInTransport {
   let base: URL
   let key: String
   let session: URLSession

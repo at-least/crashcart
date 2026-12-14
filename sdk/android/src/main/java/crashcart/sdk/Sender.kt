@@ -4,7 +4,7 @@ import crashcart.sdk.api.ApiCallException
 import crashcart.sdk.api.ApiRefused
 import crashcart.sdk.api.ApiRequest
 import crashcart.sdk.api.ApiResponse
-import crashcart.sdk.api.ApiTransport
+import crashcart.sdk.api.ApiSignedInTransport
 import crashcart.sdk.api.ApiUnreadableAnswer
 import crashcart.sdk.api.ApiUnwritableInput
 import crashcart.sdk.api.SendBatch
@@ -39,9 +39,9 @@ internal fun interface Sender {
 }
 
 /**
- * Sends a batch with the API's `sendBatch`, over an [ApiTransport] that POSTs its body gzipped
- * (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into the app,
- * so it cannot meet another version of one there.
+ * Sends a batch with the API's `sendBatch`, over an [ApiSignedInTransport] that POSTs its body
+ * gzipped (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into
+ * the app, so it cannot meet another version of one there.
  */
 internal class HttpSender(private val url: String, private val key: String) : Sender {
     /**
@@ -96,7 +96,7 @@ internal class HttpSender(private val url: String, private val key: String) : Se
     }
 
     /** The API's requests sent to [base]. */
-    private inner class Transport(private val base: String) : ApiTransport {
+    private inner class Transport(private val base: String) : ApiSignedInTransport {
         override suspend fun send(request: ApiRequest): ApiResponse = post(base, request)
     }
 
@@ -142,8 +142,8 @@ internal class HttpSender(private val url: String, private val key: String) : Se
 
 /**
  * [block] run to its end on this thread: the API's client functions suspend only in
- * [ApiTransport.send], and [HttpSender]'s returns without suspending, so no coroutine library is
- * needed.
+ * [ApiSignedInTransport.send], and [HttpSender]'s returns without suspending, so no coroutine
+ * library is needed.
  */
 private fun inPlace(block: suspend () -> Unit) {
     var result: Result<Unit>? = null

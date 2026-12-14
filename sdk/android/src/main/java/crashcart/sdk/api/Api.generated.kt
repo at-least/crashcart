@@ -343,14 +343,18 @@ internal enum class ApiVerb {
 }
 
 /**
- * One request of the API: [path] is relative to the server's base URL, and [body] is the JSON a
- * POST carries, null for a GET.
+ * One request of the API: [name] is its method's, and [body] is the JSON a POST carries, null for
+ * a GET.
  */
 internal data class ApiRequest(
     public val verb: ApiVerb,
-    public val path: String,
+    public val name: String,
     public val body: String?,
 ) {
+  /** Relative to the server's base URL. */
+  public val path: String
+    get() = API_PATH_PREFIX + name
+
   /** Its body's length alone, as the body may hold a token. */
   override fun toString(): String = "ApiRequest($verb $path, ${body?.length ?: 0} characters)"
 }
@@ -362,10 +366,11 @@ internal data class ApiResponse(public val status: Int, public val body: String)
 }
 
 /**
- * Sends one request to the server, its verb, path and body, and returns the answer, whatever the
- * status; send throws when it has no answer to return.
+ * Sends one request, its verb, path and body, and returns the answer, whatever the status;
+ * send throws when it has no answer to return.
+ * Its requests are the SignedIn methods': each carries what tells the server who calls.
  */
-internal fun interface ApiTransport {
+internal fun interface ApiSignedInTransport {
   public suspend fun send(request: ApiRequest): ApiResponse
 }
 
@@ -400,12 +405,7 @@ internal class ApiUnreadableAnswer(
 
 private val apiErrorBodySerializer = ErrorBody.serializer()
 
-private suspend fun <O> ApiTransport.answer(
-    request: ApiRequest,
-    method: String,
-    serializer: KSerializer<O>,
-): O {
-  val response = send(request)
+private fun <O> answer(response: ApiResponse, method: String, serializer: KSerializer<O>): O {
   if (response.status != 200) {
     throw ApiRefused(method, response.status, read(response, method, apiErrorBodySerializer))
   }
@@ -457,9 +457,9 @@ private fun <I> body(input: I, method: String, serializer: KSerializer<I>): Stri
  * A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
  * `batchID`).
  */
-internal suspend fun ApiTransport.sendBatch(input: SendBatch.Input): SendBatch.Output =
+internal suspend fun ApiSignedInTransport.sendBatch(input: SendBatch.Input): SendBatch.Output =
     answer(
-        ApiRequest(ApiVerb.POST, API_PATH_PREFIX + "SendBatch", body(input, "SendBatch", SendBatch.Input.serializer())),
+        send(ApiRequest(ApiVerb.POST, "SendBatch", body(input, "SendBatch", SendBatch.Input.serializer()))),
         "SendBatch",
         SendBatch.Output.serializer(),
     )

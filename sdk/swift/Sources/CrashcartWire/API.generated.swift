@@ -487,7 +487,7 @@ extension KeyedEncodingContainer {
     fileprivate mutating func encode(time: Date?, forKey key: Key) throws {
         guard let time else { return }
         guard let milliseconds = Int64(exactly: (time.timeIntervalSince1970 * 1000).rounded()) else {
-            throw EncodingError.invalidValue(time, .init(codingPath: codingPath + [key], debugDescription: "\(time.timeIntervalSince1970) seconds since 1970 is no time the API holds"))
+            throw EncodingError.invalidValue(time, .init(codingPath: codingPath + [key], debugDescription: "no time the API holds"))
         }
         try encode(milliseconds, forKey: key)
     }
@@ -505,12 +505,14 @@ public enum APIRequest: Hashable, Sendable {
         }
     }
 
-    /// Relative to the server's base URL.
-    public var path: String {
+    public var name: String {
         switch self {
-        case .get(let name), .post(let name, _): API.pathPrefix + name
+        case .get(let name), .post(let name, _): name
         }
     }
+
+    /// Relative to the server's base URL.
+    public var path: String { API.pathPrefix + name }
 
     /// The JSON a POST carries; a GET carries none.
     public var body: Data? {
@@ -535,14 +537,6 @@ public struct APIResponse: Hashable, Sendable {
         self.status = status
         self.body = body
     }
-}
-
-/// Sends one request to the server, its verb, path and body, and returns the answer, whatever the
-/// status; send throws when it has no answer to return.
-public protocol APITransport: Sendable {
-    associatedtype Failure: Error
-
-    func send(_ request: APIRequest) async throws(Failure) -> APIResponse
 }
 
 /// Everything a method's client function throws.
@@ -573,38 +567,47 @@ extension APICallError: CustomStringConvertible {
     }
 }
 
-extension APITransport {
+/// Sends one request, its verb, path and body, and returns the answer, whatever the status; send throws when it
+/// has no answer to return. Its requests are the SignedIn methods': each carries what tells the server who calls.
+public protocol APISignedInTransport: Sendable {
+    associatedtype Failure: Error
+
+    func send(_ request: APIRequest) async throws(Failure) -> APIResponse
+}
+
+extension APISignedInTransport {
     /// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
     /// `batchID`).
     public func sendBatch(_ input: API.SendBatch.Input) async throws(APICallError<Failure>) -> API.SendBatch.Output {
-        try await answer(to: .post(name: "SendBatch", body: try body(input, of: "SendBatch")), of: "SendBatch")
+        try await APICallError.answer(posting: input, to: "SendBatch", send: send)
     }
 }
 
-extension APITransport {
-    fileprivate func answer<Output: Decodable & Sendable>(to request: APIRequest, of method: String) async throws(APICallError<Failure>) -> Output {
+// on the error type: its Failure is send's, and APICallError.answer is no method of the schema's own name
+extension APICallError {
+    /// What send answers to request, read as the method's output, or thrown.
+    fileprivate static func answer<Output: Decodable & Sendable>(to request: APIRequest, send: (APIRequest) async throws(Failure) -> APIResponse) async throws(Self) -> Output {
         let response: APIResponse
-        do { response = try await send(request) } catch { throw .sendFailed(method: method, failure: error) }
+        do { response = try await send(request) } catch { throw .sendFailed(method: request.name, failure: error) }
         guard response.status == 200 else {
-            let error: API.ErrorBody = try read(response, of: method)
-            throw .refused(method: method, status: response.status, error: error)
+            let error: API.ErrorBody = try read(response, of: request.name)
+            throw .refused(method: request.name, status: response.status, error: error)
         }
-        return try read(response, of: method)
+        return try read(response, of: request.name)
     }
 
-    fileprivate func read<Body: Decodable>(_ response: APIResponse, of method: String) throws(APICallError<Failure>) -> Body {
+    /// The same for a POST of input as its JSON; nothing is sent when it is none.
+    fileprivate static func answer<Input: Encodable, Output: Decodable & Sendable>(posting input: Input, to method: String, send: (APIRequest) async throws(Failure) -> APIResponse) async throws(Self) -> Output {
+        let body: Data
+        do { body = try JSONEncoder.wire.encode(input) } catch { throw .unwritableInput(method: method, why: error.whyUnwritten) }
+        return try await answer(to: .post(name: method, body: body), send: send)
+    }
+
+    private static func read<Body: Decodable>(_ response: APIResponse, of method: String) throws(Self) -> Body {
         do {
             return try JSONDecoder().decode(Body.self, from: response.body)
         } catch {
             throw .unreadableAnswer(method: method, response: response, why: error.whyUnread)
-        }
-    }
-
-    fileprivate func body<Input: Encodable>(_ input: Input, of method: String) throws(APICallError<Failure>) -> Data {
-        do {
-            return try JSONEncoder.wire.encode(input)
-        } catch {
-            throw .unwritableInput(method: method, why: "\(error)")
         }
     }
 }
@@ -619,23 +622,36 @@ extension JSONEncoder {
     }
 }
 
+extension Array where Element == any CodingKey {
+    /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or the body itself.
+    fileprivate var place: String {
+        guard !isEmpty else { return "the body" }
+        var place = ""
+        for key in self {
+            if let index = key.intValue {
+                place += "[\(index)]"
+            } else {
+                place += (place.isEmpty ? "" : ".") + key.stringValue
+            }
+        }
+        return place
+    }
+}
+
 extension Error {
-    /// Why a body is not read, the place named by its JSON keys: note.tags[1]: expected a string. It quotes no value
-    /// of the body, which may be a secret.
+    /// Why a value is not written as JSON, by its place: note.marks[1]: a value JSON cannot hold. It quotes no value,
+    /// which may be a secret.
+    fileprivate var whyUnwritten: String {
+        guard case .invalidValue(_, let context) = self as? EncodingError else { return "a value JSON cannot hold" }
+        return "\(context.codingPath.place): a value JSON cannot hold"
+    }
+}
+
+extension Error {
+    /// Why a body is not read, by its place: note.tags[1]: expected a string. It quotes no value of the body,
+    /// which may be a secret.
     fileprivate var whyUnread: String {
         guard let error = self as? DecodingError else { return "\(self)" }
-        func path(_ keys: [any CodingKey]) -> String {
-            guard !keys.isEmpty else { return "the body" }
-            var path = ""
-            for key in keys {
-                if let index = key.intValue {
-                    path += "[\(index)]"
-                } else {
-                    path += (path.isEmpty ? "" : ".") + key.stringValue
-                }
-            }
-            return path
-        }
         func kind(_ type: Any.Type) -> String {
             switch type {
             case is String.Type: "a string"
@@ -647,16 +663,16 @@ extension Error {
         }
         switch error {
         case .valueNotFound(let type, let context):
-            return "\(path(context.codingPath)): expected \(kind(type)), found null"
+            return "\(context.codingPath.place): expected \(kind(type)), found null"
         case .typeMismatch(let type, let context):
-            return "\(path(context.codingPath)): expected \(kind(type))"
+            return "\(context.codingPath.place): expected \(kind(type))"
         // a decoder may give a number of the wrong size or a fraction this error, with no path
         case .dataCorrupted(let context) where context.codingPath.isEmpty:
             return "the body is not JSON, or holds a number its field cannot"
         case .dataCorrupted(let context):
-            return "\(path(context.codingPath)): a value the field cannot hold"
+            return "\(context.codingPath.place): a value the field cannot hold"
         case .keyNotFound(let key, let context):
-            return "\(path(context.codingPath + [key])): missing"
+            return "\((context.codingPath + [key]).place): missing"
         @unknown default:
             return "\(error)"
         }
