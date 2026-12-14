@@ -24,6 +24,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.serializer
 
 /**
  * The one Json of the wire format: a key it does not know is skipped, a missing or null key is null
@@ -187,7 +188,7 @@ internal class ApiUnreadableAnswer(
     public val place: String,
 ) : ApiCallException("$method's answer of status ${response.status} is not read at $place")
 
-private val apiErrorBodySerializer = ApiErrorBody.serializer()
+private val apiErrorBodySerializer = serializer<ApiErrorBody>()
 
 private fun <O> answer(response: ApiResponse, method: String, serializer: KSerializer<O>): O {
     if (response.status != 200) {
@@ -371,19 +372,19 @@ internal sealed interface Platform {
 
     public data class android(public val value: AndroidBuild) : Platform
 
-    /** Reads and writes an object of one key, its case's name; one with none of them or two is refused. */
+    /** An object of one key, its case's name; one with none of them or two is refused. */
     public object ApiCases : KSerializer<Platform> {
         override val descriptor: SerialDescriptor =
             buildClassSerialDescriptor("Platform") {
-                element("ios", IOSBuild.serializer().descriptor)
-                element("android", AndroidBuild.serializer().descriptor)
+                element("ios", serializer<IOSBuild>().descriptor)
+                element("android", serializer<AndroidBuild>().descriptor)
             }
 
         override fun serialize(encoder: Encoder, value: Platform) {
             encoder.encodeStructure(descriptor) {
                 when (value) {
-                    is Platform.ios -> encodeSerializableElement(descriptor, 0, IOSBuild.serializer(), value.value)
-                    is Platform.android -> encodeSerializableElement(descriptor, 1, AndroidBuild.serializer(), value.value)
+                    is Platform.ios -> encodeSerializableElement(descriptor, 0, serializer<IOSBuild>(), value.value)
+                    is Platform.android -> encodeSerializableElement(descriptor, 1, serializer<AndroidBuild>(), value.value)
                 }
             }
         }
@@ -398,11 +399,7 @@ internal sealed interface Platform {
                     if (index == CompositeDecoder.DECODE_DONE) break
                     if (read == null) {
                         first = index
-                        read =
-                            when (index) {
-                                0 -> Platform.ios(decodeSerializableElement(descriptor, 0, IOSBuild.serializer()))
-                                else -> Platform.android(decodeSerializableElement(descriptor, 1, AndroidBuild.serializer()))
-                            }
+                        read = decodeCase(index)
                     } else {
                         // a key written twice is read at its first, as Swift reads it
                         decodeSerializableElement(descriptor, index, JsonElement.serializer())
@@ -410,6 +407,12 @@ internal sealed interface Platform {
                     }
                 }
                 read?.takeUnless { hasAnother } ?: decoder.literal { null }
+            }
+
+        private fun CompositeDecoder.decodeCase(index: Int): Platform =
+            when (index) {
+                0 -> Platform.ios(decodeSerializableElement(descriptor, 0, serializer<IOSBuild>()))
+                else -> Platform.android(decodeSerializableElement(descriptor, 1, serializer<AndroidBuild>()))
             }
     }
 }
@@ -421,19 +424,19 @@ internal sealed interface Report {
 
     public data class metricKitDiagnostic(public val value: MetricKitDiagnostic) : Report
 
-    /** Reads and writes an object of one key, its case's name; one with none of them or two is refused. */
+    /** An object of one key, its case's name; one with none of them or two is refused. */
     public object ApiCases : KSerializer<Report> {
         override val descriptor: SerialDescriptor =
             buildClassSerialDescriptor("Report") {
-                element("androidExit", AndroidExit.serializer().descriptor)
-                element("metricKitDiagnostic", MetricKitDiagnostic.serializer().descriptor)
+                element("androidExit", serializer<AndroidExit>().descriptor)
+                element("metricKitDiagnostic", serializer<MetricKitDiagnostic>().descriptor)
             }
 
         override fun serialize(encoder: Encoder, value: Report) {
             encoder.encodeStructure(descriptor) {
                 when (value) {
-                    is Report.androidExit -> encodeSerializableElement(descriptor, 0, AndroidExit.serializer(), value.value)
-                    is Report.metricKitDiagnostic -> encodeSerializableElement(descriptor, 1, MetricKitDiagnostic.serializer(), value.value)
+                    is Report.androidExit -> encodeSerializableElement(descriptor, 0, serializer<AndroidExit>(), value.value)
+                    is Report.metricKitDiagnostic -> encodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>(), value.value)
                 }
             }
         }
@@ -448,11 +451,7 @@ internal sealed interface Report {
                     if (index == CompositeDecoder.DECODE_DONE) break
                     if (read == null) {
                         first = index
-                        read =
-                            when (index) {
-                                0 -> Report.androidExit(decodeSerializableElement(descriptor, 0, AndroidExit.serializer()))
-                                else -> Report.metricKitDiagnostic(decodeSerializableElement(descriptor, 1, MetricKitDiagnostic.serializer()))
-                            }
+                        read = decodeCase(index)
                     } else {
                         // a key written twice is read at its first, as Swift reads it
                         decodeSerializableElement(descriptor, index, JsonElement.serializer())
@@ -460,6 +459,12 @@ internal sealed interface Report {
                     }
                 }
                 read?.takeUnless { hasAnother } ?: decoder.literal { null }
+            }
+
+        private fun CompositeDecoder.decodeCase(index: Int): Report =
+            when (index) {
+                0 -> Report.androidExit(decodeSerializableElement(descriptor, 0, serializer<AndroidExit>()))
+                else -> Report.metricKitDiagnostic(decodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>()))
             }
     }
 }
@@ -493,7 +498,7 @@ internal object SendBatch {
  */
 internal suspend fun ApiSignedInTransport.sendBatch(input: SendBatch.Input): SendBatch.Output =
     answer(
-        send(ApiRequest(ApiVerb.POST, "SendBatch", body(input, "SendBatch", SendBatch.Input.serializer()))),
+        send(ApiRequest(ApiVerb.POST, "SendBatch", body(input, "SendBatch", serializer<SendBatch.Input>()))),
         "SendBatch",
-        SendBatch.Output.serializer(),
+        serializer<SendBatch.Output>(),
     )

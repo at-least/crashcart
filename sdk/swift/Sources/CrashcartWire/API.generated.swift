@@ -9,699 +9,705 @@ public import Foundation
 /// converts from these. A missing or null key is nil for an optional field and is
 /// refused for any other.
 public enum API {
-    public struct IOSBuild: Codable, Hashable, Sendable {
-        /// The executable's LC_UUID, lowercase.
-        public var executableUUID: String
-        /// The bundle's binaries, since a MetricKit frame names its binary but not whose it is.
-        public var appBinaries: [String]
+  public struct IOSBuild: Codable, Hashable, Sendable {
+    /// The executable's LC_UUID, lowercase.
+    public var executableUUID: String
+    /// The bundle's binaries, since a MetricKit frame names its binary but not whose it is.
+    public var appBinaries: [String]
 
-        public init(
-            executableUUID: String,
-            appBinaries: [String]
-        ) {
-            self.executableUUID = executableUUID
-            self.appBinaries = appBinaries
-        }
-
-        enum CodingKeys: String, CodingKey {
-            case executableUUID = "executableUUID"
-            case appBinaries = "appBinaries"
-        }
+    public init(
+      executableUUID: String,
+      appBinaries: [String]
+    ) {
+      self.executableUUID = executableUUID
+      self.appBinaries = appBinaries
     }
 
-    public struct AndroidBuild: Codable, Hashable, Sendable {
-        /// The R8 map id, for a build R8 processed.
-        public var r8MapID: String?
+    enum CodingKeys: String, CodingKey {
+      case executableUUID = "executableUUID"
+      case appBinaries = "appBinaries"
+    }
+  }
 
-        public init(
-            r8MapID: String? = nil
-        ) {
-            self.r8MapID = r8MapID
-        }
+  public struct AndroidBuild: Codable, Hashable, Sendable {
+    /// The R8 map id, for a build R8 processed.
+    public var r8MapID: String?
 
-        enum CodingKeys: String, CodingKey {
-            case r8MapID = "r8MapID"
-        }
+    public init(
+      r8MapID: String? = nil
+    ) {
+      self.r8MapID = r8MapID
     }
 
-    /// What the launch that sealed the batch ran.
-    public struct Launch: Codable, Hashable, Sendable {
-        /// A lowercase UUID the SDK keeps for the install.
-        public var installID: String
-        public var version: String
-        public var build: String
-        public var environment: Environment
-        public var osVersion: String
-        public var deviceModel: String
-        public var platform: Platform
+    enum CodingKeys: String, CodingKey {
+      case r8MapID = "r8MapID"
+    }
+  }
 
-        public init(
-            installID: String,
-            version: String,
-            build: String,
-            environment: Environment,
-            osVersion: String,
-            deviceModel: String,
-            platform: Platform
-        ) {
-            self.installID = installID
-            self.version = version
-            self.build = build
-            self.environment = environment
-            self.osVersion = osVersion
-            self.deviceModel = deviceModel
-            self.platform = platform
-        }
+  /// What the launch that sealed the batch ran.
+  public struct Launch: Codable, Hashable, Sendable {
+    /// A lowercase UUID the SDK keeps for the install.
+    public var installID: String
+    public var version: String
+    public var build: String
+    public var environment: Environment
+    public var osVersion: String
+    public var deviceModel: String
+    public var platform: Platform
 
-        enum CodingKeys: String, CodingKey {
-            case installID = "installID"
-            case version = "version"
-            case build = "build"
-            case environment = "environment"
-            case osVersion = "osVersion"
-            case deviceModel = "deviceModel"
-            case platform = "platform"
-        }
+    public init(
+      installID: String,
+      version: String,
+      build: String,
+      environment: Environment,
+      osVersion: String,
+      deviceModel: String,
+      platform: Platform
+    ) {
+      self.installID = installID
+      self.version = version
+      self.build = build
+      self.environment = environment
+      self.osVersion = osVersion
+      self.deviceModel = deviceModel
+      self.platform = platform
     }
 
-    /// A line the app logged through the SDK.
-    public struct Log: Codable, Hashable, Sendable {
-        public var at: Foundation.Date?
-        public var severity: LogSeverity
-        public var message: String
+    enum CodingKeys: String, CodingKey {
+      case installID = "installID"
+      case version = "version"
+      case build = "build"
+      case environment = "environment"
+      case osVersion = "osVersion"
+      case deviceModel = "deviceModel"
+      case platform = "platform"
+    }
+  }
 
-        public init(
-            at: Foundation.Date? = nil,
-            severity: LogSeverity,
-            message: String
-        ) {
-            self.at = at
-            self.severity = severity
-            self.message = message
-        }
+  /// A line the app logged through the SDK.
+  public struct Log: Codable, Hashable, Sendable {
+    public var at: Foundation.Date?
+    public var severity: LogSeverity
+    public var message: String
 
-        enum CodingKeys: String, CodingKey {
-            case at = "at"
-            case severity = "severity"
-            case message = "message"
-        }
+    public init(
+      at: Foundation.Date? = nil,
+      severity: LogSeverity,
+      message: String
+    ) {
+      self.at = at
+      self.severity = severity
+      self.message = message
     }
 
-    /// An `ApplicationExitInfo` record, with the Java stack the SDK kept for its pid.
-    public struct AndroidExit: Codable, Hashable, Sendable {
-        /// The release the SDK planted in the process state summary; nil when the record holds none.
-        public var releaseVersion: String?
-        public var releaseBuild: String?
-        public var reason: Int
-        public var status: Int
-        public var importance: Int
-        public var pssKB: Int64
-        public var rssKB: Int64
-        public var at: Foundation.Date?
-        public var description: String?
-        public var processName: String
-        public var pid: Int
-        /// The trace stream as Android wrote it, base64: an ANR's text dump or a native crash's tombstone protobuf.
-        public var traceBase64: String?
-        public var javaStackTrace: String?
+    enum CodingKeys: String, CodingKey {
+      case at = "at"
+      case severity = "severity"
+      case message = "message"
+    }
+  }
 
-        public init(
-            releaseVersion: String? = nil,
-            releaseBuild: String? = nil,
-            reason: Int,
-            status: Int,
-            importance: Int,
-            pssKB: Int64,
-            rssKB: Int64,
-            at: Foundation.Date? = nil,
-            description: String? = nil,
-            processName: String,
-            pid: Int,
-            traceBase64: String? = nil,
-            javaStackTrace: String? = nil
-        ) {
-            self.releaseVersion = releaseVersion
-            self.releaseBuild = releaseBuild
-            self.reason = reason
-            self.status = status
-            self.importance = importance
-            self.pssKB = pssKB
-            self.rssKB = rssKB
-            self.at = at
-            self.description = description
-            self.processName = processName
-            self.pid = pid
-            self.traceBase64 = traceBase64
-            self.javaStackTrace = javaStackTrace
-        }
+  /// An `ApplicationExitInfo` record, with the Java stack the SDK kept for its pid.
+  public struct AndroidExit: Codable, Hashable, Sendable {
+    /// The release the SDK planted in the process state summary; nil when the record holds none.
+    public var releaseVersion: String?
+    public var releaseBuild: String?
+    public var reason: Int
+    public var status: Int
+    public var importance: Int
+    public var pssKB: Int64
+    public var rssKB: Int64
+    public var at: Foundation.Date?
+    public var description: String?
+    public var processName: String
+    public var pid: Int
+    /// The trace stream as Android wrote it, base64: an ANR's text dump or a native crash's tombstone protobuf.
+    public var traceBase64: String?
+    public var javaStackTrace: String?
 
-        enum CodingKeys: String, CodingKey {
-            case releaseVersion = "releaseVersion"
-            case releaseBuild = "releaseBuild"
-            case reason = "reason"
-            case status = "status"
-            case importance = "importance"
-            case pssKB = "pssKB"
-            case rssKB = "rssKB"
-            case at = "at"
-            case description = "description"
-            case processName = "processName"
-            case pid = "pid"
-            case traceBase64 = "traceBase64"
-            case javaStackTrace = "javaStackTrace"
-        }
+    public init(
+      releaseVersion: String? = nil,
+      releaseBuild: String? = nil,
+      reason: Int,
+      status: Int,
+      importance: Int,
+      pssKB: Int64,
+      rssKB: Int64,
+      at: Foundation.Date? = nil,
+      description: String? = nil,
+      processName: String,
+      pid: Int,
+      traceBase64: String? = nil,
+      javaStackTrace: String? = nil
+    ) {
+      self.releaseVersion = releaseVersion
+      self.releaseBuild = releaseBuild
+      self.reason = reason
+      self.status = status
+      self.importance = importance
+      self.pssKB = pssKB
+      self.rssKB = rssKB
+      self.at = at
+      self.description = description
+      self.processName = processName
+      self.pid = pid
+      self.traceBase64 = traceBase64
+      self.javaStackTrace = javaStackTrace
     }
 
-    /// A MetricKit diagnostic payload.
-    public struct MetricKitDiagnostic: Codable, Hashable, Sendable {
-        /// `jsonRepresentation()`, the bytes as Apple wrote them.
-        public var payloadJSON: String
+    enum CodingKeys: String, CodingKey {
+      case releaseVersion = "releaseVersion"
+      case releaseBuild = "releaseBuild"
+      case reason = "reason"
+      case status = "status"
+      case importance = "importance"
+      case pssKB = "pssKB"
+      case rssKB = "rssKB"
+      case at = "at"
+      case description = "description"
+      case processName = "processName"
+      case pid = "pid"
+      case traceBase64 = "traceBase64"
+      case javaStackTrace = "javaStackTrace"
+    }
+  }
 
-        public init(
-            payloadJSON: String
-        ) {
-            self.payloadJSON = payloadJSON
-        }
+  /// A MetricKit diagnostic payload.
+  public struct MetricKitDiagnostic: Codable, Hashable, Sendable {
+    /// `jsonRepresentation()`, the bytes as Apple wrote them.
+    public var payloadJSON: String
 
-        enum CodingKeys: String, CodingKey {
-            case payloadJSON = "payloadJSON"
-        }
+    public init(
+      payloadJSON: String
+    ) {
+      self.payloadJSON = payloadJSON
     }
 
-    /// The parameter the error is about.
-    public struct ErrorSource: Codable, Hashable, Sendable {
-        public var parameter: String
+    enum CodingKeys: String, CodingKey {
+      case payloadJSON = "payloadJSON"
+    }
+  }
 
-        public init(
-            parameter: String
-        ) {
-            self.parameter = parameter
-        }
+  /// The parameter the error is about.
+  public struct ErrorSource: Codable, Hashable, Sendable {
+    public var parameter: String
 
-        enum CodingKeys: String, CodingKey {
-            case parameter = "parameter"
-        }
+    public init(
+      parameter: String
+    ) {
+      self.parameter = parameter
     }
 
-    public struct ErrorMeta: Codable, Hashable, Sendable {
-        public var retryAfterSeconds: Int
+    enum CodingKeys: String, CodingKey {
+      case parameter = "parameter"
+    }
+  }
 
-        public init(
-            retryAfterSeconds: Int
-        ) {
-            self.retryAfterSeconds = retryAfterSeconds
-        }
+  public struct ErrorMeta: Codable, Hashable, Sendable {
+    public var retryAfterSeconds: Int
 
-        enum CodingKeys: String, CodingKey {
-            case retryAfterSeconds = "retry_after_seconds"
-        }
+    public init(
+      retryAfterSeconds: Int
+    ) {
+      self.retryAfterSeconds = retryAfterSeconds
     }
 
-    public struct ErrorEntry: Codable, Hashable, Sendable {
-        /// The HTTP status, as text.
-        public var status: String
-        public var code: String
-        public var title: String
-        public var detail: String
-        public var source: ErrorSource?
-        public var meta: ErrorMeta?
+    enum CodingKeys: String, CodingKey {
+      case retryAfterSeconds = "retry_after_seconds"
+    }
+  }
 
-        public init(
-            status: String,
-            code: String,
-            title: String,
-            detail: String,
-            source: ErrorSource? = nil,
-            meta: ErrorMeta? = nil
-        ) {
-            self.status = status
-            self.code = code
-            self.title = title
-            self.detail = detail
-            self.source = source
-            self.meta = meta
-        }
+  public struct ErrorEntry: Codable, Hashable, Sendable {
+    /// The HTTP status, as text.
+    public var status: String
+    public var code: String
+    public var title: String
+    public var detail: String
+    public var source: ErrorSource?
+    public var meta: ErrorMeta?
 
-        enum CodingKeys: String, CodingKey {
-            case status = "status"
-            case code = "code"
-            case title = "title"
-            case detail = "detail"
-            case source = "source"
-            case meta = "meta"
-        }
+    public init(
+      status: String,
+      code: String,
+      title: String,
+      detail: String,
+      source: ErrorSource? = nil,
+      meta: ErrorMeta? = nil
+    ) {
+      self.status = status
+      self.code = code
+      self.title = title
+      self.detail = detail
+      self.source = source
+      self.meta = meta
     }
 
-    /// Every answer but a 200, on every route of the server: App Store Connect's error shape.
-    public struct ErrorBody: Codable, Hashable, Sendable {
-        public var errors: [ErrorEntry]
+    enum CodingKeys: String, CodingKey {
+      case status = "status"
+      case code = "code"
+      case title = "title"
+      case detail = "detail"
+      case source = "source"
+      case meta = "meta"
+    }
+  }
 
-        public init(
-            errors: [ErrorEntry]
-        ) {
-            self.errors = errors
-        }
+  /// Every answer but a 200, on every route of the server: App Store Connect's error shape.
+  public struct ErrorBody: Codable, Hashable, Sendable {
+    public var errors: [ErrorEntry]
 
-        enum CodingKeys: String, CodingKey {
-            case errors = "errors"
-        }
+    public init(
+      errors: [ErrorEntry]
+    ) {
+      self.errors = errors
     }
 
-    /// Where the build runs. Only `production` counts.
-    public struct Environment: RawRepresentable, Codable, Hashable, Sendable {
-        public let rawValue: String
+    enum CodingKeys: String, CodingKey {
+      case errors = "errors"
+    }
+  }
 
-        public init(rawValue: String) {
-            self.rawValue = rawValue
-        }
+  /// Where the build runs. Only `production` counts.
+  public struct Environment: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: String
 
-        public static let debug = Environment(rawValue: "debug")
-        public static let testflight = Environment(rawValue: "testflight")
-        public static let production = Environment(rawValue: "production")
-
-        /// Every constant above, in the schema's order.
-        public static let known: [Environment] = [.debug, .testflight, .production]
+    public init(rawValue: String) {
+      self.rawValue = rawValue
     }
 
-    public struct LogSeverity: RawRepresentable, Codable, Hashable, Sendable {
-        public let rawValue: String
+    public static let debug = Environment(rawValue: "debug")
+    public static let testflight = Environment(rawValue: "testflight")
+    public static let production = Environment(rawValue: "production")
 
-        public init(rawValue: String) {
-            self.rawValue = rawValue
-        }
+    /// Every constant above, in the schema's order.
+    public static let known: [Environment] = [.debug, .testflight, .production]
+  }
 
-        public static let info = LogSeverity(rawValue: "info")
-        public static let warn = LogSeverity(rawValue: "warn")
-        public static let error = LogSeverity(rawValue: "error")
-        public static let fatal = LogSeverity(rawValue: "fatal")
+  public struct LogSeverity: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: String
 
-        /// Every constant above, in the schema's order.
-        public static let known: [LogSeverity] = [.info, .warn, .error, .fatal]
+    public init(rawValue: String) {
+      self.rawValue = rawValue
     }
 
-    /// The platform the launch ran on, with what only its builds have.
-    public enum Platform: Codable, Hashable, Sendable {
-        case ios(IOSBuild)
-        case android(AndroidBuild)
+    public static let info = LogSeverity(rawValue: "info")
+    public static let warn = LogSeverity(rawValue: "warn")
+    public static let error = LogSeverity(rawValue: "error")
+    public static let fatal = LogSeverity(rawValue: "fatal")
+
+    /// Every constant above, in the schema's order.
+    public static let known: [LogSeverity] = [.info, .warn, .error, .fatal]
+  }
+
+  /// The platform the launch ran on, with what only its builds have.
+  public enum Platform: Codable, Hashable, Sendable {
+    case ios(IOSBuild)
+    case android(AndroidBuild)
+  }
+
+  /// What the platform kept of a process's end, or of a hang.
+  public enum Report: Codable, Hashable, Sendable {
+    case androidExit(AndroidExit)
+    case metricKitDiagnostic(MetricKitDiagnostic)
+  }
+
+  public enum SendBatch {
+    public struct Input: Codable, Hashable, Sendable {
+      /// A lowercase UUID the SDK gives the batch when it seals it: a batch sent again is stored once.
+      public var batchID: String
+      public var launch: Launch
+      /// The launch's first batch: the server counts a session by it.
+      public var launchStart: Bool
+      public var logs: [Log]
+      public var reports: [Report]
+
+      public init(
+        batchID: String,
+        launch: Launch,
+        launchStart: Bool,
+        logs: [Log],
+        reports: [Report]
+      ) {
+        self.batchID = batchID
+        self.launch = launch
+        self.launchStart = launchStart
+        self.logs = logs
+        self.reports = reports
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case batchID = "batchID"
+        case launch = "launch"
+        case launchStart = "launchStart"
+        case logs = "logs"
+        case reports = "reports"
+      }
     }
 
-    /// What the platform kept of a process's end, or of a hang.
-    public enum Report: Codable, Hashable, Sendable {
-        case androidExit(AndroidExit)
-        case metricKitDiagnostic(MetricKitDiagnostic)
+    /// What tells crashcart's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
+    /// Caddy answers an empty one where no route matches.
+    public struct Output: Codable, Hashable, Sendable {
+      /// The stored batch's.
+      public var batchID: String
+
+      public init(
+        batchID: String
+      ) {
+        self.batchID = batchID
+      }
+
+      enum CodingKeys: String, CodingKey {
+        case batchID = "batchID"
+      }
     }
+  }
 
-    public enum SendBatch {
-        public struct Input: Codable, Hashable, Sendable {
-            /// A lowercase UUID the SDK gives the batch when it seals it: a batch sent again is stored once.
-            public var batchID: String
-            public var launch: Launch
-            /// The launch's first batch: the server counts a session by it.
-            public var launchStart: Bool
-            public var logs: [Log]
-            public var reports: [Report]
-
-            public init(
-                batchID: String,
-                launch: Launch,
-                launchStart: Bool,
-                logs: [Log],
-                reports: [Report]
-            ) {
-                self.batchID = batchID
-                self.launch = launch
-                self.launchStart = launchStart
-                self.logs = logs
-                self.reports = reports
-            }
-
-            enum CodingKeys: String, CodingKey {
-                case batchID = "batchID"
-                case launch = "launch"
-                case launchStart = "launchStart"
-                case logs = "logs"
-                case reports = "reports"
-            }
-        }
-
-        /// What tells crashcart's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
-        /// Caddy answers an empty one where no route matches.
-        public struct Output: Codable, Hashable, Sendable {
-            /// The stored batch's.
-            public var batchID: String
-
-            public init(
-                batchID: String
-            ) {
-                self.batchID = batchID
-            }
-
-            enum CodingKeys: String, CodingKey {
-                case batchID = "batchID"
-            }
-        }
-    }
-
-    /// What every method's path starts with, relative to the server's base URL.
-    public static let pathPrefix = "v1/"
+  /// What every method's path starts with, relative to the server's base URL.
+  public static let pathPrefix = "v1/"
 }
 
 /// The schema's error body: the body of each answer of another status than 200.
 public typealias APIErrorBody = API.ErrorBody
 
 extension API.Log {
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.at = try c.time(forKey: .at)
-        self.severity = try c.decode(API.LogSeverity.self, forKey: .severity)
-        self.message = try c.decode(String.self, forKey: .message)
-    }
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.at = try c.time(forKey: .at)
+    self.severity = try c.decode(API.LogSeverity.self, forKey: .severity)
+    self.message = try c.decode(String.self, forKey: .message)
+  }
 
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(time: self.at, forKey: .at)
-        try c.encode(self.severity, forKey: .severity)
-        try c.encode(self.message, forKey: .message)
-    }
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(time: self.at, forKey: .at)
+    try c.encode(self.severity, forKey: .severity)
+    try c.encode(self.message, forKey: .message)
+  }
 }
 
 extension API.AndroidExit {
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.releaseVersion = try c.decodeIfPresent(String.self, forKey: .releaseVersion)
-        self.releaseBuild = try c.decodeIfPresent(String.self, forKey: .releaseBuild)
-        self.reason = try c.decode(Int.self, forKey: .reason)
-        self.status = try c.decode(Int.self, forKey: .status)
-        self.importance = try c.decode(Int.self, forKey: .importance)
-        self.pssKB = try c.decode(Int64.self, forKey: .pssKB)
-        self.rssKB = try c.decode(Int64.self, forKey: .rssKB)
-        self.at = try c.time(forKey: .at)
-        self.description = try c.decodeIfPresent(String.self, forKey: .description)
-        self.processName = try c.decode(String.self, forKey: .processName)
-        self.pid = try c.decode(Int.self, forKey: .pid)
-        self.traceBase64 = try c.decodeIfPresent(String.self, forKey: .traceBase64)
-        self.javaStackTrace = try c.decodeIfPresent(String.self, forKey: .javaStackTrace)
-    }
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.releaseVersion = try c.decodeIfPresent(String.self, forKey: .releaseVersion)
+    self.releaseBuild = try c.decodeIfPresent(String.self, forKey: .releaseBuild)
+    self.reason = try c.decode(Int.self, forKey: .reason)
+    self.status = try c.decode(Int.self, forKey: .status)
+    self.importance = try c.decode(Int.self, forKey: .importance)
+    self.pssKB = try c.decode(Int64.self, forKey: .pssKB)
+    self.rssKB = try c.decode(Int64.self, forKey: .rssKB)
+    self.at = try c.time(forKey: .at)
+    self.description = try c.decodeIfPresent(String.self, forKey: .description)
+    self.processName = try c.decode(String.self, forKey: .processName)
+    self.pid = try c.decode(Int.self, forKey: .pid)
+    self.traceBase64 = try c.decodeIfPresent(String.self, forKey: .traceBase64)
+    self.javaStackTrace = try c.decodeIfPresent(String.self, forKey: .javaStackTrace)
+  }
 
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encodeIfPresent(self.releaseVersion, forKey: .releaseVersion)
-        try c.encodeIfPresent(self.releaseBuild, forKey: .releaseBuild)
-        try c.encode(self.reason, forKey: .reason)
-        try c.encode(self.status, forKey: .status)
-        try c.encode(self.importance, forKey: .importance)
-        try c.encode(self.pssKB, forKey: .pssKB)
-        try c.encode(self.rssKB, forKey: .rssKB)
-        try c.encode(time: self.at, forKey: .at)
-        try c.encodeIfPresent(self.description, forKey: .description)
-        try c.encode(self.processName, forKey: .processName)
-        try c.encode(self.pid, forKey: .pid)
-        try c.encodeIfPresent(self.traceBase64, forKey: .traceBase64)
-        try c.encodeIfPresent(self.javaStackTrace, forKey: .javaStackTrace)
-    }
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encodeIfPresent(self.releaseVersion, forKey: .releaseVersion)
+    try c.encodeIfPresent(self.releaseBuild, forKey: .releaseBuild)
+    try c.encode(self.reason, forKey: .reason)
+    try c.encode(self.status, forKey: .status)
+    try c.encode(self.importance, forKey: .importance)
+    try c.encode(self.pssKB, forKey: .pssKB)
+    try c.encode(self.rssKB, forKey: .rssKB)
+    try c.encode(time: self.at, forKey: .at)
+    try c.encodeIfPresent(self.description, forKey: .description)
+    try c.encode(self.processName, forKey: .processName)
+    try c.encode(self.pid, forKey: .pid)
+    try c.encodeIfPresent(self.traceBase64, forKey: .traceBase64)
+    try c.encodeIfPresent(self.javaStackTrace, forKey: .javaStackTrace)
+  }
 }
 
 /// An object of one key, its case's name; one with none of them or two is refused.
 extension API.Platform {
-    private enum CodingKeys: String, CodingKey {
-        case ios = "ios"
-        case android = "android"
-    }
+  private enum CodingKeys: String, CodingKey {
+    case ios = "ios"
+    case android = "android"
+  }
 
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard let key = c.allKeys.first, c.allKeys.count == 1 else {
-            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Platform"))
-        }
-        switch key {
-        case .ios: self = .ios(try c.decode(API.IOSBuild.self, forKey: .ios))
-        case .android: self = .android(try c.decode(API.AndroidBuild.self, forKey: .android))
-        }
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    guard let key = c.allKeys.first, c.allKeys.count == 1 else {
+      throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Platform"))
     }
+    switch key {
+    case .ios: self = .ios(try c.decode(API.IOSBuild.self, forKey: .ios))
+    case .android: self = .android(try c.decode(API.AndroidBuild.self, forKey: .android))
+    }
+  }
 
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .ios(let value): try c.encode(value, forKey: .ios)
-        case .android(let value): try c.encode(value, forKey: .android)
-        }
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .ios(let value): try c.encode(value, forKey: .ios)
+    case .android(let value): try c.encode(value, forKey: .android)
     }
+  }
 }
 
 /// An object of one key, its case's name; one with none of them or two is refused.
 extension API.Report {
-    private enum CodingKeys: String, CodingKey {
-        case androidExit = "androidExit"
-        case metricKitDiagnostic = "metricKitDiagnostic"
-    }
+  private enum CodingKeys: String, CodingKey {
+    case androidExit = "androidExit"
+    case metricKitDiagnostic = "metricKitDiagnostic"
+  }
 
-    public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        guard let key = c.allKeys.first, c.allKeys.count == 1 else {
-            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Report"))
-        }
-        switch key {
-        case .androidExit: self = .androidExit(try c.decode(API.AndroidExit.self, forKey: .androidExit))
-        case .metricKitDiagnostic: self = .metricKitDiagnostic(try c.decode(API.MetricKitDiagnostic.self, forKey: .metricKitDiagnostic))
-        }
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    guard let key = c.allKeys.first, c.allKeys.count == 1 else {
+      throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of Report"))
     }
+    switch key {
+    case .androidExit: self = .androidExit(try c.decode(API.AndroidExit.self, forKey: .androidExit))
+    case .metricKitDiagnostic: self = .metricKitDiagnostic(try c.decode(API.MetricKitDiagnostic.self, forKey: .metricKitDiagnostic))
+    }
+  }
 
-    public func encode(to encoder: any Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        switch self {
-        case .androidExit(let value): try c.encode(value, forKey: .androidExit)
-        case .metricKitDiagnostic(let value): try c.encode(value, forKey: .metricKitDiagnostic)
-        }
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .androidExit(let value): try c.encode(value, forKey: .androidExit)
+    case .metricKitDiagnostic(let value): try c.encode(value, forKey: .metricKitDiagnostic)
     }
+  }
 }
 
 extension APISignedInTransport {
-    /// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
-    /// `batchID`).
-    public func sendBatch(_ input: API.SendBatch.Input) async throws(APICallError<Failure>) -> API.SendBatch.Output {
-        try await APICallError.answer(posting: input, to: "SendBatch", send: send)
-    }
+  /// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
+  /// `batchID`).
+  public func sendBatch(_ input: API.SendBatch.Input) async throws(APICallError<Failure>) -> API.SendBatch.Output {
+    try await APICallError.answer(posting: input, to: "SendBatch", send: send)
+  }
 }
 
 /// One request of the API: name is its method's, the path after API.pathPrefix.
 public enum APIRequest: Hashable, Sendable {
-    case get(name: String)
-    case post(name: String, body: Data)
+  case get(name: String)
+  case post(name: String, body: Data)
 
-    public var verb: APIVerb {
-        switch self {
-        case .get: .get
-        case .post: .post
-        }
+  public var verb: APIVerb {
+    switch self {
+    case .get: .get
+    case .post: .post
     }
+  }
 
-    public var name: String {
-        switch self {
-        case .get(let name), .post(let name, _): name
-        }
+  public var name: String {
+    switch self {
+    case .get(let name), .post(let name, _): name
     }
+  }
 
-    /// Relative to the server's base URL.
-    public var path: String { API.pathPrefix + name }
+  /// Relative to the server's base URL.
+  public var path: String { API.pathPrefix + name }
 
-    /// The JSON a POST carries; a GET carries none.
-    public var body: Data? {
-        switch self {
-        case .get: nil
-        case .post(_, let body): body
-        }
+  /// The JSON a POST carries; a GET carries none.
+  public var body: Data? {
+    switch self {
+    case .get: nil
+    case .post(_, let body): body
     }
+  }
 }
 
 public enum APIVerb: String, Sendable {
-    case get = "GET"
-    case post = "POST"
+  case get = "GET"
+  case post = "POST"
 }
 
 /// The status and body of one answer: what a transport returns and what apiAnswer gives the server to send.
 public struct APIResponse: Hashable, Sendable {
-    public var status: Int
-    public var body: Data
+  public var status: Int
+  public var body: Data
 
-    public init(status: Int, body: Data) {
-        self.status = status
-        self.body = body
-    }
+  public init(status: Int, body: Data) {
+    self.status = status
+    self.body = body
+  }
 }
 
 /// Everything a method's client function throws.
 public enum APICallError<Failure: Error>: Error {
-    /// The input is one JSON cannot hold (a Double that is no number); nothing was sent.
-    case unwritableInput(method: String, why: String)
-    /// What send threw. The server may have run the method: a timeout is thrown after the request reached it.
-    case sendFailed(method: String, failure: Failure)
-    /// The server answered with another status than 200 and the schema's error body.
-    case refused(method: String, status: Int, error: APIErrorBody)
-    /// The body is not JSON of what its status says it holds: a 200's the method's output, another's the error body.
-    /// Whatever its status, a 200 too, the method is not known to have run: a proxy may have answered for the server.
-    /// why names the place and quotes nothing of the body, which may hold a token.
-    case unreadableAnswer(method: String, response: APIResponse, why: String)
+  /// The input is one JSON cannot hold (a Double that is no number); nothing was sent.
+  case unwritableInput(method: String, why: String)
+  /// What send threw. The server may have run the method: a timeout is thrown after the request reached it.
+  case sendFailed(method: String, failure: Failure)
+  /// The server answered with another status than 200 and the schema's error body.
+  case refused(method: String, status: Int, error: APIErrorBody)
+  /// The body is not JSON of what its status says it holds: a 200's the method's output, another's the error body.
+  /// Whatever its status, a 200 too, the method is not known to have run: a proxy may have answered for the server.
+  /// why names the place and quotes nothing of the body, which may hold a token.
+  case unreadableAnswer(method: String, response: APIResponse, why: String)
 }
 
 extension APICallError: Equatable where Failure: Equatable {}
 
 extension APICallError: CustomStringConvertible {
-    /// What a log holds: no field of the error body, which may hold a phone or an email, and nothing of another body.
-    public var description: String {
-        switch self {
-        case .unwritableInput(let method, let why): "\(method)'s input is not written as JSON: \(why)"
-        case .sendFailed(let method, let failure): "\(method) got no answer: \(failure)"
-        case .refused(let method, let status, _): "\(method) was answered \(status)"
-        case .unreadableAnswer(let method, let response, let why):
-            "\(method)'s answer of status \(response.status) is not read: \(why)"
-        }
+  /// What a log holds: no field of the error body, which may hold a phone or an email, and nothing of another body.
+  public var description: String {
+    switch self {
+    case .unwritableInput(let method, let why): "\(method)'s input is not written as JSON: \(why)"
+    case .sendFailed(let method, let failure): "\(method) got no answer: \(failure)"
+    case .refused(let method, let status, _): "\(method) was answered \(status)"
+    case .unreadableAnswer(let method, let response, let why):
+      "\(method)'s answer of status \(response.status) is not read: \(why)"
     }
+  }
 }
 
 /// Sends one request, its verb, path and body, and returns the answer, whatever the status; send throws when it
 /// has no answer to return. Its requests are the Get and SignedOut methods', called before sign-in: they take no
 /// token. An API with no such method has it too, with no function.
 public protocol APISignedOutTransport: Sendable {
-    associatedtype Failure: Error
+  associatedtype Failure: Error
 
-    func send(_ request: APIRequest) async throws(Failure) -> APIResponse
+  func send(_ request: APIRequest) async throws(Failure) -> APIResponse
 }
 
 /// Sends one request, its verb, path and body, and returns the answer, whatever the status; send throws when it
 /// has no answer to return. Its requests are the SignedIn methods': each carries what tells the server who calls.
 /// An API with no such method has it too, with no function.
 public protocol APISignedInTransport: Sendable {
-    associatedtype Failure: Error
+  associatedtype Failure: Error
 
-    func send(_ request: APIRequest) async throws(Failure) -> APIResponse
+  func send(_ request: APIRequest) async throws(Failure) -> APIResponse
 }
 
 // on the error type: its Failure is send's, and APICallError.answer is no method of the schema's own name
 extension APICallError {
-    /// What send answers to request, read as the method's output, or thrown.
-    fileprivate static func answer<Output: Decodable & Sendable>(
-        to request: APIRequest, send: (APIRequest) async throws(Failure) -> APIResponse
-    ) async throws(Self) -> Output {
-        let response: APIResponse
-        do { response = try await send(request) } catch { throw .sendFailed(method: request.name, failure: error) }
-        guard response.status == 200 else {
-            let error: APIErrorBody = try read(response, of: request.name)
-            throw .refused(method: request.name, status: response.status, error: error)
-        }
-        return try read(response, of: request.name)
+  /// What send answers to request, read as the method's output, or thrown.
+  fileprivate static func answer<Output: Decodable & Sendable>(
+    to request: APIRequest, send: (APIRequest) async throws(Failure) -> APIResponse
+  ) async throws(Self) -> Output {
+    let response: APIResponse
+    do { response = try await send(request) } catch {
+      throw .sendFailed(method: request.name, failure: error)
     }
+    guard response.status == 200 else {
+      let error: APIErrorBody = try read(response, of: request.name)
+      throw .refused(method: request.name, status: response.status, error: error)
+    }
+    return try read(response, of: request.name)
+  }
 
-    /// The same for a POST of input as its JSON; nothing is sent when it is none.
-    fileprivate static func answer<Input: Encodable, Output: Decodable & Sendable>(
-        posting input: Input, to method: String, send: (APIRequest) async throws(Failure) -> APIResponse
-    ) async throws(Self) -> Output {
-        let body: Data
-        do {
-            body = try APIWire.encoder.encode(input)
-        } catch {
-            throw .unwritableInput(method: method, why: APIWire.whyUnwritten(error))
-        }
-        return try await answer(to: .post(name: method, body: body), send: send)
+  /// The same for a POST of input as its JSON; nothing is sent when it is none.
+  fileprivate static func answer<Input: Encodable, Output: Decodable & Sendable>(
+    posting input: Input, to method: String, send: (APIRequest) async throws(Failure) -> APIResponse
+  ) async throws(Self) -> Output {
+    let body: Data
+    do {
+      body = try APIWire.encoder.encode(input)
+    } catch {
+      throw .unwritableInput(method: method, why: APIWire.whyUnwritten(error))
     }
+    return try await answer(to: .post(name: method, body: body), send: send)
+  }
 
-    private static func read<Body: Decodable>(_ response: APIResponse, of method: String) throws(Self) -> Body {
-        do {
-            return try JSONDecoder().decode(Body.self, from: response.body)
-        } catch {
-            throw .unreadableAnswer(method: method, response: response, why: APIWire.whyUnread(error))
-        }
+  private static func read<Body: Decodable>(_ response: APIResponse, of method: String) throws(Self)
+    -> Body
+  {
+    do {
+      return try JSONDecoder().decode(Body.self, from: response.body)
+    } catch {
+      throw .unreadableAnswer(method: method, response: response, why: APIWire.whyUnread(error))
     }
+  }
 }
 
 /// How the API's JSON is written and read, by this file and by the server's, a module of its own.
 public enum APIWire {
-    /// The keys sorted, so the same value gives the same bytes each time, and / as it is, as the Kotlin client
-    /// writes it.
-    public static var encoder: JSONEncoder {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return encoder
-    }
+  /// The keys sorted, so the same value gives the same bytes each time, and / as it is, as the Kotlin client
+  /// writes it.
+  public static var encoder: JSONEncoder {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    return encoder
+  }
 
-    /// What the body of a method with no field is read as: any JSON object. The init(from:) Swift writes for an
-    /// empty struct asks for no container, so it reads any JSON.
-    public struct Nothing: Decodable, Sendable {
-        private enum Key: CodingKey {}
+  /// What the body of a method with no field is read as: any JSON object. The init(from:) Swift writes for an
+  /// empty struct asks for no container, so it reads any JSON.
+  public struct Nothing: Decodable, Sendable {
+    private enum Key: CodingKey {}
 
-        public init(from decoder: any Decoder) throws {
-            _ = try decoder.container(keyedBy: Key.self)
-        }
+    public init(from decoder: any Decoder) throws {
+      _ = try decoder.container(keyedBy: Key.self)
     }
+  }
 
-    /// Why a value is not written as JSON, by its place: note.marks[1]: a value JSON cannot hold. It quotes no
-    /// value, which may be a secret.
-    public static func whyUnwritten(_ error: any Error) -> String {
-        guard case .invalidValue(_, let context) = error as? EncodingError else { return "a value JSON cannot hold" }
-        return "\(place(context.codingPath)): a value JSON cannot hold"
+  /// Why a value is not written as JSON, by its place: note.marks[1]: a value JSON cannot hold. It quotes no
+  /// value, which may be a secret.
+  public static func whyUnwritten(_ error: any Error) -> String {
+    guard case .invalidValue(_, let context) = error as? EncodingError else {
+      return "a value JSON cannot hold"
     }
+    return "\(place(context.codingPath)): a value JSON cannot hold"
+  }
 
-    /// Why a body is not read, by its place: note.tags[1]: expected a string. It quotes no value of the body,
-    /// which may be a secret.
-    public static func whyUnread(_ error: any Error) -> String {
-        guard let error = error as? DecodingError else { return "\(error)" }
-        func kind(_ type: Any.Type) -> String {
-            switch type {
-            case is String.Type: "a string"
-            case is Bool.Type: "true or false"
-            case is any Numeric.Type: "a number"
-            case is [Any].Type: "an array"
-            default: "an object"
-            }
-        }
-        switch error {
-        case .valueNotFound(let type, let context):
-            return "\(place(context.codingPath)): expected \(kind(type)), found null"
-        case .typeMismatch(let type, let context):
-            return "\(place(context.codingPath)): expected \(kind(type))"
-        // a decoder may give a number of the wrong size or a fraction this error, with no path
-        case .dataCorrupted(let context) where context.codingPath.isEmpty:
-            return "the body is not JSON, or holds a number its field cannot"
-        case .dataCorrupted(let context):
-            return "\(place(context.codingPath)): a value the field cannot hold"
-        case .keyNotFound(let key, let context):
-            return "\(place(context.codingPath + [key])): missing"
-        @unknown default:
-            return "\(error)"
-        }
+  /// Why a body is not read, by its place: note.tags[1]: expected a string. It quotes no value of the body,
+  /// which may be a secret.
+  public static func whyUnread(_ error: any Error) -> String {
+    guard let error = error as? DecodingError else { return "\(error)" }
+    func kind(_ type: Any.Type) -> String {
+      switch type {
+      case is String.Type: "a string"
+      case is Bool.Type: "true or false"
+      case is any Numeric.Type: "a number"
+      case is [Any].Type: "an array"
+      default: "an object"
+      }
     }
+    switch error {
+    case .valueNotFound(let type, let context):
+      return "\(place(context.codingPath)): expected \(kind(type)), found null"
+    case .typeMismatch(let type, let context):
+      return "\(place(context.codingPath)): expected \(kind(type))"
+    // a decoder may give a number of the wrong size or a fraction this error, with no path
+    case .dataCorrupted(let context) where context.codingPath.isEmpty:
+      return "the body is not JSON, or holds a number its field cannot"
+    case .dataCorrupted(let context):
+      return "\(place(context.codingPath)): a value the field cannot hold"
+    case .keyNotFound(let key, let context):
+      return "\(place(context.codingPath + [key])): missing"
+    @unknown default:
+      return "\(error)"
+    }
+  }
 
-    /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or the body itself.
-    private static func place(_ path: [any CodingKey]) -> String {
-        guard !path.isEmpty else { return "the body" }
-        var place = ""
-        for key in path {
-            if let index = key.intValue {
-                place += "[\(index)]"
-            } else {
-                place += (place.isEmpty ? "" : ".") + key.stringValue
-            }
-        }
-        return place
+  /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or the body itself.
+  private static func place(_ path: [any CodingKey]) -> String {
+    guard !path.isEmpty else { return "the body" }
+    var place = ""
+    for key in path {
+      if let index = key.intValue {
+        place += "[\(index)]"
+      } else {
+        place += (place.isEmpty ? "" : ".") + key.stringValue
+      }
     }
+    return place
+  }
 }
 
 extension KeyedDecodingContainer {
-    /// A time as the server writes it, the milliseconds since 1970; a missing or null key is no time.
-    fileprivate func time(forKey key: Key) throws -> Date? {
-        guard let milliseconds = try decodeIfPresent(Int64.self, forKey: key) else { return nil }
-        return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
-    }
+  /// A time as the server writes it, the milliseconds since 1970; a missing or null key is no time.
+  fileprivate func time(forKey key: Key) throws -> Date? {
+    guard let milliseconds = try decodeIfPresent(Int64.self, forKey: key) else { return nil }
+    return Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+  }
 }
 
 extension KeyedEncodingContainer {
-    /// A time to its nearest millisecond; no time writes no key, and a time that is no number of milliseconds
-    /// (infinite, not a number) is refused.
-    fileprivate mutating func encode(time: Date?, forKey key: Key) throws {
-        guard let time else { return }
-        guard let milliseconds = Int64(exactly: (time.timeIntervalSince1970 * 1000).rounded()) else {
-            throw EncodingError.invalidValue(
-                time, .init(codingPath: codingPath + [key], debugDescription: "no time the API holds"))
-        }
-        try encode(milliseconds, forKey: key)
+  /// A time to its nearest millisecond; no time writes no key, and a time that is no number of milliseconds
+  /// (infinite, not a number) is refused.
+  fileprivate mutating func encode(time: Date?, forKey key: Key) throws {
+    guard let time else { return }
+    guard let milliseconds = Int64(exactly: (time.timeIntervalSince1970 * 1000).rounded()) else {
+      throw EncodingError.invalidValue(
+        time, .init(codingPath: codingPath + [key], debugDescription: "no time the API holds"))
     }
+    try encode(milliseconds, forKey: key)
+  }
 }
