@@ -1,5 +1,5 @@
 {
-  "originHash" : "f99aa15628e049cb19cf1ea5a5fdc7a2a7a6932048d0888128c1d3c067b621c2",
+  "originHash" : "d7f8099c0cbda4a9ac9fa0888daeb158c2c5424a39cbf9fa52ec892e4edc62ad",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/at-least/OneDB.git",
       "state" : {
-        "revision" : "ef253c0e9a0f8a97baee47ddabcfa7ea2dfa4bee",
-        "version" : "0.9.0"
+        "revision" : "e35532ba75c11d630ae37b885f9b02e0ca325032",
+        "version" : "0.11.0"
       }
     },
     {
