@@ -10,25 +10,16 @@ private let native = ["--build-system", "native"]
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
 /// Store.write refused. Its test steps: the checks' own tests, the server's, and ReaderFuzz.
-let serverPart = Part(
-  "server",
-  holds:
-    "swift-format, the section 7 and repository checks, the server's build, its tests and ReaderFuzz"
-) { (steps) throws(PartStopped) in
+let serverPart = Part("server") { (steps) throws(PartStopped) in
   try steps.check("hooks") {
     // the hooks are the repository's: a fresh clone gets them here
     if try attempt(["git", "config", "core.hooksPath"]).text != ".githooks" {
       try run(["git", "config", "core.hooksPath", ".githooks"])
-      say(.passed("server: set core.hooksPath to .githooks"))
+      steps.say("set core.hooksPath to .githooks")
     }
   }
   try steps.check("swift-format") {
-    do {
-      try swiftFormat(["lint", "--strict", "--parallel"])
-    } catch {
-      throw Refused(
-        "the files above are not in the repository's layout: make format rewrites them (\(error))")
-    }
+    try refuseFilesSwiftFormatWouldChange(swiftFiles(), fix: "make format rewrites them")
   }
   #if os(Linux)
     try steps.check("shellcheck") { try shellCheck() }
@@ -49,12 +40,12 @@ let serverPart = Part(
 
   // the checks' tests read their own package alone
   try steps.step("checks-tests", reads: ["server/Gate"]) {
-    try run(["swift", "test", "--package-path", "server/Gate", "--skip-build"] + native)
+    try nativeSwiftTestsPass(package: "server/Gate")
   }
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
   try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
-    try run(["swift", "test", "--package-path", "server", "--skip-build"] + native)
+    try nativeSwiftTestsPass(package: "server")
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
     try readerFuzz("\(products)/ReaderFuzz")
@@ -132,12 +123,20 @@ private func readerFuzz(_ program: String) throws {
   try FileManager.default.removeItem(atPath: found)
 }
 
-/// swift-format over every Swift file of the repository, with its .swift-format:
-/// the Xcode toolchain's on the mini, swift.org's toolchain's on lab. server/testdata's Swift is left out: it is the
-/// source of the recorded dSYM fixtures, whose line tables the tests compare. So is OneRPC's output
-/// (*.generated.swift), written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests; and .claude, an
-/// agent's own files.
-func swiftFormat(_ words: [String]) throws {
+/// A package's tests, built already by SwiftPM's native build. swiftTests(package:) counts them by its default build,
+/// and SwiftPM runs every test target's tests in one run, which refuseSwiftTestsOtherThan takes for one target's, so
+/// the run is held to some tests that ran and passed, how many not known.
+private func nativeSwiftTestsPass(package: String) throws {
+  try passing(
+    ["swift", "test", "--package-path", package, "--skip-build"] + native,
+    fix: "a run that says no passed \"Test run with\" ran no test: mend what the lines above say",
+    passed: { swiftTestsPassedInAll($0) > 0 })
+}
+
+/// The Swift files swift-format lays out, with the repository's .swift-format: every one but server/testdata's, the
+/// source of the recorded dSYM fixtures, whose line tables the tests compare; OneRPC's output (*.generated.swift),
+/// written by GenerateAPI in OneRPC's own layout and held by GenerateAPITests; and .claude's, an agent's own files.
+func swiftFiles() throws -> [String] {
   let files = try answer([
     "git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "*.swift",
     ":!server/testdata/*", ":!*.generated.swift", ":!.claude/*",
@@ -148,10 +147,5 @@ func swiftFormat(_ words: [String]) throws {
   guard files.contains("Package.swift") else {
     throw Refused("swift-format would not read Package.swift: git lists \(files.count) Swift files")
   }
-  #if os(macOS)
-    let tool = ["xcrun", "swift-format"]
-  #else
-    let tool = ["swift-format"]
-  #endif
-  try run(tool + words + files)
+  return files
 }

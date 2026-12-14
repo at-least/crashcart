@@ -156,8 +156,7 @@ private func smoke(_ box: Box, version: String, journal: Journal, errors: String
   let server = try Running(
     box.words("umask 027; echo $$ >\(box.data)/pid; \(settings) exec \(box.program) serve"),
     output: journal.path, errors: errors)
-  // by the pid serve's shell wrote, not Running.signal: in a container the program run here is docker exec, which
-  // passes no signal on
+  // by the pid serve's shell wrote: in a container the program run here is docker exec, which passes no signal on
   let kill = { (signal: String) in
     _ = try attempt(box.words("kill -\(signal) $(cat \(box.data)/pid)"))
   }

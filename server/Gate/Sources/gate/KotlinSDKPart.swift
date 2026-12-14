@@ -10,23 +10,15 @@
   /// (4-space indent, 100 columns) for layout and import order, detekt for every rule (sdk/android/detekt.yml, the
   /// shared configuration of every Kotlin project byte for byte, then detekt-local.yml beside it when there is one),
   /// the compiler with every warning an error, and the SDK's unit tests.
-  let kotlinSDKPart = Part(
-    "kotlin-sdk",
-    holds:
-      "ktfmt, detekt (its shared configuration, a planted println reported), the compiler's warnings and the SDK's tests"
-  ) { (steps) throws(PartStopped) in
+  let kotlinSDKPart = Part("kotlin-sdk") { (steps) throws(PartStopped) in
     try steps.check("ktfmt") {
-      guard try Ktfmt().run(["--dry-run", "--set-exit-if-changed"]) == .exited(0) else {
-        throw Refused("ktfmt would change the files above: make format rewrites them")
-      }
+      try refuseFilesKtfmtWouldChange(
+        kotlinFiles(), jarFolder: jars(), fix: "make format rewrites them")
     }
     try steps.check("detekt") {
-      let shared = NSHomeDirectory() + "/.config/detekt/detekt.yml"
-      guard FileManager.default.fileExists(atPath: shared) else {
-        throw Refused(
-          "\(shared) is not there: put it there")
-      }
-      try refuseADetektConfigurationOtherThan(shared: shared, project: "\(sdk)/detekt.yml")
+      try refuseADetektConfigurationOtherThan(
+        shared: NSHomeDirectory() + "/.config/detekt/detekt.yml",
+        project: "\(sdk)/detekt.yml")
       let detekt = try Detekt()
       let local = FileManager.default.fileExists(atPath: localDetekt) ? localDetekt : nil
       try run(detekt.words(for: "\(sdk)/src", local: local))
@@ -35,78 +27,42 @@
     // -Pcrashcart.gate: build.gradle's warnings-as-errors, which an app's build of the SDK has not
     let gradle = ["\(sdk)/gradlew", "-p", sdk, "-q", "-Pcrashcart.gate"]
     try steps.check("compile") { try run(gradle + ["compileDebugUnitTestSources"]) }
-    try steps.step("unit", reads: ["sdk/android"]) { try run(gradle + ["testDebugUnitTest"]) }
+    try steps.step("unit", reads: ["sdk/android"]) {
+      let declared = try kotlinFiles(in: "\(sdk)/src/test").reduce(0) {
+        $0 + kotlinTestsDeclared(in: try String(contentsOfFile: $1, encoding: .utf8))
+      }
+      let (end, output) = try attempt(gradle + ["testDebugUnitTest"])
+      let results = "\(sdk)/build/test-results/testDebugUnitTest"
+      let reports = try (FileManager.default.contentsOfDirectory(atPath: results))
+        .filter { $0.hasSuffix(".xml") }
+        .map { try String(contentsOfFile: "\(results)/\($0)", encoding: .utf8) }
+      try refuseKotlinTestsOtherThan(declared, end: end, output: output, reports: reports)
+    }
   }
 
   func formatKotlin() throws {
-    let ktfmt = try Ktfmt()
-    // one pass can leave a file the next pass changes again
-    for _ in 1...4 where try ktfmt.run(["--set-exit-if-changed"]) == .exited(0) {
-      return
-    }
-    throw Refused("ktfmt still changed a file on its fourth pass")
+    try rewriteByKtfmt(kotlinFiles(), jarFolder: jars())
   }
 
-  /// The environment's `name`, nil when it is empty too.
-  private func setVariable(_ name: String) -> String? {
-    ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+  /// The folder the gate's jars are kept in, each fetched once at its pinned version and checked against its sha256:
+  /// nothing of them is in the repository or in the SDK's build.gradle, which an app's build reads, so ktfmt runs from
+  /// its jar and not its Gradle plugin.
+  private func jars() -> String {
+    let caches = ProcessInfo.processInfo.environment["XDG_CACHE_HOME"].flatMap {
+      $0.isEmpty ? nil : $0
+    }
+    return (caches ?? NSHomeDirectory() + "/.cache") + "/crashcart-gate"
   }
 
-  /// A jar run by java, fetched once at its pinned version and checked against its sha256 before it is kept: nothing
-  /// of it is in the repository or in the SDK's build.gradle, which an app's build reads.
-  private struct Jar {
-    let url: String
-    let sha256: String
-
-    /// Its path, fetched first when it is not there.
-    func path() throws -> String {
-      let caches = setVariable("XDG_CACHE_HOME") ?? NSHomeDirectory() + "/.cache"
-      let folder = "\(caches)/crashcart-gate"
-      let name = String(url.split(separator: "/").last ?? "")
-      let kept = "\(folder)/\(name)"
-      let files = FileManager.default
-      if files.fileExists(atPath: kept) { return kept }
-      try files.createDirectory(atPath: folder, withIntermediateDirectories: true)
-      let part = "\(kept).\(UUID().uuidString)"
-      defer { try? files.removeItem(atPath: part) }
-      try run(["curl", "-fsSL", "-o", part, url])
-      let sum = try answer(["sha256sum", part]).prefix { $0 != " " }
-      guard sum == sha256 else {
-        throw Refused("\(url) is not the file its sha256 names, but \(sum)")
-      }
-      // in place of one another run fetched meanwhile, as mv does
-      guard unsafe rename(part, kept) == 0 else {
-        throw Refused(unsafe "cannot keep \(kept): \(String(cString: strerror(errno)))")
-      }
-      return kept
-    }
-  }
-
-  /// ktfmt's jar, not its Gradle plugin: an app takes the SDK as a source dependency, so a plugin in build.gradle would
-  /// be resolved in the app's build.
-  private struct Ktfmt {
-    private let jar: String
-    /// A *.generated.kt file is OneRPC's output, from sdk/swift/Schema/v1, in OneRPC's own layout: ktfmt does not read
-    /// it and detekt reports nothing of it (the shared detekt.yml), as OneRPC's tests hold its code and
-    /// GenerateAPITests holds it to what the schema generates.
-    private let files: [String]
-
-    init() throws {
-      jar = try Jar(
-        url:
-          "https://github.com/Kotlin/ktfmt/releases/download/v0.65.1/ktfmt-0.65.1-with-dependencies.jar",
-        sha256: "97caf2a7f78fe4d129e96b53d6df238d00540c2fc35cb930a86548ebfeb36da1"
-      ).path()
-      let source = "\(sdk)/src"
-      files = (FileManager.default.enumerator(atPath: source)?.allObjects as? [String] ?? [])
-        .filter { $0.hasSuffix(".kt") && !$0.hasSuffix(".generated.kt") }
-        .map { "\(source)/\($0)" }.sorted()
-      guard !files.isEmpty else { throw Refused("\(source) holds no Kotlin file") }
-    }
-
-    func run(_ options: [String]) throws -> End {
-      try Running(["java", "-jar", jar, "--kotlinlang-style"] + options + files).wait()
-    }
+  /// The Kotlin files written by hand under `folder`. A *.generated.kt file is OneRPC's output, from
+  /// sdk/swift/Schema/v1, in OneRPC's own layout: ktfmt does not read it and detekt reports nothing of it (the shared
+  /// detekt.yml), as OneRPC's tests hold its code and GenerateAPITests holds it to what the schema generates.
+  private func kotlinFiles(in folder: String = "\(sdk)/src") throws -> [String] {
+    let files = (FileManager.default.enumerator(atPath: folder)?.allObjects as? [String] ?? [])
+      .filter { $0.hasSuffix(".kt") && !$0.hasSuffix(".generated.kt") }
+      .map { "\(folder)/\($0)" }.sorted()
+    guard !files.isEmpty else { throw Refused("\(folder) holds no Kotlin file") }
+    return files
   }
 
   /// detekt 2 in its full analysis, with the classpath and the JDK that give it the types its type-resolving rules read
@@ -117,11 +73,7 @@
     private let jdk: String
 
     init() throws {
-      jar = try Jar(
-        url:
-          "https://github.com/detekt/detekt/releases/download/v2.0.0-alpha.8/detekt-cli-2.0.0-alpha.8-all.jar",
-        sha256: "ccd64e300167dea08270c51b67d5aee0cf1d5f89b1be9f03da8a9dfd4f7dcc4c"
-      ).path()
+      jar = try Jar.detekt.fetched(into: jars())
       // the build's Kotlin, whose standard library detekt resolves calls against: AGP 9 compiles with its own, the
       // version settings.gradle gives the serialization plugin, which must match it
       let kotlin = "2.2.10"
@@ -151,7 +103,8 @@
       guard let compileSDK = gradle.firstMatch(of: /(?m)^ *compileSdk *= *(\d+) *$/)?.1 else {
         throw Refused("no compileSdk in \(sdk)/build.gradle")
       }
-      guard let android = setVariable("ANDROID_HOME") else {
+      guard let android = ProcessInfo.processInfo.environment["ANDROID_HOME"], !android.isEmpty
+      else {
         throw Refused("ANDROID_HOME is not set: it is the Android SDK's folder")
       }
       let maven = "https://repo1.maven.org/maven2/org/jetbrains"
@@ -173,12 +126,12 @@
       ]
       classpath = try
         (["\(android)/platforms/android-\(compileSDK).0/android.jar"]
-        + libraries.map { try $0.path() })
+        + libraries.map { try $0.fetched(into: jars()) })
         .joined(separator: ":")
       // the JDK java runs from: its bin/java's folder's folder
-      let java = try answer(["sh", "-c", "readlink -f \"$(command -v java)\""])
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      jdk = URL(fileURLWithPath: java).deletingLastPathComponent().deletingLastPathComponent().path
+      jdk =
+        URL(fileURLWithPath: try programOnPath("java")).resolvingSymlinksInPath()
+        .deletingLastPathComponent().deletingLastPathComponent().path
     }
 
     /// The command that reads `source`, with the rules of `local` after the shared ones.
@@ -193,30 +146,25 @@
   }
 
   /// The failure the classpath guards against is silence, so a println planted in a copy of the sources must still be
-  /// reported; and a planted detekt-local.yml that turns its rule off must silence it, so a project's own file is read
-  /// and its rules win over the shared ones.
+  /// reported; and a detekt-local.yml that turns its rule off must silence it, so a project's own file is read and its
+  /// rules win over the shared ones.
   private func aPlantedPrintlnIsReported(by detekt: Detekt) throws {
     try inFolder { folder in
       let copy = "\(folder)/src"
       try FileManager.default.copyItem(atPath: "\(sdk)/src", toPath: copy)
-      try "package crashcart.sdk\n\ninternal fun gatePlant() {\n    println(\"plant\")\n}\n".write(
-        toFile: "\(copy)/main/java/crashcart/sdk/GatePlant.kt", atomically: false, encoding: .utf8)
-      let planted = try attempt(detekt.words(for: copy, local: nil))
-      guard planted.end != .exited(0),
-        planted.text.contains(/GatePlant\.kt:4:5 .*\[ForbiddenMethodCall\]/)
-      else {
-        throw Refused(
-          "detekt did not report the planted println, so its type-resolving rules are silent:\n\(planted.text)"
-        )
-      }
       let local = "\(folder)/detekt-local.yml"
       try "style:\n  ForbiddenMethodCall:\n    active: false\n".write(
         toFile: local, atomically: false, encoding: .utf8)
-      let overridden = try attempt(detekt.words(for: copy, local: local))
-      guard !overridden.text.contains("GatePlant.kt") else {
-        throw Refused(
-          "a detekt-local.yml that turns ForbiddenMethodCall off left the planted println reported, so detekt does "
-            + "not take a project's own rules over the shared ones:\n\(overridden.text)")
+      try refuseADetektThatMissesThePlant(
+        package: "crashcart.sdk", in: "\(copy)/main/java/crashcart/sdk"
+      ) { plant in
+        let overridden = try attempt(detekt.words(for: copy, local: local))
+        guard !overridden.text.contains(URL(fileURLWithPath: plant).lastPathComponent) else {
+          throw Refused(
+            "a detekt-local.yml that turns ForbiddenMethodCall off left the planted println reported, so detekt "
+              + "does not take a project's own rules over the shared ones:\n\(overridden.text)")
+        }
+        return try attempt(detekt.words(for: copy, local: nil))
       }
     }
   }
