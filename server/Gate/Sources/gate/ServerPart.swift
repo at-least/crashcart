@@ -1,5 +1,5 @@
 import Foundation
-import GateRun
+import OneGate
 
 /// SwiftPM's native build system, deprecated: a rebuild after an edit takes seconds where the default one's planning
 /// alone takes about 10 (measured on lab, Swift 6.4.3).

@@ -3,7 +3,7 @@
 // server's targets and those, and the repository's files as git lists them, and exits 1 when there is one.
 import Foundation
 import GateChecks
-import GateRun
+import OneGate
 
 let manifestPath = "server/Package.swift"
 

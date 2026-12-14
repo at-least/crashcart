@@ -558,10 +558,10 @@ func swiftSDKManifest(_ manifest: String, _ wanted: SwiftSDKManifest) -> [Findin
 }
 
 /// The packages the gate's own package takes, kept from the server's build by being a package of its own:
-/// swift-syntax for its checks, OneRPC for GenerateAPI, and GateRun for what a gate is made of.
+/// swift-syntax for its checks, OneRPC for GenerateAPI, and OneGate for what a gate is made of.
 let gatePackages = [
   "https://github.com/swiftlang/swift-syntax.git", "https://github.com/at-least/OneRPC.git",
-  "https://github.com/newlix/GateRun.git",
+  "https://github.com/at-least/OneGate.git",
 ]
 
 /// The server's dependencies are those server/SPEC.md section 10 lists and no other. The server package's are held

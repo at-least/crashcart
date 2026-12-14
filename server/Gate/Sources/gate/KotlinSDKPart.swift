@@ -1,6 +1,6 @@
 #if os(Linux)
   import Foundation
-  import GateRun
+  import OneGate
 
   private let sdk = "sdk/android"
   /// crashcart's own detekt rules, given after the shared ones, when it has any.

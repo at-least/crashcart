@@ -1,13 +1,13 @@
 {
-  "originHash" : "829d17d6d82c653754e6312202ecb62fe27a471620e9c2376df95c935a6423f4",
+  "originHash" : "8bc3da307c3a5b3a2c77fc74097f4c6f1a6c08961e541380c5a7b10a405684f1",
   "pins" : [
     {
-      "identity" : "gaterun",
+      "identity" : "onegate",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/newlix/GateRun.git",
+      "location" : "https://github.com/at-least/OneGate.git",
       "state" : {
-        "revision" : "17736e7c21b83cc1f1285dfc7362be473559a6a7",
-        "version" : "0.3.0"
+        "revision" : "7db011f08c0ddd94b18c42577bbf3e33a00007fe",
+        "version" : "0.4.0"
       }
     },
     {

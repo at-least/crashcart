@@ -1,5 +1,5 @@
 import Foundation
-import GateRun
+import OneGate
 
 /// What the Makefile's targets run, from the repository's root.
 @main struct Gate {

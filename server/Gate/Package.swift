@@ -14,11 +14,11 @@ let strict: [SwiftSetting] = [
   .strictMemorySafety(),
 ]
 
-let gateRun: Target.Dependency = .product(name: "GateRun", package: "GateRun")
+let oneGate: Target.Dependency = .product(name: "OneGate", package: "OneGate")
 
 let package = Package(
   name: "crashcart-gate",
-  // GateRun starts a program in a folder with posix_spawn_file_actions_addchdir, which macOS 26 has
+  // OneGate starts a program in a folder with posix_spawn_file_actions_addchdir, which macOS 26 has
   platforms: [.macOS(.v26)],
   dependencies: [
     // the release that parses the Swift of the toolchain the gate runs (6.4)
@@ -26,15 +26,15 @@ let package = Package(
     // writes both sides of the SDKs' API from one schema
     .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.14.0"),
     // what a gate is made of: its parts and steps, the programs they start by posix_spawn, the shared detekt check
-    .package(url: "https://github.com/newlix/GateRun.git", exact: "0.3.0"),
+    .package(url: "https://github.com/at-least/OneGate.git", exact: "0.4.0"),
   ],
   targets: [
     // what is read of the release binary and its journal, from what the tools and the server print
-    .target(name: "ReleaseCheck", dependencies: [gateRun], swiftSettings: strict),
+    .target(name: "ReleaseCheck", dependencies: [oneGate], swiftSettings: strict),
     .executableTarget(
-      name: "gate", dependencies: [gateRun, "ReleaseCheck"], swiftSettings: strict),
+      name: "gate", dependencies: [oneGate, "ReleaseCheck"], swiftSettings: strict),
     .testTarget(
-      name: "ReleaseCheckTests", dependencies: [gateRun, "ReleaseCheck"], swiftSettings: strict),
+      name: "ReleaseCheckTests", dependencies: [oneGate, "ReleaseCheck"], swiftSettings: strict),
     .target(
       name: "GateChecks",
       dependencies: [
@@ -43,7 +43,7 @@ let package = Package(
       ],
       swiftSettings: strict),
     .executableTarget(
-      name: "RunGateChecks", dependencies: ["GateChecks", gateRun], swiftSettings: strict),
+      name: "RunGateChecks", dependencies: ["GateChecks", oneGate], swiftSettings: strict),
     .testTarget(name: "GateChecksTests", dependencies: ["GateChecks"], swiftSettings: strict),
     .executableTarget(
       name: "GenerateAPI", dependencies: [.product(name: "OneRPC", package: "OneRPC")],

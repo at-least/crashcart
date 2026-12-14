@@ -1,5 +1,5 @@
 import Foundation
-import GateRun
+import OneGate
 import ReleaseCheck
 
 /// Runs bin/crashcart-linux-amd64, the binary the box will run (scripts/release-build.sh makes it), before it is copied

@@ -1,5 +1,5 @@
 import Foundation
-import GateRun
+import OneGate
 
 // What is read of the release binary and of its server's journal, from what the tools and the server print.
 

@@ -1,5 +1,5 @@
 #if os(macOS)
-  import GateRun
+  import OneGate
 
   /// The Swift SDK's part, on the mini (MetricKit): the root package an app takes the SDK by, then the SDK's tests. Its
   /// layout is `serverPart`'s to check.
