@@ -45,12 +45,7 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
   try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
-    // OneGate 0.5.3's swiftTests misses a test `swift test list` names with its file (two tests of one name), so
-    // this run is held to some tests that ran and passed until it counts them
-    try passing(
-      ["swift", "test", "--package-path", "server", "--skip-build"] + native,
-      fix: "a run that says no passed \"Test run with\" ran no test: mend what the lines above say",
-      passed: { swiftTestsPassedInAll($0) > 0 })
+    try nativeSwiftTestsPass(package: "server")
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
     try readerFuzz("\(products)/ReaderFuzz")
