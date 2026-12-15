@@ -8,7 +8,7 @@ import Foundation
 /// every retry is the same batch to crashcart. The launch is kept in `current.launch`, so the lines a killed process left are
 /// sealed by the next launch under the launch that wrote them.
 ///
-/// Not thread-safe: Recorder calls it from its one queue.
+/// Not Sendable: Recorder holds it in its Mutex.
 final class LogQueue {
   /// Lines are sealed before their batch passes half the limit, leaving the launch and the envelope room to spare.
   static let maxPendingBytes = batchLimitBytes / 2

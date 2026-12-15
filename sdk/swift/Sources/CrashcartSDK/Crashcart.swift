@@ -2,6 +2,7 @@ import CrashcartWire
 public import Foundation
 import MachO
 import MetricKit
+import Synchronization
 import os
 
 /// crashcart's SDK.
@@ -26,7 +27,7 @@ import os
 /// records nothing and says so in one line of the system log, and `log`
 /// drops its lines, said once. An extension's container is not the app's, so
 /// it would be another install's queue counting its own sessions.
-public enum Crashcart {
+public enum Crashcart: Sendable {
   /// A line's severity.
   public enum Severity: String, Sendable {
     case info, warn, error, fatal
@@ -50,7 +51,7 @@ public enum Crashcart {
     case appExtension(installID: String)
   }
 
-  private static let started = OSAllocatedUnfairLock<Started?>(initialState: nil)
+  private static let started = Mutex<Started?>(nil)
 
   /// Starts recording this launch: url is the crashcart server
   /// (`https://crashcart.example.com`), key the project's ingest key.
@@ -109,7 +110,7 @@ public enum Crashcart {
   }
 
   /// Held for the app's life: the subscriber is what MetricKit calls.
-  private static let metricKit = OSAllocatedUnfairLock<MetricKitSubscriber?>(initialState: nil)
+  private static let metricKit = Mutex<MetricKitSubscriber?>(nil)
 
   /// The disk work of `start`, apart from it so that a test runs it without an app's bundle: `launch` makes the
   /// launch for the install's id.
@@ -200,7 +201,7 @@ public enum Crashcart {
     }
   }
 
-  private static let droppedLineSaid = OSAllocatedUnfairLock(initialState: false)
+  private static let droppedLineSaid = Mutex(false)
 
   private static func info(_ key: String) -> String {
     guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else {
@@ -214,7 +215,7 @@ public enum Crashcart {
     #if DEBUG
       .debug
     #else
-      Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
+      (Bundle.main as any ReceiptHolding).appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
         ? .testflight : .production
     #endif
   }
@@ -276,3 +277,12 @@ public enum Crashcart {
     }
   }
 }
+
+/// The property of Bundle's that iOS 18 deprecates for StoreKit's AppTransaction, read through a protocol, as the
+/// compiler refuses a deprecated name in a release build. AppTransaction answers asynchronously, may ask the network and
+/// may throw, and the launch's first batch, which a session is counted by, names its environment before any of that.
+private protocol ReceiptHolding {
+  var appStoreReceiptURL: URL? { get }
+}
+
+extension Bundle: ReceiptHolding {}

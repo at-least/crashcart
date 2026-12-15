@@ -14,11 +14,12 @@ let strict: [SwiftSetting] = [
   .enableUpcomingFeature("MemberImportVisibility"),
   .enableUpcomingFeature("InternalImportsByDefault"),
   .strictMemorySafety(),
+  .treatWarning("ExplicitSendable", as: .error),
 ]
 
 let package = Package(
   name: "CrashcartSDK",
-  platforms: [.iOS(.v17), .macOS(.v14)],
+  platforms: [.iOS(.v18), .macOS(.v15)],
   products: [.library(name: "CrashcartSDK", targets: ["CrashcartSDK"])],
   targets: [
     .target(

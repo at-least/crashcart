@@ -1,40 +1,28 @@
 import CrashcartWire
 import Foundation
+import Synchronization
 
 /// One launch's items, kept on the device and sent in batches. `log` returns at once; the one serial queue writes,
-/// seals and sends, so nothing here is locked.
+/// seals and sends, in the order it was asked.
 ///
 /// A disk failure (iOS reports "No space left on device" from the field) stops the recorder for the rest of the
 /// launch and is said once through `say` (the system log): the app it runs in must not fail over its logging.
-final class Recorder: @unchecked Sendable {
-  private static let tickInterval: TimeInterval = 30
-  private static let maxBackoff: TimeInterval = 30 * 60
-  private static let backoffSteps = 6
-
-  private let queue = DispatchQueue(label: "crashcart")
-  private let items: LogQueue
-  private let launch: API.Launch
-  private let sender: any Sender
+final class Recorder: Sendable {
+  let installID: String
   private let now: @Sendable () -> Date
-  private let say: @Sendable (String) -> Void
-  private var timer: (any DispatchSourceTimer)?
-  private var failures = 0
-  private var nextSendAt = Date.distantPast
-  private var stopped = false
+  private let queue = DispatchQueue(label: "crashcart")
+  /// Locked on `queue` alone, so no caller waits for it: a tick holds it while a batch is sent.
+  private let recording: Mutex<Recording>
 
   init(
     dir: URL, launch: API.Launch, sender: any Sender, now: @escaping @Sendable () -> Date,
     say: @escaping @Sendable (String) -> Void, cap: Int = batchLimitBytes
   ) {
-    items = LogQueue(dir: dir, cap: cap)
-    self.launch = launch
-    self.sender = sender
+    installID = launch.installID
     self.now = now
-    self.say = say
-  }
-
-  var installID: String {
-    launch.installID
+    recording = Mutex(
+      Recording(
+        items: LogQueue(dir: dir, cap: cap), launch: launch, sender: sender, now: now, say: say))
   }
 
   /// Opens the queue, seals the launch's first batch, `launchStart` true, whatever else the launch does (crashcart
@@ -44,31 +32,32 @@ final class Recorder: @unchecked Sendable {
     let at = now()
     queue.async {
       self.run {
-        let unreadable = try self.items.open(launch: self.launch)
-        try self.items.sealStart()
+        let timer = DispatchSource.makeTimerSource(queue: self.queue)
+        timer.schedule(
+          deadline: .now() + Recording.tickInterval, repeating: Recording.tickInterval)
+        timer.setEventHandler { self.run { try $0.tick() } }
+        timer.resume()
+        $0.timer = timer
+        let unreadable = try $0.items.open(launch: $0.launch)
+        try $0.items.sealStart()
         if unreadable > 0 {
-          try self.append(
+          try $0.append(
             .warn, "crashcart.queue status=unreadable dropped_lines=\(unreadable)", at: at)
         }
-        try self.tick()
+        try $0.tick()
       }
     }
-    let timer = DispatchSource.makeTimerSource(queue: queue)
-    timer.schedule(deadline: .now() + Self.tickInterval, repeating: Self.tickInterval)
-    timer.setEventHandler { self.run(self.tick) }
-    timer.resume()
-    self.timer = timer
   }
 
   /// Stops recording for the launch and says `diskFailure` once: called in place of `start` when the disk failed
   /// before the recorder could.
   func stop(_ diskFailure: any Error) {
-    queue.async { self.run { throw diskFailure } }
+    queue.async { self.run { _ in throw diskFailure } }
   }
 
   func log(_ severity: Crashcart.Severity, _ message: String) {
     let at = now()
-    queue.async { self.run { try self.append(severity, message, at: at) } }
+    queue.async { self.run { try $0.append(severity, message, at: at) } }
   }
 
   /// Queues each MetricKit diagnostic payload, as Apple wrote it, as a batch of its own (a hang's call stack tree
@@ -79,14 +68,14 @@ final class Recorder: @unchecked Sendable {
       self.run {
         for payload in diagnostics
         where
-          !(try self.items.seal(
+          !(try $0.items.seal(
             API.MetricKitDiagnostic(payloadJSON: String(decoding: payload, as: UTF8.self))))
         {
-          try self.append(
+          try $0.append(
             .warn, "crashcart.queue status=too_large dropped_payload_bytes=\(payload.count)",
-            at: self.now())
+            at: $0.now())
         }
-        try self.tick()
+        try $0.tick()
       }
     }
   }
@@ -100,20 +89,44 @@ final class Recorder: @unchecked Sendable {
   /// Runs a tick on the recorder's queue and waits for it, for tests: the tick's sends block it, as `Sender.send` says.
   @available(*, noasync)
   func tickNow() {
-    queue.sync { run(tick) }
+    queue.sync { run { try $0.tick() } }
   }
 
-  private func run(_ work: () throws -> Void) {
+  private func run(_ work: @Sendable (inout Recording) throws -> Void) {
+    dispatchPrecondition(condition: .onQueue(queue))
+    recording.withLock { $0.run(work) }
+  }
+}
+
+/// What the recorder's queue writes, seals and sends, and how its sending goes.
+private struct Recording {
+  static let tickInterval: TimeInterval = 30
+  private static let maxBackoff: TimeInterval = 30 * 60
+  private static let backoffSteps = 6
+
+  let items: LogQueue
+  let launch: API.Launch
+  let sender: any Sender
+  let now: @Sendable () -> Date
+  let say: @Sendable (String) -> Void
+  /// Held, as a timer no one holds is cancelled.
+  var timer: (any DispatchSourceTimer)?
+  var failures = 0
+  var nextSendAt = Date.distantPast
+  var stopped = false
+
+  /// Does the work unless a failure stopped the launch's recording, which the work's own failure does.
+  mutating func run(_ work: (inout Recording) throws -> Void) {
     guard !stopped else { return }
     do {
-      try work()
+      try work(&self)
     } catch {
       stopped = true
       say("crashcart stopped recording: \(error)")
     }
   }
 
-  private func append(_ severity: Crashcart.Severity, _ message: String, at: Date) throws {
+  mutating func append(_ severity: Crashcart.Severity, _ message: String, at: Date) throws {
     let tooLarge = try items.append(
       API.Log(at: at, severity: severity.wire, message: message))
     if tooLarge > 0 {
@@ -121,7 +134,7 @@ final class Recorder: @unchecked Sendable {
     }
   }
 
-  private func tick() throws {
+  mutating func tick() throws {
     if items.pendingLines > 0 {
       let tooLarge = try items.seal()
       if tooLarge > 0 {

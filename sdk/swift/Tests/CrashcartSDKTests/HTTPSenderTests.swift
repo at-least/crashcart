@@ -1,7 +1,7 @@
 import CrashcartWire
 import Foundation
+import Synchronization
 import Testing
-import os
 
 @testable import CrashcartSDK
 
@@ -15,9 +15,9 @@ private struct Stubbed {
   var body = Data()
 }
 
-private let stubbed = OSAllocatedUnfairLock(initialState: Stubbed())
+private let stubbed = Mutex(Stubbed())
 
-private final class StubProtocol: URLProtocol, @unchecked Sendable {
+private final class StubProtocol: URLProtocol {
   static var answer: (status: Int, body: String) {
     get { stubbed.withLock { $0.answer } }
     set { stubbed.withLock { $0.answer = newValue } }

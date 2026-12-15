@@ -1,5 +1,6 @@
 import CrashcartWire
 import Foundation
+import Synchronization
 
 /// What crashcart said to a batch.
 enum Sent: Equatable {
@@ -30,18 +31,15 @@ struct HTTPSender: Sender {
   func send(_ batch: API.SendBatch.Input) -> Sent {
     let transport = Transport(base: url, key: key, session: session)
     // Recorder's queue waits for the answer: one batch at a time, in order
-    let answer = Answer()
+    let answer = Mutex(Sent.later("no answer"))
     let done = DispatchSemaphore(value: 0)
     Task {
-      answer.sent = await Self.sent(batch, over: transport)
+      let sent = await Self.sent(batch, over: transport)
+      answer.withLock { $0 = sent }
       done.signal()
     }
     done.wait()
-    return answer.sent
-  }
-
-  private final class Answer: @unchecked Sendable {
-    var sent = Sent.later("no answer")
+    return answer.withLock { $0 }
   }
 
   private static func sent(_ batch: API.SendBatch.Input, over transport: Transport) async -> Sent {

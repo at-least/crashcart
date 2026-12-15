@@ -11,6 +11,7 @@ import Foundation
 import Reports
 import Retrace
 import Symbolicate
+import Synchronization
 import Tombstone
 
 /// One input may take this much processor time: a spent budget of the largest fixture takes well under it in a debug
@@ -253,20 +254,15 @@ func mutated(_ input: Input, random: inout Random) -> Input {
 }
 
 /// The input being read and the processor time taken when it began, which the watchdog reads.
-final class Running: @unchecked Sendable {
-  private let lock = NSLock()
-  private var name = ""
-  private var began = processorSeconds()
+final class Running: Sendable {
+  private let input = Mutex((name: "", began: processorSeconds()))
 
   func start(_ name: String) {
-    lock.withLock {
-      self.name = name
-      began = processorSeconds()
-    }
+    input.withLock { $0 = (name, processorSeconds()) }
   }
 
   var current: (name: String, seconds: Double) {
-    lock.withLock { (name, processorSeconds() - began) }
+    input.withLock { ($0.name, processorSeconds() - $0.began) }
   }
 }
 

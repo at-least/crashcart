@@ -154,18 +154,17 @@ private func lexicallyCleaned(_ path: Substring) -> Substring {
   return Substring(path.hasPrefix("/") ? "/" + joined : joined)
 }
 
-nonisolated(unsafe) private let atosLine = /^(.*) \(in [^)]*\)(?: \((.*):(\d+)\)| \+ \d+)$/
-  .matchingSemantics(.unicodeScalar)
-
 public func judgeAgainstAtos(_ locations: [Location], want lines: [String]) throws(AnswersError)
   -> Judgement
 {
   let got = locations.map {
     "\(($0.function ?? "??").replacing("> >", with: ">>"))\t\(baseName($0.path ?? "")):\($0.line ?? 0)"
   }
+  let atosLine = /^(.*) \(in [^)]*\)(?: \((.*):(\d+)\)| \+ \d+)$/
+    .matchingSemantics(.unicodeScalar)
   var want: [String] = []
   for line in lines {
-    guard let match = unsafe line.wholeMatch(of: atosLine) else {
+    guard let match = line.wholeMatch(of: atosLine) else {
       throw AnswersError(description: "no line of atos: \(line)")
     }
     let source = match.2.map(String.init) ?? ""

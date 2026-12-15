@@ -1,5 +1,6 @@
 import CrashcartWire
 import Foundation
+import Synchronization
 import Testing
 
 @testable import CrashcartSDK
@@ -51,37 +52,32 @@ func cutLineAtTheEnd(of dir: URL, _ bytes: [UInt8]) throws {
   try handle.close()
 }
 
-final class FakeSender: Sender, @unchecked Sendable {
-  private let lock = NSLock()
-  private var keptSent: [API.SendBatch.Input] = []
-  private var keptAnswer = Sent.stored
+final class FakeSender: Sender {
+  private let keptSent = Mutex<[API.SendBatch.Input]>([])
+  private let keptAnswer = Mutex(Sent.stored)
 
-  var sent: [API.SendBatch.Input] { lock.withLock { keptSent } }
+  var sent: [API.SendBatch.Input] { keptSent.withLock { $0 } }
   var answer: Sent {
-    get { lock.withLock { keptAnswer } }
-    set { lock.withLock { keptAnswer = newValue } }
+    get { keptAnswer.withLock { $0 } }
+    set { keptAnswer.withLock { $0 = newValue } }
   }
 
   func send(_ batch: API.SendBatch.Input) -> Sent {
-    lock.withLock {
-      keptSent.append(batch)
-      return keptAnswer
-    }
+    keptSent.withLock { $0.append(batch) }
+    return answer
   }
 }
 
-final class Clock: @unchecked Sendable {
-  private let lock = NSLock()
-  private var keptNow = Date(timeIntervalSince1970: 1000)
+final class Clock: Sendable {
+  private let keptNow = Mutex(Date(timeIntervalSince1970: 1000))
   var now: Date {
-    get { lock.withLock { keptNow } }
-    set { lock.withLock { keptNow = newValue } }
+    get { keptNow.withLock { $0 } }
+    set { keptNow.withLock { $0 = newValue } }
   }
 }
 
-final class Said: @unchecked Sendable {
-  private let lock = NSLock()
-  private var keptLines: [String] = []
-  var lines: [String] { lock.withLock { keptLines } }
-  func append(_ line: String) { lock.withLock { keptLines.append(line) } }
+final class Said: Sendable {
+  private let keptLines = Mutex<[String]>([])
+  var lines: [String] { keptLines.withLock { $0 } }
+  func append(_ line: String) { keptLines.withLock { $0.append(line) } }
 }
