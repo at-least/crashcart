@@ -865,7 +865,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
     inputs, then 5 s of random mutations of server/testdata's fixtures (a bit, a byte, a large integer, an inflated
     LEB128, a cut, a repeated run), each through the entries the worker and the upload call (a mapping also through
     `symbolicate`, with a report of 64 causes naming it), a new seed each run, with `SWIFT_DETERMINISTIC_HASHING` set so
-    one repeats; its watchdog fails the gate when one input runs past 20 s or the process grows past `maxBytes` and 512
+    one repeats; its watchdog fails the gate when one input takes more than 20 s of processor time or the process grows past `maxBytes` and 512
     MiB resident (checked after each input as well), leaving the input, and on Linux the gate caps its address space at
     4 GiB and its run at 120 s. The demanglers are left out of the rule: a name's length and its nesting are bounded
     where it is read, so no loop of theirs outgrows its name.

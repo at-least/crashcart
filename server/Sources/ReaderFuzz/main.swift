@@ -1,6 +1,6 @@
 // Runs the crafted inputs, then random mutations of server/testdata's fixtures for a given number of seconds, through
 // the reader entries the worker and the symbol upload call, each within its budget.
-// A watchdog ends the run with a failure when one input runs past its time or the process past its memory, and the
+// A watchdog ends the run with a failure when one input takes more than its processor time or the process past its memory, and the
 // input is left in the output folder. Usage: ReaderFuzz <seconds> <seed> <testdata folder> <output folder>
 import Budget
 import CraftedInputs
@@ -13,7 +13,9 @@ import Retrace
 import Symbolicate
 import Tombstone
 
-/// One input may run this long: a spent budget of the largest fixture takes well under it in a debug build.
+/// One input may take this much processor time: a spent budget of the largest fixture takes well under it in a debug
+/// build. The clock's time would also count what other programs of a busy machine run meanwhile; an input that waits
+/// for ever is ended by the gate's bound of the whole run.
 let secondsPerInput: Double = 20
 /// The process may grow this far: a budget's bytes, and room for what the readers keep beside them.
 let maxResidentBytes = maxBytes + 512 << 20
@@ -245,21 +247,26 @@ func mutated(_ input: Input, random: inout Random) -> Input {
   return Input(kind: input.kind, name: input.name + " mutated", bytes: bytes)
 }
 
-/// The input being read and when it began, which the watchdog reads.
+/// The processor time the process has taken, in seconds.
+@Sendable func processorSeconds() -> Double {
+  Double(clock()) / Double(CLOCKS_PER_SEC)
+}
+
+/// The input being read and the processor time taken when it began, which the watchdog reads.
 final class Running: @unchecked Sendable {
   private let lock = NSLock()
   private var name = ""
-  private var began = Date()
+  private var began = processorSeconds()
 
   func start(_ name: String) {
     lock.withLock {
       self.name = name
-      began = Date()
+      began = processorSeconds()
     }
   }
 
   var current: (name: String, seconds: Double) {
-    lock.withLock { (name, Date().timeIntervalSince(began)) }
+    lock.withLock { (name, processorSeconds() - began) }
   }
 }
 
@@ -283,7 +290,9 @@ let watchdog = Thread {
     Thread.sleep(forTimeInterval: 0.1)
     let (name, seconds) = running.current
     if seconds > secondsPerInput {
-      fail("\(name) ran past \(Int(secondsPerInput)) s; the input is \(pending.path)")
+      fail(
+        "\(name) took more than \(Int(secondsPerInput)) s of processor time; the input is \(pending.path)"
+      )
     }
     if residentBytes() > maxResidentBytes {
       fail(
