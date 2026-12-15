@@ -8,7 +8,10 @@ import Synchronization
 /// A disk failure (iOS reports "No space left on device" from the field) stops the recorder for the rest of the
 /// launch and is said once through `say` (the system log): the app it runs in must not fail over its logging.
 final class Recorder: Sendable {
+  static let tickInterval: TimeInterval = 30
+
   let installID: String
+  private let tickInterval: TimeInterval
   private let now: @Sendable () -> Date
   private let queue = DispatchQueue(label: "crashcart")
   /// Locked on `queue` alone, so no caller waits for it: a tick holds it while a batch is sent.
@@ -16,9 +19,11 @@ final class Recorder: Sendable {
 
   init(
     dir: URL, launch: API.Launch, sender: any Sender, now: @escaping @Sendable () -> Date,
-    say: @escaping @Sendable (String) -> Void, cap: Int = batchLimitBytes
+    say: @escaping @Sendable (String) -> Void, cap: Int = batchLimitBytes,
+    tickInterval: TimeInterval = Recorder.tickInterval
   ) {
     installID = launch.installID
+    self.tickInterval = tickInterval
     self.now = now
     recording = Mutex(
       Recording(
@@ -34,7 +39,7 @@ final class Recorder: Sendable {
       self.run {
         let timer = DispatchSource.makeTimerSource(queue: self.queue)
         timer.schedule(
-          deadline: .now() + Recording.tickInterval, repeating: Recording.tickInterval)
+          deadline: .now() + self.tickInterval, repeating: self.tickInterval)
         timer.setEventHandler { self.run { try $0.tick() } }
         timer.resume()
         $0.timer = timer
@@ -100,7 +105,6 @@ final class Recorder: Sendable {
 
 /// What the recorder's queue writes, seals and sends, and how its sending goes.
 private struct Recording {
-  static let tickInterval: TimeInterval = 30
   private static let maxBackoff: TimeInterval = 30 * 60
   private static let backoffSteps = 6
 
@@ -165,7 +169,7 @@ private struct Recording {
           say("crashcart could not send, will retry: \(reason)")
         }
         failures += 1
-        let backoff = Self.tickInterval * Double(1 << min(failures - 1, Self.backoffSteps))
+        let backoff = Recorder.tickInterval * Double(1 << min(failures - 1, Self.backoffSteps))
         nextSendAt = now().addingTimeInterval(min(Self.maxBackoff, backoff))
         return
       }

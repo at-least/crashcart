@@ -9,15 +9,16 @@ private struct Recording {
   let clock = Clock()
   let said = Said()
 
-  func recorder(dir: URL? = nil, version: String = "2.2", cap: Int = batchLimitBytes) throws
-    -> Recorder
-  {
+  func recorder(
+    dir: URL? = nil, version: String = "2.2", cap: Int = batchLimitBytes,
+    tickInterval: TimeInterval = Recorder.tickInterval
+  ) throws -> Recorder {
     let clock = clock
     let said = said
     return Recorder(
       dir: try dir ?? temporaryDirectory(), launch: launch(version), sender: sender,
       now: { clock.now },
-      say: { said.append($0) }, cap: cap)
+      say: { said.append($0) }, cap: cap, tickInterval: tickInterval)
   }
 
   func open(_ dir: URL, version: String) -> Recorder {
@@ -317,6 +318,21 @@ private struct Recording {
     #expect(recording.said.lines == [], "\(written)")
     #expect(recording.open(dir, version: "2.3").installID == started.installID, "\(written)")
   }
+}
+
+/// No other work of the recorder's seals a line under a batch's share, so one that arrives was sent by the timer, and a
+/// second by its repeat.
+@Test func theTimerSendsWhatWasLoggedSinceItsLastTick() throws {
+  let recording = Recording()
+  let recorder = try recording.recorder(tickInterval: 0.05)
+  let arrived = recording.sender.arrived
+  recorder.start()
+  try #require(arrived.wait(timeout: .now() + 10) == .success, "the start's batch was not sent")
+  for message in ["nav login", "nav home"] {
+    recorder.log(.info, message)
+    try #require(arrived.wait(timeout: .now() + 10) == .success, "no tick sent \(message)")
+  }
+  #expect(recording.sender.sent.map(\.messages) == [[], ["nav login"], ["nav home"]])
 }
 
 /// An app that crashes at start, before the first 30 s tick, still sends its launch: the start batch goes at once,

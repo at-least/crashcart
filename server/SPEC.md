@@ -255,8 +255,8 @@ a version or a build does: no dSYM could be found for its frames.
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
 - `platform.android.r8MapID` is left out for a build R8 did not process.
 - A time is OneRPC's, `Date?` in Swift and `Instant?` in Kotlin, the milliseconds since the epoch on the wire (`at`).
-  A time outside the years OneRPC takes, all of which `Timestamp` (Int64 microseconds) holds, answers the batch 400: a
-  batch the server cannot count is one it will never count.
+  A time outside the years OneRPC takes is its 400, which names the field, so the SDK drops the batch. `Timestamp`
+  (Int64 microseconds) holds every time inside them.
 - `payloadJSON` keeps MetricKit's bytes exactly as Apple wrote them; the server decodes only the fields it reads. A
   payload names its own app version and build, which are its release, whichever launch sent it.
 - `traceBase64` is the exit record's trace stream as Android wrote it; only the server decodes a tombstone, so

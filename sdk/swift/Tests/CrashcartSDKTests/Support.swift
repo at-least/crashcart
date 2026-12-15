@@ -53,6 +53,8 @@ func cutLineAtTheEnd(of dir: URL, _ bytes: [UInt8]) throws {
 }
 
 final class FakeSender: Sender {
+  /// Signalled by each send, for a test that waits for one the recorder makes by itself.
+  let arrived = DispatchSemaphore(value: 0)
   private let keptSent = Mutex<[API.SendBatch.Input]>([])
   private let keptAnswer = Mutex(Sent.stored)
 
@@ -64,6 +66,7 @@ final class FakeSender: Sender {
 
   func send(_ batch: API.SendBatch.Input) -> Sent {
     keptSent.withLock { $0.append(batch) }
+    defer { arrived.signal() }
     return answer
   }
 }
