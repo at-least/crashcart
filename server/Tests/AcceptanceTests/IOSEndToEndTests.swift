@@ -3,13 +3,15 @@
   import Foundation
   import Testing
 
-  /// This checkout's own simulator, `crashcart-<checkout folder>`, created on the newest iOS runtime when it is
-  /// missing and booted: another checkout's device is never used, so no run erases or reboots one under another.
-  private func simulator() throws -> String {
+  /// Runs `body` with this checkout's own simulator, `crashcart-<checkout folder>`, created on the newest iOS runtime
+  /// when it is missing and booted: another checkout's device is never used, so no run erases or reboots one under
+  /// another. One it booted is shut down however `body` ended; one that was on before is left on.
+  private func withSimulator(_ body: (_ device: String) async throws -> Void) async throws {
     struct List: Decodable {
       struct Device: Decodable {
         var name: String
         var udid: String
+        var state: String
       }
       struct Runtime: Decodable {
         struct DeviceType: Decodable {
@@ -27,7 +29,8 @@
     let name = "crashcart-\(checkout.lastPathComponent)"
     let devices = try JSONDecoder().decode(
       List.self, from: Data(command(["xcrun", "simctl", "list", "devices", "-j"]).utf8))
-    var udid = devices.devices?.values.joined().first { $0.name == name }?.udid
+    let made = devices.devices?.values.joined().first { $0.name == name }
+    var udid = made?.udid
     if udid == nil {
       let runtimes = try JSONDecoder().decode(
         List.self, from: Data(command(["xcrun", "simctl", "list", "runtimes", "-j"]).utf8))
@@ -42,8 +45,16 @@
         .trimmingCharacters(in: .whitespacesAndNewlines)
     }
     guard let udid else { throw HarnessError(description: "no simulator \(name)") }
-    try command(["xcrun", "simctl", "bootstatus", udid, "-b"])
-    return udid
+    let wasOn = made.map { $0.state != "Shutdown" } ?? false
+    do {
+      try command(["xcrun", "simctl", "bootstatus", udid, "-b"])
+      try await body(udid)
+    } catch {
+      // the failure is what the test reports, not a shutdown that fails after it
+      if !wasOn { _ = try? outcome(["xcrun", "simctl", "shutdown", udid]) }
+      throw error
+    }
+    if !wasOn { try command(["xcrun", "simctl", "shutdown", udid]) }
   }
 
   /// The iOS app as a person ships it: built with the SDK from the repository's root package, its release step run
@@ -73,26 +84,29 @@
         ],
         environment: ["CRASHCART_URL": server.url.absoluteString, "CRASHCART_TOKEN": ci])
 
-      let device = try simulator()
-      // a new install each run: an earlier run's queued batches name a build whose dSYM this server never had
-      try command(["xcrun", "simctl", "uninstall", device, "app.crashcart.e2e"])
-      try command(["xcrun", "simctl", "install", device, bundle.path])
-      try command(
-        ["xcrun", "simctl", "launch", "--terminate-running-process", device, "app.crashcart.e2e"],
-        environment: [
-          "SIMCTL_CHILD_CRASHCART_URL": server.url.absoluteString,
-          "SIMCTL_CHILD_CRASHCART_KEY": key,
-        ])
-
-      // the SDK sends on its 30 s tick
       var messages: [String] = []
-      for _ in 0..<90 where messages.count < 2 {
-        try await Task.sleep(for: .seconds(1))
-        let run = try await server.run(
-          ["logs", "--project", "ios"], environment: ["CRASHCART_TOKEN=\(agent)"])
-        messages = try answer(run.stdout).rows.compactMap(\.untrustedMessage)
+      try await withSimulator { device in
+        // a new install each run: an earlier run's queued batches name a build whose dSYM this server never had
+        try command(["xcrun", "simctl", "uninstall", device, "app.crashcart.e2e"])
+        try command(["xcrun", "simctl", "install", device, bundle.path])
+        try command(
+          [
+            "xcrun", "simctl", "launch", "--terminate-running-process", device, "app.crashcart.e2e",
+          ],
+          environment: [
+            "SIMCTL_CHILD_CRASHCART_URL": server.url.absoluteString,
+            "SIMCTL_CHILD_CRASHCART_KEY": key,
+          ])
+
+        // the SDK sends on its 30 s tick
+        for _ in 0..<90 where messages.count < 2 {
+          try await Task.sleep(for: .seconds(1))
+          let run = try await server.run(
+            ["logs", "--project", "ios"], environment: ["CRASHCART_TOKEN=\(agent)"])
+          messages = try answer(run.stdout).rows.compactMap(\.untrustedMessage)
+        }
+        try command(["xcrun", "simctl", "terminate", device, "app.crashcart.e2e"])
       }
-      try command(["xcrun", "simctl", "terminate", device, "app.crashcart.e2e"])
       #expect(messages.contains("e2e cart.load_fail reason=offline"), "\(messages)")
       let launched = messages.filter { $0.hasPrefix("e2e launched install=") }
       #expect(!launched.isEmpty, "\(messages)")

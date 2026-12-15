@@ -936,7 +936,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   `theIOSAppsReleaseStepAndLaunchReachTheServer` generates the e2e app (e2e/ios/project.yml, by xcodegen, into an
   ignored project), builds it with the SDK from the root Package.swift, runs its release step (e2e/ios/release.sh: the
   dSYM's DWARF uploaded, the release registered) against a harness server on the mini, installs it anew on the
-  checkout's own simulator (`crashcart-<checkout folder>`), launches it, and reads its lines back and no setup gap;
+  checkout's own simulator (`crashcart-<checkout folder>`, shut down after the test when the test booted it), launches it, and reads its lines
+  back and no setup gap;
   the recorded iPhone payload goes through the SDK's subscriber path in `aMetricKitCrashSentByTheSwiftSDKIsBriefedWithItsFrames`.
   A person checks a real device's crash after each SDK release, and its payload is recorded as new testdata.
 - **The release binary**: `gate linux` builds what the box runs (scripts/release-build.sh: the release configuration
