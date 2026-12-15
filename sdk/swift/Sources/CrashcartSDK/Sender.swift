@@ -52,7 +52,7 @@ struct HTTPSender: Sender {
         return .later(failure.description)
       case .unwritableInput(_, let why):
         // a batch JSON cannot hold is one it never will
-        return .refused(why)
+        return .refused(why.description)
       case .refused(_, let status, let error):
         let detail = error.errors.first?.detail ?? ""
         return answered(status, reason: detail.isEmpty ? "no detail" : detail)

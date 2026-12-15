@@ -369,9 +369,6 @@ public enum API: Sendable {
 /// The schema's error body: the body of each answer of another status than 200.
 public typealias OneRPCErrorBody = API.ErrorBody
 
-@available(*, unavailable, renamed: "OneRPCErrorBody")
-public typealias APIErrorBody = OneRPCErrorBody
-
 extension API.Log {
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -532,19 +529,38 @@ public struct OneRPCResponse: Hashable, Sendable {
   }
 }
 
+/// Why a body does not fit the schema. Neither part quotes a value of the body, which may be a secret.
+public struct OneRPCMisfit: Hashable, Sendable {
+  /// The field, by the body's JSON keys: note.tags[1]. Nil when it is the body itself, and when no field is known: the
+  /// body is not JSON, a number is a fraction or past what its field holds, or the error is none of a coder's.
+  public let place: String?
+  /// What is wrong there, with no place in it: expected a string.
+  public let problem: String
+
+  public init(place: String?, problem: String) {
+    self.place = place
+    self.problem = problem
+  }
+}
+
+extension OneRPCMisfit: CustomStringConvertible {
+  /// note.tags[1]: expected a string, or with no place, the body: expected an object.
+  public var description: String { "\(place ?? "the body"): \(problem)" }
+}
+
 /// Everything a method's client function throws.
 public enum OneRPCCallError<Failure: Error>: Error {
   /// The input is one JSON cannot hold (a Double that is no number, a time outside the years -9999 to 9999); nothing was
   /// sent.
-  case unwritableInput(method: String, why: String)
+  case unwritableInput(method: String, why: OneRPCMisfit)
   /// What send threw. The server may have run the method: a timeout is thrown after the request reached it.
   case sendFailed(method: String, failure: Failure)
   /// The server answered with another status than 200 and the schema's error body.
   case refused(method: String, status: Int, error: OneRPCErrorBody)
   /// The body is not JSON of what its status says it holds: a 200's the method's output, another's the error body.
   /// Whatever its status, a 200 too, the method is not known to have run: a proxy may have answered for the server.
-  /// why names the place and quotes nothing of the body, which may hold a token.
-  case unreadableAnswer(method: String, response: OneRPCResponse, why: String)
+  /// why quotes nothing of the body, which may hold a token.
+  case unreadableAnswer(method: String, response: OneRPCResponse, why: OneRPCMisfit)
 }
 
 extension OneRPCCallError: Equatable where Failure: Equatable {}
@@ -654,21 +670,18 @@ public enum OneRPCWire: Sendable {
   /// What whyUnwritten says of a Date outside times.
   fileprivate static let timeOutside = "a time outside the years -9999 to 9999"
 
-  /// Why a value is not written as JSON, by its place: note.marks[1]: a value the field cannot hold. It quotes no
-  /// value, which may be a secret.
-  public static func whyUnwritten(_ error: any Error) -> String {
+  /// Why a value is not written as JSON.
+  public static func whyUnwritten(_ error: any Error) -> OneRPCMisfit {
     guard case .invalidValue(_, let context) = error as? EncodingError else {
-      return "a value the field cannot hold"
+      return OneRPCMisfit(place: nil, problem: "not written, by \(unprinted(error))")
     }
-    let why =
+    let problem =
       context.debugDescription == timeOutside ? timeOutside : "a value the field cannot hold"
-    return "\(place(context.codingPath)): \(why)"
+    return OneRPCMisfit(place: place(context.codingPath), problem: problem)
   }
 
-  /// Why a body is not read, by its place: note.tags[1]: expected a string. It quotes no value of the body,
-  /// which may be a secret.
-  public static func whyUnread(_ error: any Error) -> String {
-    guard let error = error as? DecodingError else { return "\(error)" }
+  /// Why a body is not read.
+  public static func whyUnread(_ error: any Error) -> OneRPCMisfit {
     func kind(_ type: Any.Type) -> String {
       switch type {
       case is String.Type: "a string"
@@ -678,28 +691,37 @@ public enum OneRPCWire: Sendable {
       default: "an object"
       }
     }
+    let unknown = OneRPCMisfit(place: nil, problem: "not read, by \(unprinted(error))")
+    guard let error = error as? DecodingError else { return unknown }
     switch error {
     case .valueNotFound(let type, let context):
-      return "\(place(context.codingPath)): expected \(kind(type)), found null"
+      return OneRPCMisfit(
+        place: place(context.codingPath), problem: "expected \(kind(type)), found null")
     case .typeMismatch(let type, let context):
-      return "\(place(context.codingPath)): expected \(kind(type))"
+      return OneRPCMisfit(place: place(context.codingPath), problem: "expected \(kind(type))")
     // a decoder may give a number of the wrong size or a fraction this error, with no path
     case .dataCorrupted(let context) where context.codingPath.isEmpty:
-      return "the body is not JSON, or holds a number its field cannot"
-    case .dataCorrupted(let context) where context.debugDescription == notATime:
-      return "\(place(context.codingPath)): \(notATime)"
+      return OneRPCMisfit(place: nil, problem: "not JSON, or a number its field cannot hold")
     case .dataCorrupted(let context):
-      return "\(place(context.codingPath)): a value the field cannot hold"
+      let isTime = context.debugDescription == notATime
+      return OneRPCMisfit(
+        place: place(context.codingPath),
+        problem: isTime ? notATime : "a value the field cannot hold")
     case .keyNotFound(let key, let context):
-      return "\(place(context.codingPath + [key])): missing"
+      return OneRPCMisfit(place: place(context.codingPath + [key]), problem: "missing")
     @unknown default:
-      return "\(error)"
+      return unknown
     }
   }
 
-  /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or the body itself.
-  private static func place(_ path: [any CodingKey]) -> String {
-    guard !path.isEmpty else { return "the body" }
+  /// An error of no kind a coder is known to throw, by its type alone.
+  private static func unprinted(_ error: any Error) -> String {
+    "an error of type \(type(of: error)), not printed as it may quote the body"
+  }
+
+  /// Where in a body its coder stopped, by its JSON keys: note.tags[1], or nil for the body itself.
+  private static func place(_ path: [any CodingKey]) -> String? {
+    guard !path.isEmpty else { return nil }
     var place = ""
     for key in path {
       if let index = key.intValue {
@@ -752,26 +774,3 @@ extension KeyedEncodingContainer {
     if let time { try encode(time: time, forKey: key) }
   }
 }
-
-// The names these had until 0.19.0: each is refused where it is used, with the name to write, and goes with 0.20.0.
-
-@available(*, unavailable, renamed: "OneRPCRequest")
-public typealias APIRequest = OneRPCRequest
-
-@available(*, unavailable, renamed: "OneRPCVerb")
-public typealias APIVerb = OneRPCVerb
-
-@available(*, unavailable, renamed: "OneRPCResponse")
-public typealias APIResponse = OneRPCResponse
-
-@available(*, unavailable, renamed: "OneRPCSignedOutTransport")
-public typealias APISignedOutTransport = OneRPCSignedOutTransport
-
-@available(*, unavailable, renamed: "OneRPCSignedInTransport")
-public typealias APISignedInTransport = OneRPCSignedInTransport
-
-@available(*, unavailable, renamed: "OneRPCWire")
-public typealias APIWire = OneRPCWire
-
-@available(*, unavailable, renamed: "OneRPCCallError")
-public typealias APICallError<Failure: Error> = OneRPCCallError<Failure>

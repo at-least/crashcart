@@ -149,6 +149,15 @@ private final class StubProtocol: URLProtocol {
     #expect(try sender().send(batch) == .refused("no detail"))
   }
 
+  /// No later try could write it either, so the recorder drops it, with a line that names the field.
+  @Test func aBatchJSONCannotHoldIsRefusedWithItsFieldAndWhy() throws {
+    var unwritable = batch
+    unwritable.logs = [line("nav login", at: Date(timeIntervalSince1970: .infinity))]
+    #expect(
+      try sender().send(unwritable)
+        == .refused("logs[0].at: a time outside the years -9999 to 9999"))
+  }
+
   @Test func aProxysErrorPageIsLaterAndSaidAsItIs() throws {
     StubProtocol.answer = (502, "<html>Bad Gateway</html>")
     #expect(try sender().send(batch) == .later("http 502: <html>Bad Gateway</html>"))

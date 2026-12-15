@@ -155,7 +155,9 @@ extension APIError {
         status: .methodNotAllowed, code: .methodNotAllowed,
         detail: "/\(API.pathPrefix)\(method) takes \(allowed.rawValue)")
     case .unreadableInput(_, let why):
-      self.init(status: .badRequest, code: .invalid, detail: "the body is not a batch: \(why)")
+      self.init(
+        status: .badRequest, code: .invalid, detail: "the body is not a batch: \(why)",
+        parameter: why.place)
     case .unwritableOutput(_, let why):
       self.init(
         status: .internalServerError, code: .unexpected, detail: "the answer did not encode: \(why)"

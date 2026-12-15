@@ -240,7 +240,9 @@ a version or a build does: no dSYM could be found for its frames.
   it does not know, counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key it does
   not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a refusal. A
   batch without a field sdk/swift/Schema/v1 does not write `T?`, or of a platform or a report of no known kind, is a 400
-  too, OneRPC's, which names the field.
+  too, OneRPC's, which names the field; a body that is wrong as a whole, or that holds a fraction or a number past
+  Int64 in an integer field, whose place Foundation's decoder does not give, has no field to name, and its answer no
+  `source`.
 - **The answer** to a stored batch, now or before, is 200 and its `batchID`. An SDK takes nothing else for stored: a 200
   without it is the answer of something in front of crashcart (Caddy gives an empty one where no route matches), which
   stored nothing, and the batch waits as after a 5xx. Deleting it would lose every report while one line of the
@@ -255,8 +257,8 @@ a version or a build does: no dSYM could be found for its frames.
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
 - `platform.android.r8MapID` is left out for a build R8 did not process.
 - A time is OneRPC's, `Date?` in Swift and `Instant?` in Kotlin, the milliseconds since the epoch on the wire (`at`).
-  A time outside the years OneRPC takes is its 400, which names the field, so the SDK drops the batch. `Timestamp`
-  (Int64 microseconds) holds every time inside them.
+  A time outside the years OneRPC takes is its 400, which names the field in `source` too, so the SDK drops the batch.
+  `Timestamp` (Int64 microseconds) holds every time inside them.
 - `payloadJSON` keeps MetricKit's bytes exactly as Apple wrote them; the server decodes only the fields it reads. A
   payload names its own app version and build, which are its release, whichever launch sent it.
 - `traceBase64` is the exit record's trace stream as Android wrote it; only the server decodes a tombstone, so

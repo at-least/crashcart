@@ -132,8 +132,34 @@ import Testing
       #expect(
         refusal.first?.detail.contains("\(parameter): expected a time") == true,
         "\(refusal.map(\.detail))")
+      #expect(refusal.map(\.source) == [ErrorItem.Source(parameter: parameter)])
     }
     #expect(try await server.send(.get, "/health").status == 200)
+  }
+}
+
+/// A missing field is named as a refused one is. A body that is wrong as a whole has none to name, nor has one with a
+/// fraction in an integer field, whose place Foundation's decoder does not give: the answer then has no `source`.
+@Test func aBodyThatIsNoBatchIsRefusedWithItsFieldWhereOneIsKnown() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    var exit = exitRecord(reason: 4, pid: 1)
+    exit.rssKB = 4_242
+    let record = String(decoding: try makeBatch(exits: [exit]), as: UTF8.self)
+    let fraction = record.replacing(#""rssKB":4242"#, with: #""rssKB":4242.5"#)
+    #expect(fraction != record)
+    for (body, parameter) in [
+      ("{}", "batchID"), ("{", nil), ("[]", nil), ("null", nil), (fraction, nil),
+    ] as [(String, String?)] {
+      let response = try await sendBatch(server, key: key, Data(body.utf8))
+      #expect(response.status == 400, "\(body)")
+      let refusal = try errors(response.body)
+      #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"], "\(body)")
+      #expect(refusal.map(\.source) == [parameter.map(ErrorItem.Source.init)], "\(body)")
+      #expect(
+        refusal.first?.detail.hasPrefix("the body is not a batch: \(parameter ?? "the body"): ")
+          == true, "\(refusal.map(\.detail))")
+    }
   }
 }
 

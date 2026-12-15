@@ -26,19 +26,6 @@ public protocol OneRPCSignedInHandler: Sendable {
   func sendBatch(_ input: API.SendBatch.Input, as identity: Identity) async throws(Failure) -> API.SendBatch.Output
 }
 
-@available(*, unavailable, renamed: "OneRPCSignedOutHandler")
-public typealias APISignedOutHandler = OneRPCSignedOutHandler
-
-@available(*, unavailable, renamed: "OneRPCSignedInHandler")
-public typealias APISignedInHandler = OneRPCSignedInHandler
-
-@available(*, unavailable, renamed: "oneRPCAnswer")
-public func apiAnswer<SignedOut: OneRPCSignedOutHandler, SignedIn: OneRPCSignedInHandler>(
-  verb: String, path: String, body: Data, signedOut: SignedOut, signedIn: SignedIn,
-  isolation: isolated (any Actor)? = #isolation,
-  signedInCall: (_ call: @Sendable (SignedIn.Identity) async -> OneRPCAnswer<SignedIn.Failure>) async throws(SignedIn.Failure) -> OneRPCAnswer<SignedIn.Failure>
-) async -> OneRPCAnswer<SignedIn.Failure> { fatalError("apiAnswer is oneRPCAnswer") }
-
 /// The answer to one HTTP request, whatever comes of it. verb is the request's method as it was sent, and path its
 /// path below the server's base URL, with the slash before it and without the query: "/" + API.pathPrefix and a
 /// method's name. The answer is 200 and the JSON of the method's output, its keys sorted, from the handler the
@@ -88,11 +75,11 @@ public enum OneRPCUnanswered: Hashable, Sendable {
   case noSuchMethod(path: String)
   /// The method is sent with another verb than allowed, the one it has.
   case wrongVerb(method: String, allowed: OneRPCVerb)
-  /// The body is not the method's input as JSON.
-  case unreadableInput(method: String, why: String)
+  /// The body is not the method's input as JSON: why.place is the field, nil when there is none to name.
+  case unreadableInput(method: String, why: OneRPCMisfit)
   /// The handler's output is one JSON cannot hold (a Double that is no number, a time outside the years -9999 to 9999): the
   /// server's fault.
-  case unwritableOutput(method: String, why: String)
+  case unwritableOutput(method: String, why: OneRPCMisfit)
 
   /// The status oneRPCAnswer answers it with.
   public var status: Int {
@@ -118,14 +105,14 @@ extension OneRPCFailure {
   /// The response oneRPCAnswer gives when this is thrown, for a request the server refuses before oneRPCAnswer is called.
   public var response: OneRPCResponse { written.response }
 
-  fileprivate var written: (response: OneRPCResponse, unwritableErrorBody: String?) {
+  fileprivate var written: (response: OneRPCResponse, unwritableErrorBody: OneRPCMisfit?) {
     writtenError(body, status: status == 200 ? 500 : status)
   }
 }
 
 /// 500 and {} for a body JSON cannot hold, and why.
 private func writtenError(_ body: OneRPCErrorBody, status: Int) -> (
-  response: OneRPCResponse, unwritableErrorBody: String?
+  response: OneRPCResponse, unwritableErrorBody: OneRPCMisfit?
 ) {
   do {
     return (OneRPCResponse(status: status, body: try OneRPCWire.encoder.encode(body)), nil)
@@ -140,10 +127,10 @@ public struct OneRPCAnswer<Failure: OneRPCFailure>: Sendable {
   public let response: OneRPCResponse
   public let outcome: Outcome
   /// Why the outcome's error body is one JSON cannot hold, the response then 500 and {}; nil when it was written.
-  public let unwritableErrorBody: String?
+  public let unwritableErrorBody: OneRPCMisfit?
 
   // without it the server's module has Swift's own init, and an answer oneRPCAnswer never gave compiles there
-  fileprivate init(response: OneRPCResponse, outcome: Outcome, unwritableErrorBody: String?) {
+  fileprivate init(response: OneRPCResponse, outcome: Outcome, unwritableErrorBody: OneRPCMisfit?) {
     self.response = response
     self.outcome = outcome
     self.unwritableErrorBody = unwritableErrorBody
@@ -173,7 +160,7 @@ private enum OneRPCAnswerError<Failure: OneRPCFailure>: Error {
   case failed(method: String, Failure)
 
   var answer: OneRPCAnswer<Failure> {
-    let written: (response: OneRPCResponse, unwritableErrorBody: String?)
+    let written: (response: OneRPCResponse, unwritableErrorBody: OneRPCMisfit?)
     let outcome: OneRPCAnswer<Failure>.Outcome
     switch self {
     case .unanswered(let unanswered):
@@ -210,14 +197,3 @@ private enum OneRPCAnswerError<Failure: OneRPCFailure>: Error {
     }
   }
 }
-
-// The names these had until 0.19.0: each is refused where it is used, with the name to write, and goes with 0.20.0.
-
-@available(*, unavailable, renamed: "OneRPCUnanswered")
-public typealias APIUnanswered = OneRPCUnanswered
-
-@available(*, unavailable, renamed: "OneRPCFailure")
-public typealias APIFailure = OneRPCFailure
-
-@available(*, unavailable, renamed: "OneRPCAnswer")
-public typealias APIAnswer<Failure: OneRPCFailure> = OneRPCAnswer<Failure>
