@@ -10,8 +10,8 @@ Only this is done on the mini; the server (`server/`, swift.org's toolchain), th
 test steps a change reads):
 
 - The Swift SDK's acceptance and end-to-end tests: `gate test --all` on the mini builds AcceptanceTests with
-  CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and uses the
-  checkout's own simulator `crashcart-<checkout folder>`, which it creates when missing.
+  CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a
+  simulator the gate makes for the run and deletes after it.
 - The Swift SDK: `gate test --all` on the mini builds the root `Package.swift`, which an app takes the SDK by, and runs
   `sdk/swift`'s tests, so a change to either passes there before a version is tagged. `gate format` rewrites its layout.
 - The reference answers of Apple's tools, which the server's `swift test` reads on any machine:

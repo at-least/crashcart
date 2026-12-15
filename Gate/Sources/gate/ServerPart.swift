@@ -36,7 +36,15 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
   try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
-    try nativeSwiftTestsPass(package: "server")
+    #if os(macOS)
+      // theIOSAppsReleaseStepAndLaunchReachTheServer runs its app in it
+      try withSimulator("iPhone 17 Pro", iOS: .newest) { simulator in
+        try nativeSwiftTestsPass(
+          package: "server", environment: ["CRASHCART_SIMULATOR": simulator.udid])
+      }
+    #else
+      try nativeSwiftTestsPass(package: "server")
+    #endif
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
     try readerFuzz("\(products)/ReaderFuzz")
@@ -114,8 +122,9 @@ private func readerFuzz(_ program: String) throws {
 
 /// A package's tests, built already by SwiftPM's native build: each test target's counted, and the run refused unless
 /// it held them all.
-private func nativeSwiftTestsPass(package: String) throws {
+private func nativeSwiftTestsPass(package: String, environment: [String: String] = [:]) throws {
   let counts = try swiftTests(package: package, options: native)
-  let (end, output) = try attempt(["swift", "test", "--skip-build"] + native, in: package)
+  let (end, output) = try attempt(
+    ["swift", "test", "--skip-build"] + native, in: package, environment: environment)
   try refuseSwiftTestsOtherThan(counts, end: end, output: output)
 }
