@@ -5,10 +5,9 @@ holds only what the global ~/.claude/CLAUDE.md asks of every repo.
 
 ## On macOS
 
-`ask-mini` and `ask-lab` find the repo's session by its folder (`~/projects/crashcart`) and open one when none is
-open. Only this is done on the mini; the server (`server/`, swift.org's toolchain), the Android SDK and its
-end-to-end test (lab's emulator) stay on lab. `gate test --all` is each machine's whole gate (`gate test`, before each
-commit, runs the test steps a change reads):
+Only this is done on the mini; the server (`server/`, swift.org's toolchain), the Android SDK and its end-to-end test
+(lab's emulator) stay on lab. `gate test --all` is each machine's whole gate (`gate test`, before each commit, runs the
+test steps a change reads):
 
 - The Swift SDK's acceptance and end-to-end tests: `gate test --all` on the mini builds AcceptanceTests with
   CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and uses the
