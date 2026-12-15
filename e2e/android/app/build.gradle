@@ -19,7 +19,7 @@ android {
         // the emulator's ABI, which the test reads from it (server/Tests/AcceptanceTests/AndroidEndToEndTests.swift)
         ndk { abiFilters providers.gradleProperty('abi').get() }
     }
-    // ndk-build, not CMake: which is a package of its own in the Android SDK that nothing else here needs
+    // ndk-build, not CMake, which is a package of its own in the Android SDK that nothing else here needs
     externalNativeBuild {
         ndkBuild { path 'src/main/jni/Android.mk' }
     }

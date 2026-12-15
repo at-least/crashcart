@@ -285,7 +285,7 @@ func unnoticedPorts(_ files: [RepositoryFile]) -> [Finding] {
 // MARK: - Fixtures
 
 /// A binary built for a test holds the paths it was built at, and a file under a testdata folder names no person's
-/// account: one built before that was held has its path overwritten in place, with its length kept, so
+/// account: one built before that was held has the path overwritten in place by a neutral one padded to its length, so
 /// its addresses and ids are those its recorded reports name.
 func accountsInFixtures(_ files: [RepositoryFile]) -> [Finding] {
   // directories that are no person's

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Starts (or reuses) crashcart's emulator and prints its adb serial on stdout.
-# Progress goes to stderr. Android is built and tested on lab: a headless
+# Progress goes to stderr. Android is built and tested on Linux: a headless
 # google_apis image of the host's own architecture, under KVM.
 #
-# The port is crashcart's alone; adb lists it as
+# The port is crashcart's own, so another project's emulator on the machine is
+# not taken for it; adb lists it as
 # emulator-5580. Not `adb connect host:port`: AGP's connectedAndroidTest
 # mishandles a network serial. -read-only: an unclean stop otherwise leaves
 # *.avd/*.lock behind, and every later start dies with "Running multiple

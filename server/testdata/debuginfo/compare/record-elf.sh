@@ -2,7 +2,7 @@
 # Records, for every library build-elf.sh built under <corpus dir>, the addresses DebugInfo is compared at and what
 # the NDK that built the library answers there: <lib>.addresses (each function symbol's first, middle and last
 # instruction, from the symbol table, so no reader's DWARF chooses them) and <lib>.llvm-symbolizer.txt, written as
-# ../record-llvm-symbolizer.sh writes its answers. Then compare.sh. Run on lab:
+# ../record-llvm-symbolizer.sh writes its answers. Then compare.sh. Run on Linux:
 #   server/testdata/debuginfo/compare/record-elf.sh <corpus dir>
 set -eu
 out=$(cd "$1" && pwd)

@@ -3,7 +3,7 @@ import OneGate
 
 private let sdk = "sdk/android"
 
-/// The Kotlin SDK's part, on Linux alone (lab, the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt by
+/// The Kotlin SDK's part, on Linux alone (the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt by
 /// OneGate's configuration, its program reading the sources (the SDK is a library an app takes as source), the
 /// compiler with OneGate's warnings as errors (its Gradle init script), and the SDK's unit tests.
 func kotlinSDKPart(environment: [String: String]) -> Part {

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds, on a Mac with Xcode, a thin arm64 macOS executable from main.swift, optimized and with DWARF, and its dSYM;
-# ../../SwiftShapes.dSYM is its DWARF file. Then record-llvm-symbolizer.sh (lab) and record-atos.sh (a Mac) record it.
+# ../../SwiftShapes.dSYM is its DWARF file. Then record-llvm-symbolizer.sh (Linux) and record-atos.sh (a Mac) record it.
 #   src/swift-shapes/build.sh <out dir>
 set -eu
 cd "$(dirname "$0")"

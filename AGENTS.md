@@ -1,7 +1,8 @@
 # crashcart
 
 server/SPEC.md is the server's design and DESIGN.md an app's setup, both for agents; README.md is for people. This file
-holds only what the global ~/.claude/CLAUDE.md asks of every repo.
+holds only what the maintainer's global ~/.claude/CLAUDE.md asks of every repo. lab (Debian 13) and the mini (a Mac) are
+the maintainer's two machines: on others, read Linux and macOS.
 
 ## On macOS
 

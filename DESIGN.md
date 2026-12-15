@@ -26,9 +26,8 @@ An agent configuring an app follows this; `crashcart-admin project create` print
 - The release step registers the release with the commits the build holds, its own first: the commit is what reported
   data cannot carry, and fixes are matched by it. A shallow checkout leaves the range unknown.
 - An error the app caught is a line at ERROR, read with `logs`, and opens no finding.
-- crashcart takes the platform's report as correct and runs nothing beside it,
-  and it reaches as far back as the platform's own reporting: a collector of its own for an older system is not one a
-  project this size keeps stable.
+- crashcart takes the platform's report as correct and runs nothing beside it, and it reaches as far back as the
+  platform's own reporting: a collector of its own for an older system is not one a project this size keeps stable.
 
 ### Android
 

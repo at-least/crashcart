@@ -2,7 +2,7 @@
 # Builds the ELF corpus DebugInfo is compared with llvm-symbolizer on: three real libraries, each with every
 # installed NDK of a list, for arm64-v8a and x86_64, at -O0 and -O2 (with -ffunction-sections and --gc-sections, as
 # the NDK's build systems link), with DWARF 4 and 5, linked three times: debug sections uncompressed, zlib and zstd
-# (NDK 25's lld writes no zstd, so its files have none). Run on lab, then record-elf.sh:
+# (NDK 25's lld writes no zstd, so its files have none). Run on Linux, then record-elf.sh:
 #   server/testdata/debuginfo/compare/build-elf.sh <corpus dir>
 # The libraries, copied into <corpus dir>/src with paths mapped to /build/src, so no file names an account:
 # - libzstd.so: zstd's lib (C, heavy inlining), the release server/Package.resolved pins, from SwiftPM's checkout

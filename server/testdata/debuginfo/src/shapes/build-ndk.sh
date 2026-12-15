@@ -2,7 +2,7 @@
 # Builds, with the Android NDK's clang and lld, libshapes-dwarf4.so and libshapes-dwarf5.so: the shapes the comparison
 # with llvm-symbolizer found (server/testdata/debuginfo/compare): a ".." in a line table's directory under a relative
 # and an absolute compilation directory, one body under several symbols, and assembly with line rows and no
-# subprogram. Run on lab:
+# subprogram. Run on Linux:
 #   src/shapes/build-ndk.sh <out dir>
 set -eu
 out=$(cd "$1" && pwd)

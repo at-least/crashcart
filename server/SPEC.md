@@ -4,7 +4,8 @@ For agents. This is the design the server in server/ is built from. Once a part 
 for what code can say (a constant's value, a route, a column); this file keeps what code cannot: what crashcart is
 for, what the outside fixes, the concepts and their names, why each rule and threshold is what it is, and what makes
 each known mistake impossible. When this file and the built code disagree, one of them is a bug, and the change that
-settles it corrects both.
+settles it corrects both. "The Go server" in it is the first crashcart, which this one replaces; its code is not in this
+repository.
 
 ## 1. What crashcart is for
 
@@ -940,7 +941,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 12. **Untyped text in the journal.** A line whose keys no compiler checks cannot be queried by the runbook. Held by a
     swift-syntax check refusing `import Logging` and `Logger(` outside Journal, HTTP and the executable's entry, and
     by an acceptance test that every line serve writes parses as JSON with the common keys.
-13. **Code only Linux's Foundation accepts.** The gate runs on lab and on the mini, and the two Foundations differ: a
+13. **Code only Linux's Foundation accepts.** The gate runs on Linux and on macOS, and the two Foundations differ: a
     for-in over a FileManager directory enumerator builds on Linux and is refused by macOS's in async code. Held by a
     swift-syntax check refusing a for-in over `enumerator(…)`, or a name bound to one, unless it iterates `.allObjects`.
     Foundation on macOS also brings in the Objective-C runtime's types (`Method`, `Ivar`, `Category`, `Protocol`, `IMP`,
@@ -977,15 +978,15 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   The readers' tests read the recorded answers of the platforms' tools under server/testdata.
 - **The API**: GenerateAPITests holds the generated files to sdk/swift/Schema/v1's schema, and OneRPC's own tests hold
   its wire format on Linux's and Apple's Foundation and in Kotlin; `Ingest.plan`'s unit tests hold what ingest refuses,
-  skips and counts; AcceptanceTests on the mini (the SDK is Apple's alone) runs the Swift SDK's real queue and sender
+  skips and counts; AcceptanceTests on macOS (the SDK is Apple's alone) runs the Swift SDK's real queue and sender
   against a harness server of its own: what it stores, what it refuses, and the recorded iPhone payload passed through
   the subscriber's path, a new error whose brief names the frames of the fixture dSYM.
 - **The person's reading**: the `attention` tool through the CLI and MCP (AcceptanceTests), its notices decided from
   values (FindingsTests). No page is served, so no test opens a browser, and every test of the server is Swift.
-- **Android end to end** on lab's emulator (API 34, e2e/android, started by its emulator.sh), AcceptanceTests'
+- **Android end to end** on Linux, on an emulator (API 34, e2e/android, started by its emulator.sh), AcceptanceTests'
   `anAndroidAppsCrashesAreBriefedWithTheirFrames`, run when `ANDROID_HOME` is set, one run at a time on a machine
-  (CrashcartHarness's `withMachineLock`, an flock whose file names its holder: sessions run in parallel on lab, and
-  two runs on the one emulator read each other's crashes): it builds the e2e app's release
+  (CrashcartHarness's `withMachineLock`, an flock whose file names its holder: checkouts are tested in
+  parallel on one machine, and two runs on the one emulator read each other's crashes): it builds the e2e app's release
   with the SDK, runs `release.sh` (mapping, native libraries, registration with the APK's version and build) against a
   harness server, deploys that release by the emulator's install beside two of the test's after a baseline, crashes
   Java and native code, relaunches, and asserts through the CLI, an hour later by the clock lever, that each crash's
@@ -997,10 +998,10 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   the next launch's stop then came before the crash. A count that is not the expected one, or a group that never
   comes, prints each stored batch's journal line, the activity manager's lines of the app's process starts and
   deaths, and the exit records.
-- **iOS on the mini**: a simulator gets no MetricKit, so the mini runs `swift test` of the SDK, and AcceptanceTests'
+- **iOS on a Mac**: a simulator gets no MetricKit, so the Mac runs `swift test` of the SDK, and AcceptanceTests'
   `theIOSAppsReleaseStepAndLaunchReachTheServer` generates the e2e app (e2e/ios/project.yml, by xcodegen, into an
   ignored project), builds it with the SDK from the root Package.swift, runs its release step (e2e/ios/release.sh: the
-  dSYM's DWARF uploaded, the release registered) against a harness server on the mini, installs it on the
+  dSYM's DWARF uploaded, the release registered) against a harness server on the Mac, installs it on the
   simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back and no setup gap. The gate's
   `tests-on-macos` step makes that simulator for the run and deletes it after (OneGate's `withSimulator`); run by hand with none, the test fails
   with the command that gives it one;
@@ -1023,21 +1024,21 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
   after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
   native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
-  10). Before Gate's tests, OneGate's standard: the layout by swift-format, shfmt and, on lab, ktfmt, the shell scripts by shellcheck, every Swift target's
+  10). Before Gate's tests, OneGate's standard: the layout by swift-format, shfmt and, on Linux, ktfmt, the shell scripts by shellcheck, every Swift target's
   settings, and no configuration of the repository's own. Its logic is Swift, which a compiler checks, where a shell
-  script would run on past a mistake. A part on lab alone: ShellCheck over server/testdata's scripts, which the standard leaves out. The server's part: the checks of section 7 (Gate,
+  script would run on past a mistake. A part on Linux alone: ShellCheck over server/testdata's scripts, which the standard leaves out. The server's part: the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10).
   Those tests are a step for each system, `tests-on-linux` and `tests-on-macos`, as each builds and runs some that the other does not. Then the SDKs'
-  parts the same way, the Kotlin one's on lab and the Swift one's on the mini. Both systems have every part and step: a run that passes names those it left to the other system, and the last line of one that fails each step that failed
+  parts the same way, the Kotlin one's on Linux and the Swift one's on macOS. Both systems have every part and step: a run that passes names those it left to the other system, and the last line of one that fails each step that failed
   (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `gate test` holds the machine at a
   time, a second waiting and saying so, as two checkouts' runs would share its cores and its one Android emulator.
 - **The repository's checks** are Gate's too, run in the same step over the files git lists (those it has
   and, but for the first check, those not yet added and not ignored), each with a planted case in its tests and a
   refusal when it reads too little:
   - No text marks whose decision a sentence is, with a date or without: a test named for the behavior holds it, and
-    the sentence keeps its reason. Read in the documents, the sources (Kotlin, Swift), the scripts, the workflow and Gradle files, deploy's units and the Makefile.
+    the sentence keeps its reason. Read in the documents, the sources (Kotlin, Swift), the scripts, the workflow and Gradle files, and deploy's units.
   - A symbol file has one name in every text and identifier.
   - A Swift file whose first line ends `(THIRD_PARTY_NOTICES.md).` is named in THIRD_PARTY_NOTICES.md, by its path,
     a `{A,B}.swift` list or its folder's `*.swift`.
@@ -1051,8 +1052,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
     error and fatal; and the Android SDK's cap on a batch is CrashcartWire's, which the Swift SDK and ingest read.
-  - Texts point at what exists: in the root's documents, this file, scripts/, deploy/, the git hooks, the
-    Makefile and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the repository's folders is a
+  - Texts point at what exists: in the root's documents, this file, scripts/, deploy/, the git hooks
+    and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the repository's folders is a
     file or folder git lists and a document named in capitals is one of the root's; a test named in a `Tests:` list
     of section 10 is a Swift `@Test` function or a Kotlin test `fun`. A glob, a path with a placeholder and a build
     product name no one file and are not read; what a stage not built yet will make is listed, and leaves the list
@@ -1117,8 +1118,8 @@ What the server or an SDK needs is taken in this order:
    held, no value joined into a SQL literal as text; its one way round, `SQL(trusted:)`, the gate refuses), stops a read at its time limit, and carries SQLite itself, so the binary
    runs the one its tests ran, whatever the box's Debian holds.
 
-1. **The readers kept.** Merge origin/swift-port-debuginfo. Remove Histogram, Counts, ReleaseStep and Verify (Verify
-   and the setup gaps are written anew in stages 13 and 14, taking the judge's cases from git history where they still
+1. **The readers kept.** Take the readers ported from the Go server. Remove Histogram, Counts, ReleaseStep and Verify
+   (Verify and the setup gaps are written anew in stages 13 and 14, taking the judge's cases from the Go server where they still
    hold). Move internal/*/testdata to server/testdata/<package>/, repointing the record scripts, the Swift
    tests and the repository AGENTS.md's On macOS paths. Tests: the ported Retrace, SwiftDemangle, CxxDemangle and
    DebugInfo suites against the moved testdata.
@@ -1132,8 +1133,8 @@ What the server or an SDK needs is taken in this order:
    THIRD_PARTY_NOTICES.md), for the machines the NDK builds for. Depends on 1. Tests: a fixture built with `-gz=zlib`
    and `-gz=zstd` and an object file of each NDK ABI, each answering as llvm-symbolizer recorded.
 4. **DebugInfo compared with the tools.** Real symbol files, not only the small fixtures: dSYMs of real apps, built
-   and recorded on the mini by its session (no path naming an account), and Android .so files built with several NDK
-   versions on lab, with compressed and uncompressed debug sections. Every function, several addresses each (hundreds
+   and recorded on a Mac (no path naming an account), and Android .so files built with several NDK
+   versions on Linux, with compressed and uncompressed debug sections. Every function, several addresses each (hundreds
    of thousands of addresses): llvm-symbolizer's answers for ELF and atos's for Mach-O are recorded, and DebugInfo's
    are compared with them one by one; the Go server's package, while it existed, answered the same addresses as a third
    opinion. Each disagreement is reduced to its smallest case, fixed, and kept as a fixture with its recorded answer;
@@ -1266,14 +1267,14 @@ What the server or an SDK needs is taken in this order:
         `aBriefIsTheSameBytesInTwoProcesses`, `aBriefFitsItsBound`, `theWorkListPagesByItsCursor`,
     `theSetupBriefNamesTheKeptReportsThatLackedEachFile`, `theDeploysToolListsADeployWhateverItsAge`,
     `eventsPageByTheIdBeforeTheirLast`, `aQuestionPastItsTimeLimitIsAnsweredQueryTimeout`.
-17. **The Android SDK** (lab). The generated `Api.generated.kt` (kotlinx-serialization-json and the serialization
+17. **The Android SDK** (Linux). The generated `Api.generated.kt` (kotlinx-serialization-json and the serialization
     compiler plugin, the SDK's one dependency; no org.json, no JSON text assembled by hand) and its client over
     HttpURLConnection, `launchStart`, the planted version and build; e2e/android/release.sh registers with `version=`
     and `build=`, read from the APK; the e2e driver is AcceptanceTests'. Depends on 7, 16. Tests: `theSDKsKeepNoBatchPastTheBodyLimit`, `aJavaStackJoinsTheExitRecordOfItsPid`; the emulator test of section 8,
     `anAndroidAppsCrashesAreBriefedWithTheirFrames`.
-18. **The Swift SDK** (the mini). The SDK compiles `CrashcartWire` and calls its generated client, `launchStart` and
+18. **The Swift SDK** (macOS). The SDK compiles `CrashcartWire` and calls its generated client, `launchStart` and
     plain JSON; the iOS e2e app (e2e/ios) and its release step are made. Depends on 7, 16. Tests: `swift test` in
-    sdk/swift, the real sender to a harness server, the mini's e2e of section 8.
+    sdk/swift, the real sender to a harness server, the iOS e2e of section 8.
 19. **The person's reading.** The `attention` tool (its three lists filled by `Service`, its notices decided by
     `standingNotices`), no page, and Telegram required of `serve`. Depends on 15. Tests:
     `theAttentionToolAndTelegramReadOneList`, `aDismissalIsListedWithItsReasonForAWeek`,

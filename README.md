@@ -20,6 +20,8 @@ over Telegram; there is no page to open: a person asks an agent, which calls
 the `attention` tool for the findings that wait on them, the server's notices
 and the week's dismissals.
 
+The code is at github.com/at-least/crashcart, under the MIT License.
+
 Apps carry crashcart's own SDK (`sdk/android`, `sdk/swift`), which sends the
 platform's own reports of a crash, a hang or a kill (Android's exit records,
 iOS's MetricKit) and the app's log lines. No SDK, service or wire format of
@@ -54,14 +56,13 @@ run that passes names those it left to the other system, Linux or macOS. `gate` 
 OneGate's command (github.com/at-least/OneGate, whose README installs it), which
 builds and runs this repository's Gate/. It needs:
 
-- For the server's gate: Swift 6 and swift-format (on lab, swift.org's
-  6.4.3 toolchain, installed by swiftly, which has swift-format); its first
+- For the server's gate: Swift 6 and swift-format (on Linux, swift.org's
+  6.4.3 toolchain, installed by swiftly, has both); its first
   build fetches the server's packages, so it needs the network.
 - For the end-to-end test of the Android SDK, part of the server's gate on
   Linux: Java, the Android SDK (with its command-line tools) and NDK at
   $ANDROID_HOME, and KVM: e2e/android/emulator.sh fetches an API 34 system
-  image once and starts an emulator of the machine's architecture. Lab has
-  all of it.
+  image once and starts an emulator of the machine's architecture.
 - For the Kotlin SDK's gate, on Linux: Java, and the Android SDK at
   $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names.
   detekt's configuration and the compiler's warnings are OneGate's. Its first
@@ -93,7 +94,7 @@ on both systems, from the notes `gate test --all --note` pushes on each.
 `gate generate` writes the generated code anew: the API's from
 sdk/swift/Schema/v1, and the tombstone's when its inputs changed.
 
-`gate linux` builds the server's binary for the box and starts it once;
+`gate linux` builds the server's binary, for a Debian 13 server, and starts it once;
 `gate release-check` also runs it alone in a bare Debian 13 container.
 
 Deployment and operations are RUNBOOK.md, an app's setup DESIGN.md, and the

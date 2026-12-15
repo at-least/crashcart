@@ -2,7 +2,7 @@
 # Builds, with the Android NDK's clang and lld, the fixtures of what the reader inflates and relocates:
 # libnames-zlib.so and libnames-zstd.so (libnames.so's sources, their debug sections compressed by -gz) and
 # relocated-<abi>.o (an object file of each of the NDK's ABIs, its debug sections relocated by .rela or .rel
-# sections). Run on lab:
+# sections). Run on Linux:
 #   src/names/build-ndk.sh <out dir>
 set -eu
 out=$(cd "$1" && pwd)

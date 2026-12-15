@@ -1,8 +1,9 @@
 # MetricKit payloads from an iPhone
 
 Recorded on an iPhone SE (iPhone12,8) by probe apps built here; the probes are crashcart's own, so their payloads
-name no one's app. Each payload is `jsonRepresentation()` as the subscriber received it, and each probe's DWARF file
-is its dSYM's, found by the LC_UUID its frames name.
+name no one's app. Each payload is `jsonRepresentation()` as the subscriber received it, its
+`regionFormat` alone changed, and each probe's DWARF file is its dSYM's, found by the LC_UUID its frames name, with the
+folders it was built in overwritten in place by `/build/…` padded to the same length.
 
 - `crash-diagnostic.json`: a write through null (iOS 26.5.2), from `MXProbe.swift.txt`; its frames are named by
   `MXProbe.dwarf` (3aa44474-…).

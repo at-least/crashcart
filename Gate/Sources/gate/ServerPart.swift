@@ -2,7 +2,7 @@ import Foundation
 import OneGate
 
 /// SwiftPM's native build system, deprecated: a rebuild after an edit takes seconds where the default one's planning
-/// alone takes about 10 (measured on lab, Swift 6.4.3).
+/// alone takes about 10 (measured on Linux, Swift 6.4.3).
 private let native = ["--build-system", "native"]
 
 /// ShellCheck over the scripts of server/testdata, which the standard leaves out. A part of its own, as a check takes no
@@ -11,7 +11,7 @@ let testdataScriptsPart = Part("testdata-scripts", on: .linux) { (steps) throws(
   try steps.check("shellcheck") { try shellCheckTestdata() }
 }
 
-/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard:
+/// The Swift server's part, on Linux (swift.org's toolchain) or macOS, past OneGate's standard:
 /// the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in

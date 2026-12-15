@@ -3,7 +3,7 @@ import CrashcartWire
 import Foundation
 import Testing
 
-/// The Android SDK, lab's: the test runs where the environment names it, as `gate test` and the Kotlin gate need.
+/// The Android SDK: the test runs where the environment names it, as `gate test` and the Kotlin gate need.
 private let androidHome = ProcessInfo.processInfo.environment["ANDROID_HOME"]
 
 private let package = "app.crashcart.e2e"
@@ -67,7 +67,7 @@ private func launchesSeen(_ server: Server, adb: String, serial: String) throws 
   return (stored + processes + records).joined(separator: "\n")
 }
 
-/// A release build of the e2e app, as an app ships one (the SDK, R8, an NDK library), run on lab's emulator: its
+/// A release build of the e2e app, as an app ships one (the SDK, R8, an NDK library), run on the emulator: its
 /// release step uploads the mapping and the library and registers the release; it crashes in Java and in native code
 /// and is launched again, which sends Android's records of the two deaths. With a baseline deploy before it and two
 /// other installs, its release deploys, and the look an hour later opens a new_error of each crash, whose brief names

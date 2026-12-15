@@ -1,6 +1,6 @@
 #!/bin/sh
-# Compares DebugInfo with the tools' recordings under <corpus dir> (record-elf.sh's, and atos's from the mini); exits
-# 0 when no address disagrees. Run on lab:
+# Compares DebugInfo with the tools' recordings under <corpus dir> (record-elf.sh's, and atos's from a Mac); exits
+# 0 when no address disagrees. Run on Linux:
 #   server/testdata/debuginfo/compare/compare.sh <corpus dir>
 set -eu
 corpus=$(cd "$1" && pwd)

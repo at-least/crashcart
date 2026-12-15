@@ -1,6 +1,6 @@
 #!/bin/sh
 # Writes <corpus dir>/names.txt: every Swift symbol (a name starting $s, $S, $e or _ before one) defined in the
-# toolchain's own libraries and programs and in each further binary named, sorted and unique. Run on lab:
+# toolchain's own libraries and programs and in each further binary named, sorted and unique. Run on Linux:
 #   server/testdata/swiftdemangle/compare/collect.sh <corpus dir> [<ELF or Mach-O file>...]
 # llvm-nm reads Mach-O as well as ELF; the NDK's is used when no other is on PATH.
 set -eu
