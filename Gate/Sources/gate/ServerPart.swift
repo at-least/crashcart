@@ -5,11 +5,17 @@ import OneGate
 /// alone takes about 10 (measured on lab, Swift 6.4.3).
 private let native = ["--build-system", "native"]
 
-/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard: ShellCheck over
-/// server/testdata's scripts (on lab alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
+/// ShellCheck over the scripts of server/testdata, which the standard leaves out. A part of its own, as a check takes no
+/// `on:` and a part does: the other system then names it among what it left.
+let testdataScriptsPart = Part("testdata-scripts", on: .linux) { (steps) throws(PartStopped) in
+  try steps.check("shellcheck") { try shellCheckTestdata() }
+}
+
+/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard:
+/// the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
-/// Store.write refused. Its test steps: the server's tests and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
+/// Store.write refused. Its test steps: the server's tests, one step for each system, and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
 let serverPart = Part("server") { (steps) throws(PartStopped) in
   try steps.check("hooks") {
     // the hooks are the repository's: a fresh clone gets them here
@@ -18,9 +24,6 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
       steps.say("set core.hooksPath to .githooks")
     }
   }
-  #if os(Linux)
-    try steps.check("shellcheck") { try shellCheckTestdata() }
-  #endif
   try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
   try steps.check("checks") { try runGateChecks() }
   var products = ""
@@ -34,16 +37,19 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
 
   // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/)
-  try steps.step("tests", reads: ["server", "sdk", "e2e", "Package.swift"]) {
-    #if os(macOS)
-      // theIOSAppsReleaseStepAndLaunchReachTheServer runs its app in it
-      try withSimulator("iPhone 17 Pro", iOS: .newest) { simulator in
-        try nativeSwiftTestsPass(
-          package: "server", environment: ["CRASHCART_SIMULATOR": simulator.udid])
-      }
-    #else
-      try nativeSwiftTestsPass(package: "server")
-    #endif
+  let testsRead = ["server", "sdk", "e2e", "Package.swift"]
+  // One step for each system, which runs every test that system builds. Linux builds no test of the Swift SDK and its
+  // iOS app; macOS builds none of the full disk, and runs the Android app's only where ANDROID_HOME is set. One step for
+  // both would say that the server's tests passed and not name those left out.
+  try steps.step("tests-on-linux", on: .linux, reads: testsRead) {
+    try nativeSwiftTestsPass(package: "server")
+  }
+  try steps.step("tests-on-macos", on: .macOS, reads: testsRead) {
+    // theIOSAppsReleaseStepAndLaunchReachTheServer runs its app in it
+    try withSimulator("iPhone 17 Pro", iOS: .newest) { simulator in
+      try nativeSwiftTestsPass(
+        package: "server", environment: ["CRASHCART_SIMULATOR": simulator.udid])
+    }
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
     try readerFuzz("\(products)/ReaderFuzz")
@@ -110,9 +116,10 @@ private func readerFuzz(_ program: String) throws {
   ).path
   try FileManager.default.createDirectory(atPath: found, withIntermediateDirectories: true)
   var words = [program, "5", seed, "server/testdata", found]
-  #if os(Linux)
+  // macOS's ulimit sets no -v
+  if GateSystem.current == .linux {
     words = ["sh", "-c", #"ulimit -v 4194304 && exec "$@""#, "sh"] + words
-  #endif
+  }
   do {
     try run(words, environment: ["SWIFT_DETERMINISTIC_HASHING": "1"], stoppingAfter: 120)
   } catch {

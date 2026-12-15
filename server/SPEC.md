@@ -1001,8 +1001,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   `theIOSAppsReleaseStepAndLaunchReachTheServer` generates the e2e app (e2e/ios/project.yml, by xcodegen, into an
   ignored project), builds it with the SDK from the root Package.swift, runs its release step (e2e/ios/release.sh: the
   dSYM's DWARF uploaded, the release registered) against a harness server on the mini, installs it on the
-  simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back and no setup gap. The gate's `tests` step
-  makes that simulator for the run and deletes it after (OneGate's `withSimulator`); run by hand with none, the test fails
+  simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back and no setup gap. The gate's
+  `tests-on-macos` step makes that simulator for the run and deletes it after (OneGate's `withSimulator`); run by hand with none, the test fails
   with the command that gives it one;
   the recorded iPhone payload goes through the SDK's subscriber path in `aMetricKitCrashSentByTheSwiftSDKIsBriefedWithItsFrames`.
   A person checks a real device's crash after each SDK release, and its payload is recorded as new testdata.
@@ -1019,17 +1019,18 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   step runs it before the binary is copied. Neither is part of `gate test`: the release build takes 20 s when nothing
   changed, 1.5 to 2 minutes after a change to a base module and 3 to 4 from nothing, so a break only the release
   configuration shows is found at `gate linux`, not at a commit's gate.
-- **The gate** (`gate test` before each commit, the test steps a change reads; `gate test --all` every step; each
+- **The gate** (`gate test` before each commit, the test steps that have not passed for the files they read; `gate test --all` every step; each
   runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
   after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
   native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
   10). Before Gate's tests, OneGate's standard: the layout by swift-format, shfmt and, on lab, ktfmt, the shell scripts by shellcheck, every Swift target's
   settings, and no configuration of the repository's own. Its logic is Swift, which a compiler checks, where a shell
-  script would run on past a mistake. The server's part: ShellCheck over server/testdata's scripts, which the standard leaves out (lab alone), the checks of section 7 (Gate,
+  script would run on past a mistake. A part on lab alone: ShellCheck over server/testdata's scripts, which the standard leaves out. The server's part: the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
-  written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's
-  part the same way, the Kotlin one's on lab and the Swift one's on the mini. The last line names each step that failed
+  written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10).
+  Those tests are a step for each system, `tests-on-linux` and `tests-on-macos`, as each builds and runs some that the other does not. Then the SDKs'
+  parts the same way, the Kotlin one's on lab and the Swift one's on the mini. Both systems have every part and step: a run that passes names those it left to the other system, and the last line of one that fails each step that failed
   (github.com/at-least/OneGate, at an exact tag, whose own gate tests it). One run of `gate test` holds the machine at a
   time, a second waiting and saying so, as two checkouts' runs would share its cores and its one Android emulator.
 - **The repository's checks** are Gate's too, run in the same step over the files git lists (those it has

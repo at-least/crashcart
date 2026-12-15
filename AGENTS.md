@@ -6,8 +6,10 @@ holds only what the global ~/.claude/CLAUDE.md asks of every repo.
 ## On macOS
 
 Only this is done on the mini; the server (`server/`, swift.org's toolchain), the Android SDK and its end-to-end test
-(lab's emulator) stay on lab. `gate test --all` is each machine's whole gate (`gate test`, before each commit, runs the
-test steps a change reads):
+(lab's emulator) stay on lab. The gate has the same parts and steps on both machines, and a run that passes names
+those it left to the other. `gate test`, before each commit, runs the test steps that have not passed for the files they
+read. `gate test --all` runs every step the machine can. `gate passed`, before a version is tagged, asks whether the
+commit passed on both. On the mini:
 
 - The Swift SDK's acceptance and end-to-end tests: `gate test --all` on the mini builds AcceptanceTests with
   CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a

@@ -49,7 +49,8 @@ an app's release step (curl)  ──symbol files, commits──┘
 
 ## Running it
 
-`gate test --all` is the whole gate, and runs what its machine can. `gate` is
+`gate test --all` is the whole gate: it runs every step its system can, and a
+run that passes names those it left to the other system, Linux or macOS. `gate` is
 OneGate's command (github.com/at-least/OneGate, whose README installs it), which
 builds and runs this repository's Gate/. It needs:
 
@@ -74,7 +75,7 @@ every step that failed:
 
 0. OneGate's standard (the layout by swift-format and, on Linux, ktfmt; every
    Swift target's settings), then Gate's own tests.
-1. The server's (server/): the checks of server/SPEC.md section
+1. On Linux, ShellCheck over the scripts of server/testdata. Then the server's (server/): the checks of server/SPEC.md section
    7 and of the repository's texts and build files (Gate), its build
    with warnings as errors, its tests.
 2. On Linux the Kotlin SDK's: detekt, the compiler with its warnings as errors, and the
@@ -83,9 +84,10 @@ every step that failed:
 
 A pass is recorded for the tree of the files and the machine's system: `gate test --all`
 on a tree that already passed says so and runs nothing. `gate test`, before each
-commit, runs every check and only the test steps that read a path changed since the
-last commit every step passed for, and records nothing; `gate test --all` runs after
-several commits, and before a release or a tag.
+commit, runs every check and only the test steps that have not passed for the files
+they read, and records no pass of the tree; `gate test --all` runs after several
+commits, and before a release or a tag. `gate passed` says whether a commit passed
+on both systems, from the notes `gate test --all --note` pushes on each.
 
 `gate format` rewrites the layout of the Swift and, on Linux, the Kotlin.
 `gate generate` writes the generated code anew: the API's from

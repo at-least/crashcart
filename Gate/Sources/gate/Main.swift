@@ -5,14 +5,14 @@ import OneGate
 @main struct Gate {
   static func main() {
     gateMain(
+      on: [.linux, .macOS],
       test: TestCommand { _ in
         // two checkouts' runs share the machine's cores and its one Android emulator, crashcart-api34 on port 5580
         try holdTheGateLock(named: "crashcart")
-        #if os(macOS)
-          return [serverPart, swiftSDKPart]
-        #else
-          return [serverPart, kotlinSDKPart(environment: ProcessInfo.processInfo.environment)]
-        #endif
+        return [
+          testdataScriptsPart, serverPart,
+          kotlinSDKPart(environment: ProcessInfo.processInfo.environment), swiftSDKPart,
+        ]
       },
       commands: [
         // the API's code from sdk/swift/Schema/v1, and the tombstone's from Android's tombstone.proto when what it is
