@@ -147,6 +147,41 @@ func fixTimeline(
   return states
 }
 
+/// Three installs, all of them testers', are the release's whole use: they make it a deploy, and the crash one of them
+/// sends, which MetricKit marks as TestFlight's, opens a finding as any production launch's does.
+@Test func aCrashFromATestFlightTesterOpensAFinding() async throws {
+  let credentials = Credentials()
+  let fromAppStore = #""isTestFlightApp" : false"#
+  let crash = try platformCrash(1, version: "2.0").replacing(
+    fromAppStore, with: #""isTestFlightApp" : true"#)
+  #expect(crash.contains(#""isTestFlightApp" : true"#))
+  #expect(!crash.contains(fromAppStore))
+  try await hourly([
+    { server in
+      let key = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      await credentials.set(key: key, ci: "", agent: agent)
+      try await launches(server, key: key, version: "1.0", count: 4)
+    },
+    { server in
+      try await launches(
+        server, key: await credentials.key, version: "2.0", count: 3, diagnostics: [crash])
+    },
+    { server in
+      let agent = await credentials.agent
+      let findings = try await work(server, token: agent).filter { $0.kind != "setup" }
+      #expect(findings.map(\.rule) == ["newError"])
+      #expect(findings.map(\.group) == [1])
+      let deployed = try await deploys(server, token: agent).first { $0.version == "2.0" }
+      #expect(deployed?.findings == [1])
+      let kept = try await ask(
+        server, token: agent, ["events", "--project", "shop", "--group", "1", "--from_ms", "0"]
+      ).rows.map(\.bodyKept)
+      #expect(kept == [true])
+    },
+  ])
+}
+
 @Test func aFixIsVerifiedOnlyByADeployThatHoldsIt() async throws {
   let states = try await fixTimeline(fourth: [])
   #expect(states == ["fixed", "verified"])

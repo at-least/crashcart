@@ -433,17 +433,19 @@ internal data class ErrorBody(
     @SerialName("errors") public val errors: List<ErrorEntry>,
 )
 
-/** Where the build runs. Only `production` counts. */
+/**
+ * Which build of the app runs: `debug` is a debug build, `production` any other, a tester's too. Only `production`
+ * counts.
+ */
 @JvmInline
 @Serializable
 internal value class Environment(public val rawValue: String) {
     public companion object {
         public val debug: Environment = Environment("debug")
-        public val testflight: Environment = Environment("testflight")
         public val production: Environment = Environment("production")
 
         /** Every constant above, in the schema's order. */
-        public val known: List<Environment> = listOf(debug, testflight, production)
+        public val known: List<Environment> = listOf(debug, production)
     }
 }
 

@@ -115,11 +115,12 @@ func send(
   }
 }
 
-@Test func aDebugBuildsSessionsAreNotCounted() async throws {
+@Test func aLaunchOfAnotherEnvironmentThanProductionCountsNothingAndKeepsNoBody() async throws {
   try await withServer { server in
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
-    for environment in [API.Environment.debug, .testflight] {
+    // a debug build's, and a word this server does not know, whose batch is stored all the same
+    for environment in [API.Environment.debug, API.Environment(rawValue: "a later SDK's word")] {
       let batch = try makeBatch(
         start: true, exits: [javaCrash(pid: 1, message: "x")], environment: environment)
       #expect(try await sendBatch(server, key: key, batch).status == 200)
@@ -128,6 +129,13 @@ func send(
     let timeline = try await ask(server, token: token, ["timeline", "--project", "shop"])
     #expect(timeline.about.noData)
     #expect(try await ask(server, token: token, ["groups", "--project", "shop"]).about.noData)
+    for id in [Int64(1), 2] {
+      #expect(try await event(server, token: token, id).outcome == "crash")
+    }
+    // the worker deletes a body after its transaction, then writes its line
+    try await waitForJournal(server, #""msg":"worker: symbolicated""#, count: 2)
+    let bodies = try blobFiles(server).filter { $0.hasPrefix("reports/") }
+    #expect(bodies.isEmpty, "\(bodies)")
   }
 }
 
@@ -193,6 +201,7 @@ func send(
     ).rows
     #expect(events.map(\.id) == [5, 4, 3, 2, 1])
     #expect(events.map(\.bodyKept) == [false, false, true, true, true])
+    try await waitForJournal(server, #""msg":"worker: symbolicated""#, count: 5)
     let bodies = try blobFiles(server).filter { $0.hasPrefix("reports/") }
     #expect(bodies.count == 3)
     #expect(try await sessions(server, token: token) == (0, 5))

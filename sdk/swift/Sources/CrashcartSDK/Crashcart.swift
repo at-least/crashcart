@@ -13,9 +13,19 @@ import os
 /// is deleted, never an account, left out of backups so a restored phone is a
 /// new install), and reads the release's version and build as
 /// `CFBundleShortVersionString` and `CFBundleVersion`, which is what the app's
-/// release step registers. The environment is `debug` in a Debug build,
-/// `testflight` when the receipt is the sandbox's (TestFlight and the App
-/// Store run the same binary), else `production`.
+/// release step registers. The environment is `debug` in a build that compiles
+/// this package with `DEBUG` set, else `production`: an app from TestFlight and
+/// one from the App Store are both `production`, as they run the same binary.
+///
+/// Xcode sets `DEBUG` in a package by the name of the app's build
+/// configuration, not by the app's own settings: with Xcode 27.2 an app built
+/// in `Debug`, `Debug QA`, `Debug Store` or `Development` reports `debug`,
+/// and one built in `Release`, `Beta`, `Staging` or `Release Local` reports
+/// `production`, whatever the configuration was made from. Only these
+/// eight names were tried. So name a configuration for development `Debug`,
+/// `Development`, or `Debug` and a word more, or its launches may count as
+/// production's; and keep both words out of the name of one that ships, or
+/// its launches may count nothing.
 ///
 /// A disk that cannot be written does not fail the app: it stops recording
 /// for the launch and says so in one line of the system log. A `log` before
@@ -210,13 +220,11 @@ public enum Crashcart: Sendable {
     return value
   }
 
-  /// The build's environment: a Debug build's, TestFlight's or the App Store's.
-  private static var environment: API.Environment {
+  static var environment: API.Environment {
     #if DEBUG
       .debug
     #else
-      (Bundle.main as any ReceiptHolding).appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
-        ? .testflight : .production
+      .production
     #endif
   }
 
@@ -277,12 +285,3 @@ public enum Crashcart: Sendable {
     }
   }
 }
-
-/// The property of Bundle's that iOS 18 deprecates for StoreKit's AppTransaction, read through a protocol, as the
-/// compiler refuses a deprecated name in a release build. AppTransaction answers asynchronously, may ask the network and
-/// may throw, and the launch's first batch, which a session is counted by, names its environment before any of that.
-private protocol ReceiptHolding {
-  var appStoreReceiptURL: URL? { get }
-}
-
-extension Bundle: ReceiptHolding {}

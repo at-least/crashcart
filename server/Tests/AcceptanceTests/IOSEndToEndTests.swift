@@ -20,7 +20,7 @@
 
   /// The iOS app as a person ships it: built with the SDK from the repository's root package, its release step run
   /// (its dSYM's DWARF uploaded, its release registered with the commits), then launched in a simulator, whose launch
-  /// and lines reach the server; the project then has no setup gap.
+  /// and lines reach the server and count as production's; the project then has no setup gap.
   @Test func theIOSAppsReleaseStepAndLaunchReachTheServer() async throws {
     let device = try simulator()
     try await withServer { server in
@@ -67,6 +67,8 @@
       let launched = messages.filter { $0.hasPrefix("e2e launched install=") }
       #expect(!launched.isEmpty, "\(messages)")
       try await waitForTheWorker(server)
+      let counted = try await sessions(server, token: agent, "ios")
+      #expect(counted == (1, 0), "a Release build's launch is production's")
       let gaps = try await work(server, token: agent)
       #expect(gaps.isEmpty, "the release step left no setup gap: \(gaps)")
     }

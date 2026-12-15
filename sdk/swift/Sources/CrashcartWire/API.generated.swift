@@ -267,7 +267,8 @@ public enum API: Sendable {
     }
   }
 
-  /// Where the build runs. Only `production` counts.
+  /// Which build of the app runs: `debug` is a debug build, `production` any other, a tester's too. Only `production`
+  /// counts.
   public struct Environment: RawRepresentable, Codable, Hashable, Sendable {
     public let rawValue: String
 
@@ -276,11 +277,10 @@ public enum API: Sendable {
     }
 
     public static let debug = Environment(rawValue: "debug")
-    public static let testflight = Environment(rawValue: "testflight")
     public static let production = Environment(rawValue: "production")
 
     /// Every constant above, in the schema's order.
-    public static let known: [Environment] = [.debug, .testflight, .production]
+    public static let known: [Environment] = [.debug, .production]
   }
 
   public struct LogSeverity: RawRepresentable, Codable, Hashable, Sendable {

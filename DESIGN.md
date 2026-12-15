@@ -44,4 +44,6 @@ An agent configuring an app follows this; `crashcart-admin project create` print
 
 - Symbol files: `DEBUG_INFORMATION_FORMAT = dwarf-with-dsym` for Release, and each file under the archive's
   `dSYMs/*.dSYM/Contents/Resources/DWARF/`. A vendor's binary framework may ship no dSYM, and is found at a crash only.
+- The name of the app's build configuration decides whether its launches count: the doc comment of `Crashcart`
+  (sdk/swift) says which names do.
 - MetricKit needs a device: a simulator delivers no payload (what was measured is in server/SPEC.md section 2).

@@ -55,9 +55,10 @@ struct AndroidBuild {
   var r8MapID: String?
 }
 
-/// Where the build runs. Only `production` counts.
+/// Which build of the app runs: `debug` is a debug build, `production` any other, a tester's too. Only `production`
+/// counts.
 enum Environment: String {
-  case debug, testflight, production
+  case debug, production
 }
 
 /// A line the app logged through the SDK.

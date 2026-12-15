@@ -153,7 +153,7 @@ extension API.SendBatch.Input {
 
 @Test func onlyAProductionLaunchsFirstBatchCountsItsSession() throws {
   var batch = iosBatch()
-  batch.launch.environment = .testflight
+  batch.launch.environment = .debug
   #expect(try plan(batch).counts == false)
   #expect(try plan(batch).startsSession == false)
   batch.launch.environment = API.Environment(rawValue: "a word a later SDK sends")
@@ -166,8 +166,8 @@ extension API.SendBatch.Input {
 /// An installed app sends these words for good: a case renamed in sdk/swift/Schema/v1 keeps its word as its raw value,
 /// or the batches of every build before it count nothing, lose their lines or are refused.
 @Test func theWordsInstalledAppsSendStayAsTheyAre() throws {
-  let environments: [API.Environment] = [.debug, .testflight, .production]
-  #expect(environments.map(\.rawValue) == ["debug", "testflight", "production"])
+  let environments: [API.Environment] = [.debug, .production]
+  #expect(environments.map(\.rawValue) == ["debug", "production"])
   let severities: [API.LogSeverity] = [.info, .warn, .error, .fatal]
   #expect(severities.map(\.rawValue) == ["info", "warn", "error", "fatal"])
   var batch = iosBatch()

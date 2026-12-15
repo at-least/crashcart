@@ -1,3 +1,4 @@
+import CrashcartWire
 import Foundation
 import Testing
 
@@ -21,6 +22,11 @@ import Testing
     Crashcart.appBinaries(executable: executable, frameworks: frameworks.appending(path: "absent"))
       == ["Shop"],
     "an app that embeds no framework has no Frameworks directory")
+}
+
+/// The tests are compiled with `DEBUG` set; server/Tests' iOS end-to-end test holds what a Release build reports.
+@Test func aBuildWithDEBUGSetReportsDebug() {
+  #expect(Crashcart.environment == .debug)
 }
 
 /// The executable's UUID is the one its dSYM carries: dwarfdump reads the same one from the file on disk.

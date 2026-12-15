@@ -69,7 +69,7 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | error | a report that is a crash or a hang; a kill is a report, not an error, and a crashed session when the user could see the process (6.2) |
 | group | the errors with one fingerprint in a project |
 | unsymbolicated error | an error read while a symbol file its deciding frames need was missing or unreadable: it joins no group and is counted for its release (6.2) |
-| deploy | a release seen live in production by `LiveInstalls` installs, with its commit range |
+| deploy | a release whose `production` launches came from `LiveInstalls` installs, its testers' included, with its commit range |
 | verification | the window after a deploy, over sessions, ending in a verdict: pass, regressed or inconclusive |
 | finding | one thing to do, with its subject, state, evidence and log |
 | symbol-less binary | a binary of the app's own that a person declared, by its file name in a project, to have no symbol file and never get one (a vendor's library); its frames are read as a platform's are (6.2) |
@@ -281,10 +281,10 @@ and keeps an uncaught exception's stack in the main process's directory under it
 launch joins to Android's record of it, and drops its lines with one line; two processes on one queue would delete
 each other's files and count two sessions a launch. Only an iOS app records, for the same reason: in an app extension
 (a `.appex`, whose container is not the app's) `start` records nothing, said in one line, and its lines are dropped, said
-once. iOS subscribes to MetricKit and sends each diagnostic payload; it reads `testflight`
-from the sandbox receipt, `debug` in a Debug build, else `production`; it sends its executable's LC_UUID and the
-bundle's binaries (`platform.ios.appBinaries`), since a payload names a frame's binary but not whose it is. Android's
-debuggable build is `debug`.
+once. iOS subscribes to MetricKit and sends each diagnostic payload; its environment is `debug` where the app's
+build compiles the package with `DEBUG` set (the doc comment of `Crashcart` says which builds do), else `production`;
+it sends its executable's LC_UUID and the bundle's binaries (`platform.ios.appBinaries`), since a payload names a
+frame's binary but not whose it is. Android's debuggable build is `debug`, any other `production`.
 
 What the Android SDK reads from the device or the app is read up to a bound, so no batch it seals passes the cap and
 no read holds the app: a line's message, its stack included, is cut at 65,536 characters, and the launch's lines are
@@ -352,7 +352,7 @@ that a reader decoding the answer would print as the character), and Telegram's 
   HTTP parser answers a URL past its length with no words; it is
   counted in its own transaction; a refused one is counted after it.
 - **The setup item** is `setup-<project slug>`. A gap is a production release's (one a production install sent; a
-  debug or testflight batch names no debug id, as its binaries are not the release step's): a deploy with no registration, or
+  batch of another environment names no debug id, as a debug build's binaries are not the release step's): a deploy with no registration, or
   a debug id of the app's own with no symbol file. Its brief lists each gap with the step that fills it, the project's name in the step's URL. A missing
   symbol file has two ways out, and the gap's step says both: the release step uploads the file, or, for a binary
   no symbol file exists for (a vendor's library shipped stripped), a person declares it symbol-less with the admin
@@ -528,8 +528,16 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - A production batch adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
   release a deploy at that moment, registered or not. Three, because the developer's own device and the first testers
   run a build before it is out; the number is a guess, measured on no app.
-- Only `production` counts toward deploys, sessions and rules. A `debug` or `testflight` build is stored and judged by
-  nothing; Play's testers run the production build and count in its release.
+- Only `production` counts toward deploys, sessions and rules. A batch of any other environment, `debug` or a word this
+  server does not know, is stored and judged by nothing.
+- A tester's launch is `production`: TestFlight and the App Store run the same binary, as Play's testing tracks and
+  production do, and no launch says which of them its install came from (a MetricKit crash does, in its payload's
+  `isTestFlightApp`, which the server does not read). So more than two testers make a release a deploy before it is in
+  the store, and its window starts then. A verdict given before the store has the build is about its testers alone; one
+  given after is about its testers and its users together, as are the release's sessions, installs, crashes and rates.
+  The same build reaching the store begins no second deploy, so after the verdict no look judges the release again: a
+  rate that rises then opens nothing, and a crash its users first meet then is found by the daily pass alone, a week
+  after its first report and past its thresholds (`ongoing`, 6.5).
 
 ### 6.2 Symbolication and grouping
 
@@ -588,8 +596,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   sending launch's `platform.ios.appBinaries` for a release no launch of which was seen); an Android crash by the Java stack or
   the tombstone's crashing thread (its frames in the app's own libraries, under `/data/app/`, when it has any); an ANR
   by its dump's main thread. A kill opens no group. An error the app caught is a line at ERROR, read with `logs`, and
-  opens no finding. A report of a launch that does not count (`debug`, `testflight`) is symbolicated and grouped by
-  nothing, counted by nothing, and its body deleted.
+  opens no finding. A report of a launch that does not count (any environment but `production`) is
+  symbolicated, and its row says what it was; it joins no group, is counted nowhere, and its body is deleted.
 - The worker's transaction for one report sets its symbolication, its group, the counts, the debug ids of the app's
   own its frames named (a gap where no symbol file answers one), and whether its body is kept. The counts' minute and
   hour are the report's arrival, never the worker's clock, as a restart's pass runs late.
@@ -1138,7 +1146,8 @@ What the server or an SDK needs is taken in this order:
     `anEventIsItsBodyBesideItsFrames`, `aReportWaitsWhileTheDatabaseFailsAndIsReadOnceItAnswers`.
 12. **Grouping and counts.** `Grouping`, `Keep`, the counts and debug ids in the worker's transaction, crashed sessions,
     and the `groups`, `timeline` and `events` tools. Depends on 11. Tests: `aLaunchIsOneSessionWhateverItsBatches`,
-    `aBatchSentAgainCountsItsSessionOnce`, `aDebugBuildsSessionsAreNotCounted`, `anANRIsAHangGroupedByItsMainThread`,
+    `aBatchSentAgainCountsItsSessionOnce`, `aLaunchOfAnotherEnvironmentThanProductionCountsNothingAndKeepsNoBody`,
+    `anANRIsAHangGroupedByItsMainThread`,
     `aVisibleKillIsACrashedSessionAndNoGroup`, `reportsPastTheKeptOnesAreStillCounted`,
     `anExitRecordWithAJavaStackIsACrashGroupedByIt`, `aQuestionSaysNoDataAndRefusesWhatIsNotKept`,
     `answersAndRowIdsAreTheSameInTwoProcesses`, `aJavaCrashBeforeItsMappingArrivesIsNoGroupOfItsOwn`,
@@ -1158,6 +1167,7 @@ What the server or an SDK needs is taken in this order:
 13. **Deploys and verification.** The registration route and commit ranges, `Verify` written to section 6.4, the
     verification pass, findings opened by verdicts, the `deploys` tool. Depends on 12. Tests:
     `aReleaseIsDeployedByThreeProductionInstalls`, `theFirstDeployIsABaseline`, `aNewCrashInTheReleaseIsNewError`,
+    `aCrashFromATestFlightTesterOpensAFinding`,
     `aRisingGroupIsErrorRate`, `aDoubledCrashRateIsCrashRate`, `aHaltedRolloutEndsInconclusive`,
     `aLateRegistrationFillsTheRange`, `noDataIsNeverAPass`, `aReturnInAnOlderDeployStillWatchingOpensNothing`,
     `anOldBuildWithoutTheFixOpensNoReturn`, `aGroupCrashingInTwoLiveReleasesHasOneFinding`,

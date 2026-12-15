@@ -43,7 +43,7 @@ extension Service {
       guard try tx.insertBatch(project: project, batchID: plan.batchID, at: now) else {
         return .alreadyStored
       }
-      // a debug or testflight build of the same version has binaries of its own no release step uploads
+      // a debug build of the same version has binaries of its own no release step uploads
       let release = try tx.release(
         project: project, version: plan.release.version, build: plan.release.build,
         debugIDs: plan.counts ? plan.debugIDs : [])
