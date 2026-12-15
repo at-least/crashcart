@@ -1108,7 +1108,7 @@ What the server or an SDK needs is taken in this order:
    imports OneDB. NIO's types stay in HTTP and Outbound: an import is internal unless it says `public`, so the compiler
    refuses one in a declaration Outbound exports.
 4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
-5. The API between the SDKs and the server is the owner's OneRPC (github.com/newlix/OneRPC, at an exact tag, in
+5. The API between the SDKs and the server is the owner's OneRPC (github.com/at-least/OneRPC, at an exact tag, in
    Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
    code can drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and
    2 take.
