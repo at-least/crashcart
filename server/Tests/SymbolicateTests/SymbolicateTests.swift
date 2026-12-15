@@ -27,7 +27,7 @@ func diagnostic() throws -> SentReport {
 }
 
 func exitBody(reason: Int32, trace: [UInt8]? = nil, javaStackTrace: String? = nil) throws -> Data {
-  try APIWire.encoder.encode(
+  try OneRPCWire.encoder.encode(
     AndroidExit(
       releaseVersion: nil, releaseBuild: nil, reason: reason, status: 0, importance: 100,
       pssKB: 0, rssKB: 0, atMilliseconds: 0, description: nil, processName: "app", pid: 1,

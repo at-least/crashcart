@@ -66,7 +66,7 @@ struct APIError: Error {
 /// shown, whichever field carries it.
 func encoded(_ value: some Encodable) -> Data {
   do {
-    return shownJSON(try APIWire.encoder.encode(value))
+    return shownJSON(try OneRPCWire.encoder.encode(value))
   } catch {
     preconditionFailure("an answer of plain values always encodes: \(error)")
   }
@@ -119,7 +119,7 @@ func response(_ status: HTTPResponse.Status, contentType: String, _ body: Data) 
 
 /// What `SendBatch`'s handler throws: a refusal answered as it is, or an error of the server's, which the route throws on
 /// for `Routes.serve` to journal and answer once, as it does every route's.
-enum BatchFailure: APIFailure {
+enum BatchFailure: OneRPCFailure {
   case refused(APIError)
   case unexpected(any Error)
 
@@ -132,7 +132,7 @@ enum BatchFailure: APIFailure {
   var status: Int { Int(answer.status.code) }
   var body: API.ErrorBody { answer.errorBody }
 
-  static func body(of unanswered: APIUnanswered) -> API.ErrorBody {
+  static func body(of unanswered: OneRPCUnanswered) -> API.ErrorBody {
     APIError(unanswered).errorBody
   }
 }
@@ -143,8 +143,8 @@ extension APIError {
     status: .internalServerError, code: .unexpected,
     detail: "the request failed; the server's journal has the cause")
 
-  /// A request OneRPC's `apiAnswer` answers itself.
-  init(_ unanswered: APIUnanswered) {
+  /// A request OneRPC's `oneRPCAnswer` answers itself.
+  init(_ unanswered: OneRPCUnanswered) {
     switch unanswered {
     case .noSuchMethod(let path):
       self.init(

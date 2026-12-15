@@ -1,12 +1,12 @@
 package crashcart.sdk
 
-import crashcart.sdk.api.ApiCallException
-import crashcart.sdk.api.ApiRefused
-import crashcart.sdk.api.ApiRequest
-import crashcart.sdk.api.ApiResponse
-import crashcart.sdk.api.ApiSignedInTransport
-import crashcart.sdk.api.ApiUnreadableAnswer
-import crashcart.sdk.api.ApiUnwritableInput
+import crashcart.sdk.api.OneRPCCallException
+import crashcart.sdk.api.OneRPCRefused
+import crashcart.sdk.api.OneRPCRequest
+import crashcart.sdk.api.OneRPCResponse
+import crashcart.sdk.api.OneRPCSignedInTransport
+import crashcart.sdk.api.OneRPCUnreadableAnswer
+import crashcart.sdk.api.OneRPCUnwritableInput
 import crashcart.sdk.api.SendBatch
 import crashcart.sdk.api.sendBatch
 import java.io.ByteArrayOutputStream
@@ -39,7 +39,7 @@ internal fun interface Sender {
 }
 
 /**
- * Sends a batch with the API's `sendBatch`, over an [ApiSignedInTransport] that POSTs its body
+ * Sends a batch with the API's `sendBatch`, over an [OneRPCSignedInTransport] that POSTs its body
  * gzipped (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into
  * the app, so it cannot meet another version of one there.
  */
@@ -64,16 +64,16 @@ internal class HttpSender(private val url: String, private val key: String) : Se
         return try {
             inPlace { transport.sendBatch(batch) }
             Sent.Stored
-        } catch (e: ApiCallException) {
+        } catch (e: OneRPCCallException) {
             when (e) {
                 // a batch JSON cannot hold is one it never will
-                is ApiUnwritableInput -> Sent.Refused(e.toString())
-                is ApiRefused -> {
+                is OneRPCUnwritableInput -> Sent.Refused(e.toString())
+                is OneRPCRefused -> {
                     val detail = e.error.errors.firstOrNull()?.detail.orEmpty()
                     answered(e.status, detail.ifEmpty { "no detail" })
                 }
                 // a proxy's page is no error body, and its 200 no stored batch
-                is ApiUnreadableAnswer ->
+                is OneRPCUnreadableAnswer ->
                     answered(e.response.status, e.response.body.ifEmpty { "an empty body" })
             }
         } catch (e: IOException) {
@@ -96,12 +96,12 @@ internal class HttpSender(private val url: String, private val key: String) : Se
     }
 
     /** The API's requests sent to [base]. */
-    private inner class Transport(private val base: String) : ApiSignedInTransport {
-        override suspend fun send(request: ApiRequest): ApiResponse = post(base, request)
+    private inner class Transport(private val base: String) : OneRPCSignedInTransport {
+        override suspend fun send(request: OneRPCRequest): OneRPCResponse = post(base, request)
     }
 
     /** One request, its body gzipped; the answer's body is read up to [MAX_ANSWER_BYTES]. */
-    private fun post(base: String, request: ApiRequest): ApiResponse {
+    private fun post(base: String, request: OneRPCRequest): OneRPCResponse {
         val zipped =
             ByteArrayOutputStream()
                 .also { out ->
@@ -126,7 +126,7 @@ internal class HttpSender(private val url: String, private val key: String) : Se
             val body = (if (status < 400) c.inputStream else c.errorStream)
             val text =
                 body?.use { readAtMost(it, MAX_ANSWER_BYTES) }?.toString(Charsets.UTF_8).orEmpty()
-            return ApiResponse(status, text)
+            return OneRPCResponse(status, text)
         } finally {
             opened?.disconnect()
         }
@@ -142,7 +142,7 @@ internal class HttpSender(private val url: String, private val key: String) : Se
 
 /**
  * [block] run to its end on this thread: the API's client functions suspend only in
- * [ApiSignedInTransport.send], and [HttpSender]'s returns without suspending, so no coroutine
+ * [OneRPCSignedInTransport.send], and [HttpSender]'s returns without suspending, so no coroutine
  * library is needed.
  */
 private fun inPlace(block: suspend () -> Unit) {

@@ -8,7 +8,7 @@ func config() -> Config {
     version: "v1", module: "CrashcartWire",
     kotlin: Kotlin(
       sourceRoot: "../android/src/main/java/", package: "crashcart.sdk.api", visibility: .internal),
-    server: true)
+    typeScript: nil, server: Server(sourceRoot: "Sources/"))
 }
 
 /// The Swift SDK's package, sdk/swift, the root every path of the config follows from. A function: a global of

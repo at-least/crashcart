@@ -19,7 +19,7 @@ let package = Package(
     .library(name: "CrashcartSDK", targets: ["CrashcartSDK"]),
     // the batch's types, which the server takes by path (server/Package.swift)
     .library(name: "CrashcartWire", targets: ["CrashcartWire"]),
-    // the server's side of the API, OneRPC's handler protocols and apiAnswer: the server's HTTP target alone takes it,
+    // the server's side of the API, OneRPC's handler protocols and oneRPCAnswer: the server's HTTP target alone takes it,
     // and the root Package.swift an app takes leaves it out
     .library(name: "CrashcartWireServer", targets: ["CrashcartWireServer"]),
   ],

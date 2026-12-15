@@ -109,24 +109,29 @@ import Testing
   }
 }
 
-@Test func aTimePastWhatTheServerCountsIsRefused() async throws {
+/// A time outside the years OneRPC's times are in, as no SDK of ours writes it, so the body is edited as text.
+@Test func aTimeOutsideTheYearsTheAPITakesIsRefused() async throws {
   try await withServer { server in
     let key = try await createProject(server, "shop")
-    // past Int64 microseconds either way, yet milliseconds a JSON integer holds
-    let past = Int64.max / 100
+    let taken = nowMilliseconds
     var exit = exitRecord(reason: 4, pid: 1)
-    exit.at = at(past)
-    let batches = [
-      ("logs[0].at", try makeBatch(logs: [log(past, .info, "x")])),
-      ("logs[0].at", try makeBatch(logs: [log(-past, .info, "x")])),
-      ("reports[0].androidExit.at", try makeBatch(exits: [exit])),
-    ]
-    for (parameter, batch) in batches {
-      let response = try await sendBatch(server, key: key, batch)
+    exit.at = at(taken)
+    let line = try makeBatch(logs: [log(taken, .info, "x")])
+    let record = try makeBatch(exits: [exit])
+    for (parameter, batch, time) in [
+      ("logs[0].at", line, "253402300800000"), ("logs[0].at", line, "-377705116800001"),
+      ("reports[0].androidExit.at", record, "253402300800000"),
+    ] {
+      let body = String(decoding: batch, as: UTF8.self)
+        .replacing(#""at":\#(taken)"#, with: #""at":\#(time)"#)
+      #expect(body.contains(time), "\(parameter)")
+      let response = try await sendBatch(server, key: key, Data(body.utf8))
       #expect(response.status == 400, "\(parameter)")
       let refusal = try errors(response.body)
       #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"], "\(parameter)")
-      #expect(refusal.map(\.source) == [ErrorItem.Source(parameter: parameter)])
+      #expect(
+        refusal.first?.detail.contains("\(parameter): expected a time") == true,
+        "\(refusal.map(\.detail))")
     }
     #expect(try await server.send(.get, "/health").status == 200)
   }

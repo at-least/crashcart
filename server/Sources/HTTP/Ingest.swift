@@ -81,7 +81,7 @@ extension Routes {
     }
     return try await naming(project: project.slug) {
       let body = try await readBatch(request)
-      let answer = await apiAnswer(
+      let answer = await oneRPCAnswer(
         verb: request.method.rawValue, path: request.uri.path, body: body,
         signedOut: NoSignedOutMethod(), signedIn: BatchHandler(routes: self, time: time)
       ) { call throws(BatchFailure) in await call(project) }
@@ -140,12 +140,12 @@ extension Routes {
 }
 
 /// The API has no signed-out method: every batch is sent with its project's key.
-struct NoSignedOutMethod: APISignedOutHandler {
+struct NoSignedOutMethod: OneRPCSignedOutHandler {
   typealias Failure = BatchFailure
 }
 
 /// `SendBatch`'s handler: the batch planned, stored in one transaction, and said in the journal.
-struct BatchHandler: APISignedInHandler {
+struct BatchHandler: OneRPCSignedInHandler {
   let routes: Routes
   let time: Timestamp
 

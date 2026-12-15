@@ -1,7 +1,7 @@
 package crashcart.sdk
 
 import com.sun.net.httpserver.HttpServer
-import crashcart.sdk.api.ApiJson
+import crashcart.sdk.api.OneRPCJson
 import crashcart.sdk.api.SendBatch
 import java.net.InetSocketAddress
 import java.util.zip.GZIPInputStream
@@ -56,7 +56,7 @@ class HttpSenderTest {
         assertEquals(Sent.Stored, sender.send(batch))
         assertEquals("/v1/SendBatch", path)
         assertArrayEquals(
-            ApiJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray(),
+            OneRPCJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray(),
             got,
         )
         assertEquals("Bearer key-1", auth)

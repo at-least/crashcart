@@ -77,7 +77,7 @@ struct HTTPSender: Sender {
 }
 
 /// The API's requests, POSTed to the server at `base` with the ingest key as a bearer.
-private struct Transport: APISignedInTransport {
+private struct Transport: OneRPCSignedInTransport {
   let base: URL
   let key: String
   let session: URLSession
@@ -86,7 +86,7 @@ private struct Transport: APISignedInTransport {
     let description: String
   }
 
-  func send(_ request: APIRequest) async throws(Failure) -> APIResponse {
+  func send(_ request: OneRPCRequest) async throws(Failure) -> OneRPCResponse {
     var http = URLRequest(url: base.appendingPathComponent(request.path))
     http.httpMethod = request.verb.rawValue
     http.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -101,6 +101,6 @@ private struct Transport: APISignedInTransport {
     guard let response = answer.1 as? HTTPURLResponse else {
       throw Failure(description: "no HTTP response")
     }
-    return APIResponse(status: response.statusCode, body: answer.0)
+    return OneRPCResponse(status: response.statusCode, body: answer.0)
   }
 }

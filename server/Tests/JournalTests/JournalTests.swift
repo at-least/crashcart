@@ -16,7 +16,7 @@ struct Port: CustomStringConvertible {
   ]
   let record = Record(msg: "Server started", label: "hummingbird", metadata: MetadataJSON(metadata))
   let line = String(
-    decoding: try APIWire.encoder.encode(
+    decoding: try OneRPCWire.encoder.encode(
       Stamped(event: record, time: Date(timeIntervalSince1970: 0), level: "notice")),
     as: UTF8.self)
   #expect(
@@ -32,7 +32,7 @@ struct Stuck: JournalEvent {
 
 @Test func anEventIsStampedWithItsOwnLevel() throws {
   let line = String(
-    decoding: try APIWire.encoder.encode(stamped(Stuck(), time: Date(timeIntervalSince1970: 0))),
+    decoding: try OneRPCWire.encoder.encode(stamped(Stuck(), time: Date(timeIntervalSince1970: 0))),
     as: UTF8.self)
   #expect(line == #"{"level":"error","msg":"worker: stopped","time":"1970-01-01T00:00:00.000Z"}"#)
 }

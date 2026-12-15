@@ -86,7 +86,7 @@ public enum Library: Sendable {
     case .httpServer: "Hummingbird and HTTPTypes"
     case .httpClient: "AsyncHTTPClient"
     case .nio: "NIO"
-    case .apiServer: "CrashcartWireServer, the API's apiAnswer and handler protocols"
+    case .apiServer: "CrashcartWireServer, the API's oneRPCAnswer and handler protocols"
     }
   }
 

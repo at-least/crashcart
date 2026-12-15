@@ -76,7 +76,7 @@ func exitBody(javaStackTrace: String) -> Data? {
     releaseVersion: nil, releaseBuild: nil, reason: 4, status: 0, importance: 100, pssKB: 0,
     rssKB: 0, atMilliseconds: 0, description: nil, processName: "app", pid: 1, trace: nil,
     javaStackTrace: javaStackTrace)
-  return try? APIWire.encoder.encode(exit)
+  return try? OneRPCWire.encoder.encode(exit)
 }
 
 /// Each read as the worker or the upload reads it; a refusal is an answer like any other.

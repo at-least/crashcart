@@ -4,9 +4,9 @@ package crashcart.sdk
 
 import crashcart.sdk.Crashcart.Severity
 import crashcart.sdk.api.AndroidExit
-import crashcart.sdk.api.ApiJson
 import crashcart.sdk.api.Log
 import crashcart.sdk.api.LogSeverity
+import crashcart.sdk.api.OneRPCJson
 import crashcart.sdk.api.SendBatch
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -327,7 +327,7 @@ class RecorderTest {
      */
     private fun plantBatch(atMs: Long, lines: Int, bytes: Int, letter: Char) {
         val body =
-            ApiJson.encodeToString(
+            OneRPCJson.encodeToString(
                 serializer<SendBatch.Input>(),
                 batchOf(launchOf("218"), UUID.randomUUID().toString(), logs = listOf(lineOf(""))),
             )
@@ -462,7 +462,7 @@ class RecorderTest {
                 )
         val launch = launchOf("v".repeat(256)).copy(deviceModel = "m".repeat(256))
         val body =
-            ApiJson.encodeToString(
+            OneRPCJson.encodeToString(
                 serializer<SendBatch.Input>(),
                 batchOf(launch, exits = listOf(record)),
             )

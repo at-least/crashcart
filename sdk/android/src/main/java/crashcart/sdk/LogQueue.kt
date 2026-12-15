@@ -3,9 +3,9 @@
 package crashcart.sdk
 
 import crashcart.sdk.api.AndroidExit
-import crashcart.sdk.api.ApiJson
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
+import crashcart.sdk.api.OneRPCJson
 import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
 import java.io.File
@@ -26,8 +26,8 @@ internal const val BATCH_LIMIT_BYTES = 5L shl 20
  * The SDK's lines on disk until crashcart has them, so a crash or an OS kill loses none: the
  * running launch's lines are appended to `current.lines`, one JSON line each (each write reaches
  * the OS before [append] returns, which outlives the process), and [seal] turns them into a
- * `.batch` file, the API's [SendBatch.Input] as [ApiJson] writes it, which never changes again. A
- * batch's `batchID` is fixed when it is sealed, so every retry of it is the same batch to
+ * `.batch` file, the API's [SendBatch.Input] as [OneRPCJson] writes it, which never changes again.
+ * A batch's `batchID` is fixed when it is sealed, so every retry of it is the same batch to
  * crashcart.
  *
  * The launch is kept in `current.launch`, so lines a killed process left are sealed by the next
@@ -76,7 +76,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         this.launch = launch
         writeAtomically(
             currentLaunch,
-            ApiJson.encodeToString(serializer<Launch>(), launch).toByteArray(),
+            OneRPCJson.encodeToString(serializer<Launch>(), launch).toByteArray(),
         )
         openCurrent()
         writeBatch(launchStart = true)
@@ -99,7 +99,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      */
     fun append(log: Log) {
         val o = checkNotNull(out) { "LogQueue.append before open" }
-        val bytes = (ApiJson.encodeToString(serializer<Log>(), log) + "\n").toByteArray()
+        val bytes = (OneRPCJson.encodeToString(serializer<Log>(), log) + "\n").toByteArray()
         o.write(bytes)
         o.flush()
         pendingLines++
@@ -153,7 +153,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 logs = logs,
                 reports = exits.map { Report.androidExit(it) },
             )
-        val body = ApiJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray()
+        val body = OneRPCJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
             tooLarge++
             return false
@@ -301,7 +301,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
  */
 private fun <T> decodeOrNull(serializer: KSerializer<T>, text: String): T? =
     try {
-        ApiJson.decodeFromString(serializer, text)
+        OneRPCJson.decodeFromString(serializer, text)
     } catch (expected: IllegalArgumentException) {
         null
     }

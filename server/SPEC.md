@@ -110,7 +110,7 @@ Every subject is verified by a deploy, so no finding verifies itself.
 
 SQLite through OneDB, which carries its own SQLite. A row's columns are read by name into the type the place asks for,
 an id, a time or a plain enum by its raw value (`SQLiteRow.raw`, which refuses a value the type does not hold) and any
-other value of ours by its Codable JSON (`SQLiteRow.json`; written through `APIWire.encoder`, declared `JSONTEXT`, so
+other value of ours by its Codable JSON (`SQLiteRow.json`; written through `OneRPCWire.encoder`, declared `JSONTEXT`, so
 hazard 7's test tells it from text). Times are `Timestamp`, Int64 microseconds, so a nanosecond `Date` never meets a
 microsecond column. The schema is version 1, its statements in Schema.swift run in one write with
 `PRAGMA user_version = 1`, by `init` alone; every other command refuses a file of another version, 0 being a file
@@ -224,7 +224,7 @@ a version or a build does: no dSYM could be found for its frames.
   GenerateAPI writes from it, with OneRPC at an exact tag and sdk/swift the root its paths follow from,
   `API.generated.swift` in CrashcartWire (the types and the client the Swift SDK calls; a target of
   sdk/swift/Package.swift and of the root Package.swift, so the SDK still takes nothing from outside, and the server
-  takes sdk/swift by path for it), the server's `API.server.generated.swift` in CrashcartWireServer (`apiAnswer` and
+  takes sdk/swift by path for it), the server's `API.server.generated.swift` in CrashcartWireServer (`oneRPCAnswer` and
   the handler protocols, so a method the server does not handle does not compile; a target of sdk/swift/Package.swift
   alone, which HTTP alone takes, as no app needs it), and the Android SDK's `Api.generated.kt` (kotlinx.serialization
   types and the client, each `internal`, so an app that takes the SDK can name none of them). GenerateAPITests, in the
@@ -255,8 +255,8 @@ a version or a build does: no dSYM could be found for its frames.
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
 - `platform.android.r8MapID` is left out for a build R8 did not process.
 - A time is OneRPC's, `Date?` in Swift and `Instant?` in Kotlin, the milliseconds since the epoch on the wire (`at`).
-  A time past what `Timestamp` (Int64 microseconds) holds answers the batch 400: a batch the server cannot count is
-  one it will never count.
+  A time outside the years OneRPC takes, all of which `Timestamp` (Int64 microseconds) holds, answers the batch 400: a
+  batch the server cannot count is one it will never count.
 - `payloadJSON` keeps MetricKit's bytes exactly as Apple wrote them; the server decodes only the fields it reads. A
   payload names its own app version and build, which are its release, whichever launch sent it.
 - `traceBase64` is the exit record's trace stream as Android wrote it; only the server decodes a tombstone, so
@@ -762,7 +762,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
 1. **Map order.** Rows inserted, lines printed or keys encoded in a dictionary's order differ between runs; Swift's
    `Dictionary` order is seeded per process. An accumulator that is written, printed or encoded is an
    `OrderedDictionary` (swift-collections) or an array sorted by a named key. Every `JSONEncoder` comes from one
-   factory that sets `.sortedKeys`, CrashcartWire's generated `APIWire.encoder`. A `Set`'s order is seeded the same way. Held
+   factory that sets `.sortedKeys`, CrashcartWire's generated `OneRPCWire.encoder`. A `Set`'s order is seeded the same way. Held
    by the gate (a swift-syntax check refuses a `Dictionary` type or an inferred dictionary literal under Sources/, and a
    `Set` type or a `Set(…)` not sorted where it is made (`Set(x).sorted()`, `Array(Set(x)).sorted()`), except a lookup
    marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the generated file) and by a test
@@ -1103,7 +1103,7 @@ What the server or an SDK needs is taken in this order:
 9. **Ingest and admin.** Hummingbird 2 in the HTTP target alone (held by the gate's import and manifest checks),
    `Outbound` (AsyncHTTPClient), the `Ingest` decision target (a batch's plan, the rate window), `Service` (the calls
    the surfaces make), the `crashcart` executable (`init`, `serve`, `project`, `key`, `token`, `version`),
-   `POST /v1/SendBatch` through OneRPC's `apiAnswer` (auth, rate limit, body limit, gzip, one transaction a batch, sessions, release installs, deploys
+   `POST /v1/SendBatch` through OneRPC's `oneRPCAnswer` (auth, rate limit, body limit, gzip, one transaction a batch, sessions, release installs, deploys
    by `LiveInstalls`, lines, reports waiting), `/health`, the tool table with MCP and the CLI, the tool-call count and
    `tool-calls`, and the first tools `projects` and `logs`. Also `CrashcartHarness` and `AcceptanceTests`. Depends on 8.
    Tests: `aBatchSentAgainIsStoredOnce` (its lines, read with `logs`), `aLineOfAnUnknownSeverityIsLeftOut`,

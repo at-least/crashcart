@@ -31,7 +31,7 @@ func readReport(_ kind: ReportKind, body: Data) throws(Unresolved) -> SentReport
 }
 
 func body(_ exit: AndroidExit) throws -> Data {
-  try APIWire.encoder.encode(exit)
+  try OneRPCWire.encoder.encode(exit)
 }
 
 func java(_ className: String, _ method: String, _ file: String?, _ line: Int?) -> SentFrame {

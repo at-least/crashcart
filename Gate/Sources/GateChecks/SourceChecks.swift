@@ -477,8 +477,8 @@ private final class Checker: SyntaxVisitor {
     if isSource, type == "JSONEncoder" {
       refuse(
         node,
-        "JSONEncoder() is made only by CrashcartWire's generated APIWire.encoder, which sorts keys and writes / "
-          + "bare: use APIWire.encoder")
+        "JSONEncoder() is made only by CrashcartWire's generated OneRPCWire.encoder, which sorts keys and writes / "
+          + "bare: use OneRPCWire.encoder")
     }
     return .visitChildren
   }

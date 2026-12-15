@@ -52,7 +52,8 @@ public struct PlannedReport: Equatable, Sendable {
 public enum IngestRefusal: Error, Equatable, Sendable {
   case notAUUID(parameter: String, value: String)
   case noTime(parameter: String)
-  /// A time past what the server counts in (Int64 microseconds).
+  /// A time past what the server counts in (Int64 microseconds). OneRPC refuses one in a body before it, so only a
+  /// batch made in Swift meets it.
   case timeOutOfRange(parameter: String, date: Date)
   /// A field no batch is counted without, sent as "".
   case empty(parameter: String)
@@ -178,7 +179,7 @@ private func planExit(_ exit: AndroidExit, installID: String, launchRelease: Rel
   }
   let body: Data
   do {
-    body = try APIWire.encoder.encode(exit)
+    body = try OneRPCWire.encoder.encode(exit)
   } catch {
     preconditionFailure("an exit record always encodes, its fields plain values: \(error)")
   }
