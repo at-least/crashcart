@@ -322,3 +322,10 @@ extension API.SendBatch.Input {
   #expect(tally.count(at: 12) == 3)
   #expect(tally.count(at: 13) == 1)
 }
+
+/// Every install counted is kept as this, so another formula would count each again and read as growth.
+@Test func anInstallsDigestIsTheSameForGood() {
+  let install = "5d1c9e0a-3b2f-4c8d-9e7a-1f2b3c4d5e6f"
+  #expect(installDigest(install, of: ReleaseID(rawValue: 7)) == 2_133_360_979_135_540_053)
+  #expect(installDigest(install, of: ReleaseID(rawValue: 8)) != 2_133_360_979_135_540_053)
+}

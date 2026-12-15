@@ -146,13 +146,18 @@ public struct DeployRow: Equatable, Sendable {
   public var build: String
   public var at: Timestamp
   public var range: CommitRange
+  /// The newest round, and when it began.
   public var verification: Verification
-  /// The findings its verdict opened, by id.
+  public var roundFrom: Timestamp
+  /// The verdicts of the rounds before it, oldest first.
+  public var earlierVerdicts: [EarlierVerdict]
+  /// The findings its looks opened, by id.
   public var findings: [FindingID]
 
   public init(
     id: DeployID, version: String, build: String, at: Timestamp, range: CommitRange,
-    verification: Verification, findings: [FindingID]
+    verification: Verification, roundFrom: Timestamp, earlierVerdicts: [EarlierVerdict],
+    findings: [FindingID]
   ) {
     self.id = id
     self.version = version
@@ -160,6 +165,8 @@ public struct DeployRow: Equatable, Sendable {
     self.at = at
     self.range = range
     self.verification = verification
+    self.roundFrom = roundFrom
+    self.earlierVerdicts = earlierVerdicts
     self.findings = findings
   }
 }

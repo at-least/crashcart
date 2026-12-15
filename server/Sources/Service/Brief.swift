@@ -82,12 +82,19 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
   var opening: Opening
   var deploy: BriefDeploy?
   switch finding.evidence {
-  case .regression(let regression, let deployID, _):
+  case .regression(let regression, let deployID, _, let round):
     guard let found = try tx.briefDeploy(deployID),
       let look = log.lazy.compactMap({ entry -> Evidence? in
-        if case .opened(let evidence) = entry.entry { evidence } else { nil }
+        // a dismissed rate that rose again stands for the look that reopened it, not the one that opened it
+        switch entry.entry {
+        case .opened(let evidence), .recurred(let evidence, _):
+          evidence.round == round ? evidence : nil
+        default: nil
+        }
       }).first
-    else { throw QueryRefusal.storage("finding \(id.rawValue) has no deploy or opening look") }
+    else {
+      throw QueryRefusal.storage("finding \(id.rawValue) has no deploy or look that found it")
+    }
     deploy = found
     opening = .look(
       DeployFacts(

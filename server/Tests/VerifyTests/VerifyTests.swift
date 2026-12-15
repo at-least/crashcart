@@ -11,10 +11,14 @@ func at(hours: Int64) -> Timestamp {
   Timestamp(rawValue: deployedAt.rawValue + hours * hour)
 }
 
+let firstRound = Round(number: 1, from: deployedAt, installs: 3)
+let secondRound = Round(number: 2, from: deployedAt, installs: 100)
+
 func windows(
   before: (Int, Int), after: (Int, Int), groups: [GroupCount] = []
 ) -> Windows {
   Windows(
+    round: firstRound,
     before: Exposure(sessions: before.0, crashed: before.1),
     after: Exposure(sessions: after.0, crashed: after.1), groups: groups)
 }
@@ -24,7 +28,7 @@ func group(_ id: Int64, isNew: Bool = false, wasVerified: Bool = false, before: 
 {
   GroupCount(
     group: GroupID(rawValue: id), isNew: isNew, wasVerified: wasVerified, before: before,
-    after: after)
+    after: after, sinceVerdict: after)
 }
 
 func verdict(_ look: Look) -> Verdict? {
@@ -53,7 +57,7 @@ func regressions(_ look: Look) -> [Regression] {
   ]
   for c in cases {
     let look = look(
-      isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
+      isBaseline: false, now: at(hours: 24 * 15),
       windows: windows(
         before: (1_000, 0), after: (1_000, 0), groups: [group(1, before: c.before, after: c.after)])
     )
@@ -72,12 +76,12 @@ func regressions(_ look: Look) -> [Regression] {
 @Test func theCrashRateIsComparedFromMinSessionsOnEachSide() {
   for (before, after) in [(minSessions, 1_000), (1_000, minSessions)] {
     let look = look(
-      isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
+      isBaseline: false, now: at(hours: 24 * 15),
       windows: windows(before: (before, 0), after: (after, 30)))
     #expect(regressions(look).map(\.subject) == [.crashRate], "\(before) → \(after)")
   }
   let few = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
+    isBaseline: false, now: at(hours: 24 * 15),
     windows: windows(before: (minSessions - 1, 0), after: (1_000, 30)))
   #expect(regressions(few).isEmpty)
   let cases: [(before: Int, after: Int, regressed: Bool)] = [
@@ -85,7 +89,7 @@ func regressions(_ look: Look) -> [Regression] {
   ]
   for c in cases {
     let look = look(
-      isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
+      isBaseline: false, now: at(hours: 24 * 15),
       windows: windows(before: (1_000, c.before), after: (1_000, c.after)))
     #expect((verdict(look) == .regressed) == c.regressed, "\(c.before) → \(c.after)")
   }
@@ -107,7 +111,7 @@ func regressions(_ look: Look) -> [Regression] {
 @Test func aVerificationWaitsForItsSessionsOrItsDeadline() {
   let before = (10_000, 9)
   let waiting = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 3),
+    isBaseline: false, now: at(hours: 3),
     windows: windows(before: before, after: (2_499, 0)))
   guard case .wait(let next, let found) = waiting else {
     Issue.record("\(waiting) is no wait")
@@ -116,29 +120,29 @@ func regressions(_ look: Look) -> [Regression] {
   #expect(next == at(hours: 4))
   #expect(found.regressions.isEmpty)
   let enough = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 3),
+    isBaseline: false, now: at(hours: 3),
     windows: windows(before: before, after: (2_500, 0)))
   #expect(verdict(enough) == .pass)
   let deadline = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 14),
+    isBaseline: false, now: at(hours: 24 * 14),
     windows: windows(before: before, after: (400, 0)))
   #expect(verdict(deadline) == .inconclusive(reason: .deadline))
   let regressed = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 14),
+    isBaseline: false, now: at(hours: 24 * 14),
     windows: windows(before: before, after: (400, 40)))
   #expect(verdict(regressed) == .regressed)
 }
 
 @Test func noDataIsNeverAPass() {
   let look = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 14),
+    isBaseline: false, now: at(hours: 24 * 14),
     windows: windows(before: (5_000, 5), after: (0, 0)))
   #expect(verdict(look) == .inconclusive(reason: .noData))
 }
 
 @Test func theFirstDeployIsABaselineAndOpensNothing() {
   let look = look(
-    isBaseline: true, deployedAt: deployedAt, now: deployedAt,
+    isBaseline: true, now: deployedAt,
     windows: windows(
       before: (0, 0), after: (10, 5), groups: [group(1, isNew: true, before: 0, after: 5)]))
   #expect(verdict(look) == .inconclusive(reason: .baseline))
@@ -158,7 +162,7 @@ func regressions(_ look: Look) -> [Regression] {
       expected: 0),
   ]
   let waiting = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 1),
+    isBaseline: false, now: at(hours: 1),
     windows: windows(before: (1_000, 0), after: (10, 1), groups: groups))
   guard case .wait(let next, let evidence) = waiting else {
     Issue.record("\(waiting) is no wait")
@@ -167,26 +171,125 @@ func regressions(_ look: Look) -> [Regression] {
   #expect(next == at(hours: 2))
   #expect(evidence.regressions == found)
   let due = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 14),
+    isBaseline: false, now: at(hours: 24 * 14),
     windows: windows(before: (1_000, 0), after: (10, 1), groups: groups))
   #expect(verdict(due) == .regressed)
   #expect(regressions(due) == found)
 }
 
+@Test func aRoundBeginsAtTenTimesTheInstallsAndAHundredAtLeast() {
+  let cases: [(installs: Int, next: Int?)] = [
+    (3, 100), (9, 100), (10, 100), (11, 110), (120, 1_200), (1_000, 10_000), (1_001, nil),
+    (maxCountedInstalls, nil),
+  ]
+  for c in cases {
+    #expect(installsOfNextRound(after: c.installs) == c.next, "after \(c.installs)")
+  }
+  var rounds = 1
+  var installs = liveInstalls
+  while let next = installsOfNextRound(after: installs) {
+    installs = next
+    rounds += 1
+  }
+  #expect(rounds == 4, "a deploy has four rounds at most")
+}
+
+@Test func aNewErrorIsReadSinceTheLastVerdictAndARateInItsWindowAlone() {
+  let between = GroupCount(
+    group: GroupID(rawValue: 1), isNew: true, wasVerified: false, before: 0, after: 0,
+    sinceVerdict: 1)
+  let old = GroupCount(
+    group: GroupID(rawValue: 2), isNew: false, wasVerified: false, before: 0, after: 0,
+    sinceVerdict: 400)
+  let look = look(
+    isBaseline: false, now: at(hours: 2),
+    windows: windows(before: (1_000, 10), after: (1_000, 10), groups: [between, old]))
+  #expect(
+    regressions(look) == [
+      Regression(
+        subject: .group(id: GroupID(rawValue: 1), rule: .newError), before: 0, after: 1,
+        expected: 0)
+    ])
+}
+
 @Test func theWindowBeforeIsAsLongAsTheWindowAfter() {
-  let (before, after) = windowMinutes(deployedAt: deployedAt, now: at(hours: 1))
+  let (before, after) = windowMinutes(of: firstRound, now: at(hours: 1))
   #expect(after.count == 61)
   #expect(before.count == 61)
   #expect(before.upperBound + 1 == after.lowerBound)
 }
 
 @Test func aLateLookReadsNoFurtherBackThanOneAtTheDeadline() {
-  let late = windowMinutes(deployedAt: deployedAt, now: at(hours: 24 * 40))
-  let onTime = windowMinutes(deployedAt: deployedAt, now: at(hours: 24 * 14))
+  let late = windowMinutes(of: firstRound, now: at(hours: 24 * 40))
+  let onTime = windowMinutes(of: firstRound, now: at(hours: 24 * 14))
   #expect(late.before == onTime.before)
   #expect(late.after == onTime.after)
-  #expect(earliestMinuteRead(deployedAt: deployedAt) == onTime.before.lowerBound)
+  #expect(earliestMinuteRead(of: firstRound, lastVerdictAt: nil) == onTime.before.lowerBound)
   #expect(onTime.before.count == 14 * 1_440 + 1)
+}
+
+/// By a later round the release may run most sessions, so the others' are counted over all its looks may read; and
+/// what came since the verdict before is kept for it, however long ago that was.
+@Test func aLaterRoundsWindowBeforeIsTheWholeFortnightAtEveryLook() {
+  let first = windowMinutes(of: secondRound, now: at(hours: 1))
+  let last = windowMinutes(of: secondRound, now: at(hours: 24 * 14))
+  #expect(first.before == last.before)
+  #expect(first.before.count == 14 * 1_440 + 1)
+  #expect(first.after.count == 61)
+  let near = earliestMinuteRead(of: secondRound, lastVerdictAt: at(hours: -24))
+  #expect(near == first.before.lowerBound)
+  let far = earliestMinuteRead(of: secondRound, lastVerdictAt: at(hours: -24 * 25))
+  #expect(far == at(hours: -24 * 25).minute)
+}
+
+/// The release before has the bug the fix was for, so the window before shows no rise.
+@Test func aRateWhoseFixAnEarlierRoundVerifiedIsJudgedAtTheRateBeforeItsRegression() {
+  let group1 = GroupID(rawValue: 1)
+  let cases: [(subject: FindingSubject, crashed: Int, events: Int, isBack: Bool)] = [
+    (.crashRate, 50, 0, true), (.crashRate, 19, 0, false),
+    (.group(id: group1, rule: .errorRate), 10, 50, true),
+    (.group(id: group1, rule: .errorRate), 10, 19, false),
+  ]
+  for c in cases {
+    // 5 expected in 500 sessions is 10 in 1,000
+    let verified = VerifiedRate(
+      finding: FindingID(rawValue: 7),
+      found: Regression(subject: c.subject, before: 4, after: 25, expected: 5), sessions: 500)
+    var windows = windows(
+      before: (1_000, 50), after: (1_000, c.crashed),
+      groups: [group(1, before: 50, after: c.events)])
+    windows.round = secondRound
+    let without = look(isBaseline: false, now: at(hours: 2), windows: windows)
+    #expect(verdict(without) == .pass, "\(c)")
+    windows.verifiedRates = [verified]
+    let found = regressions(look(isBaseline: false, now: at(hours: 2), windows: windows))
+    let back = Regression(
+      subject: c.subject, before: 50, after: 50, expected: 10, returnOf: FindingID(rawValue: 7))
+    #expect(found == (c.isBack ? [back] : []), "\(c)")
+  }
+}
+
+/// The window before shows the rise as well: it is told once.
+@Test func aRateThatIsBackAndRoseOverTheWindowBeforeIsOneRegression() {
+  var both = windows(before: (1_000, 10), after: (1_000, 50))
+  both.round = secondRound
+  both.verifiedRates = [
+    VerifiedRate(
+      finding: FindingID(rawValue: 7),
+      found: Regression(subject: .crashRate, before: 4, after: 25, expected: 5), sessions: 500)
+  ]
+  let found = regressions(look(isBaseline: false, now: at(hours: 2), windows: both))
+  #expect(found.map(\.returnOf) == [FindingID(rawValue: 7)])
+}
+
+@Test func aLaterRoundComparesNoRateWithTooFewSessionsBefore() {
+  var few = windows(
+    before: (minSessions - 1, 0), after: (1_000, 10), groups: [group(1, before: 0, after: 60)])
+  let first = look(isBaseline: false, now: at(hours: 2), windows: few)
+  #expect(verdict(first) == .regressed)
+  few.round = secondRound
+  let later = look(isBaseline: false, now: at(hours: 2), windows: few)
+  #expect(verdict(later) == .inconclusive(reason: .tooFewBefore))
 }
 
 @Test func aRangeIsTheCommitsNewerThanThePreviousDeploys() {
@@ -210,22 +313,23 @@ func regressions(_ look: Look) -> [Regression] {
 
 @Test func aVerdictWaitsWhileItsWindowHasUnreadReports() {
   let unread = Windows(
+    round: firstRound,
     before: Exposure(sessions: 1_000, crashed: 10), after: Exposure(sessions: 1_000, crashed: 0),
     groups: [], unread: 1)
-  let early = look(isBaseline: false, deployedAt: deployedAt, now: at(hours: 2), windows: unread)
+  let early = look(isBaseline: false, now: at(hours: 2), windows: unread)
   #expect(verdict(early) == nil)
   let late = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 14), windows: unread)
+    isBaseline: false, now: at(hours: 24 * 14), windows: unread)
   #expect(verdict(late) == .pass)
 }
 
 @Test func aReleaseComparedWithTooFewSessionsBeforeIsNoPass() {
   let few = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 2),
+    isBaseline: false, now: at(hours: 2),
     windows: windows(before: (99, 0), after: (300, 30)))
   #expect(verdict(few) == .inconclusive(reason: .tooFewBefore))
   let enough = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 2),
+    isBaseline: false, now: at(hours: 2),
     windows: windows(before: (1_000, 10), after: (300, 2)))
   #expect(verdict(enough) == .pass)
 }
@@ -235,7 +339,7 @@ func regressions(_ look: Look) -> [Regression] {
   func decided(before: (Int, Int), after: (Int, Int), groups: [GroupCount] = []) -> Look {
     var windows = windows(before: before, after: after, groups: groups)
     windows.unsymbolicated = lacked
-    return look(isBaseline: false, deployedAt: deployedAt, now: at(hours: 2), windows: windows)
+    return look(isBaseline: false, now: at(hours: 2), windows: windows)
   }
   // every other rule would pass it
   let clean = decided(before: (1_000, 10), after: (300, 2))

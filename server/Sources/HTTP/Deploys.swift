@@ -139,7 +139,12 @@ struct DeployJSON: Encodable {
   struct Verification: Encodable {
     /// watching or decided.
     var state: String
+    /// From 1: a later round began when the release's installs had grown many times since the verdict before.
+    var round: Int
+    var roundFromMs: Int64
     var nextLookAtMs: Int64?
+    /// The release's production installs at the verdict, counted to `maxCountedInstalls`.
+    var installs: Int?
     /// pass, regressed or inconclusive.
     var verdict: String?
     /// Why it is inconclusive: baseline, noData, deadline, tooFewBefore or unsymbolicated.
@@ -153,7 +158,8 @@ struct DeployJSON: Encodable {
     var unsymbolicated: Unsymbolicated?
 
     enum CodingKeys: String, CodingKey {
-      case state, verdict, reason, before, after, regressions, unsymbolicated
+      case state, round, installs, verdict, reason, before, after, regressions, unsymbolicated
+      case roundFromMs = "round_from_ms"
       case nextLookAtMs = "next_look_at_ms"
       case lookedAtMs = "looked_at_ms"
       case sessionsToDecide = "sessions_to_decide"
@@ -165,11 +171,15 @@ struct DeployJSON: Encodable {
   var build: String
   var atMs: Int64
   var range: Range
+  /// The newest round's.
   var verification: Verification
+  /// Those of the rounds before it, oldest first.
+  var earlierVerdicts: [Verification]
   var findings: [Int64]
 
   enum CodingKeys: String, CodingKey {
     case id, range, verification, findings
+    case earlierVerdicts = "earlier_verdicts"
     case version = "untrusted_version"
     case build = "untrusted_build"
     case atMs = "at_ms"
@@ -185,42 +195,53 @@ struct DeployJSON: Encodable {
     case .known(let commits): range = Range(commits: commits.map(\.rawValue))
     case .unknown(let reason): range = Range(unknown: reason.rawValue)
     }
+    earlierVerdicts = row.earlierVerdicts.map { Verification($0.verdict, $0.evidence) }
     switch row.verification {
     case .watching(let next):
-      verification = Verification(state: "watching", nextLookAtMs: next.rawValue / 1_000)
+      verification = Verification(
+        state: "watching", round: row.earlierVerdicts.count + 1,
+        roundFromMs: row.roundFrom.rawValue / 1_000, nextLookAtMs: next.rawValue / 1_000)
     case .decided(let verdict, let evidence):
-      var decided = Verification(state: "decided")
-      switch verdict {
-      case .pass: decided.verdict = "pass"
-      case .regressed: decided.verdict = "regressed"
-      case .inconclusive(let reason):
-        decided.verdict = "inconclusive"
-        decided.reason = reason.rawValue
+      verification = Verification(verdict, evidence)
+    }
+  }
+}
+
+extension DeployJSON.Verification {
+  init(_ given: Verdict, _ evidence: Evidence) {
+    self.init(
+      state: "decided", round: evidence.round.number,
+      roundFromMs: evidence.round.from.rawValue / 1_000)
+    installs = evidence.round.installs
+    switch given {
+    case .pass: verdict = "pass"
+    case .regressed: verdict = "regressed"
+    case .inconclusive(let why):
+      verdict = "inconclusive"
+      reason = why.rawValue
+    }
+    lookedAtMs = evidence.lookedAt.rawValue / 1_000
+    before = DeployJSON.Side(sessions: evidence.before.sessions, crashed: evidence.before.crashed)
+    after = DeployJSON.Side(sessions: evidence.after.sessions, crashed: evidence.after.crashed)
+    sessionsToDecide = evidence.sessionsToDecide
+    regressions = evidence.regressions.map { regression in
+      switch regression.subject {
+      case .group(let group, let rule):
+        DeployJSON.Rose(
+          rule: rule.rawValue, group: group.rawValue, before: regression.before,
+          after: regression.after, expected: regression.expected)
+      case .crashRate:
+        DeployJSON.Rose(
+          rule: "crashRate", before: regression.before, after: regression.after,
+          expected: regression.expected)
       }
-      decided.lookedAtMs = evidence.lookedAt.rawValue / 1_000
-      decided.before = Side(sessions: evidence.before.sessions, crashed: evidence.before.crashed)
-      decided.after = Side(sessions: evidence.after.sessions, crashed: evidence.after.crashed)
-      decided.sessionsToDecide = evidence.sessionsToDecide
-      decided.regressions = evidence.regressions.map { regression in
-        switch regression.subject {
-        case .group(let group, let rule):
-          Rose(
-            rule: rule.rawValue, group: group.rawValue, before: regression.before,
-            after: regression.after, expected: regression.expected)
-        case .crashRate:
-          Rose(
-            rule: "crashRate", before: regression.before, after: regression.after,
-            expected: regression.expected)
-        }
-      }
-      if evidence.unsymbolicated.errors > 0 {
-        decided.unsymbolicated = Unsymbolicated(
-          errors: evidence.unsymbolicated.errors,
-          missing: evidence.unsymbolicated.missing.map {
-            Unsymbolicated.Missing(kind: $0.kind.rawValue, debugID: $0.id)
-          })
-      }
-      verification = decided
+    }
+    if evidence.unsymbolicated.errors > 0 {
+      unsymbolicated = DeployJSON.Unsymbolicated(
+        errors: evidence.unsymbolicated.errors,
+        missing: evidence.unsymbolicated.missing.map {
+          DeployJSON.Unsymbolicated.Missing(kind: $0.kind.rawValue, debugID: $0.id)
+        })
     }
   }
 }

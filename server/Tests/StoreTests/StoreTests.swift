@@ -63,7 +63,6 @@ let textColumns: [String: String] = [
   "lines.install_id": "the SDK's install id",
   "notifications.reason": "PersonReason's raw value",
   "projects.slug": "the name a person gave the project",
-  "release_installs.install_id": "the SDK's install id",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
   "reports.blob_key": "a body's key",
@@ -160,15 +159,46 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   #expect(try await store.storedValues(["name"], "SELECT name FROM symbolless_binaries").isEmpty)
 }
 
-@Test func theThirdDistinctInstallIsCounted() async throws {
+@Test func aReleasesDistinctInstallsAreCountedToTheirLimit() async throws {
   let (store, _) = try await makeStore()
   let counts = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    return try ["i1", "i2", "i1", "i3", "i4"].map { try tx.addInstall($0, to: release) }
+    return try [1, 2, 1, 3, 4].map { try tx.addInstall($0, to: release) }
   }
-  // the fourth is not kept: three deploy the release, and a fourth row would only grow with users
-  #expect(counts == [1, 2, nil, 3, nil])
+  #expect(counts == [1, 2, nil, 3, 4])
+  let last = try await store.write { tx in
+    try tx.db.execute("UPDATE releases SET installs = \(maxCountedInstalls - 1)")
+    let release = ReleaseID(rawValue: 1)
+    return try [5, 6].map { try tx.addInstall($0, to: release) }
+  }
+  #expect(last == [maxCountedInstalls, nil], "the rows stop there, so a release holds no more")
+}
+
+/// An install swept and counted again would be growth that never was; an install's id is another matter, and goes with
+/// its day however far back a round still reads the counts.
+@Test func theSweepLeavesAReleasesCountedInstallsAndTakesTheInstallsNamedByHour() async throws {
+  let (store, _) = try await makeStore()
+  let hour: Int64 = 3_600_000_000
+  let (again, installs) = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.addInstall(1, to: release)
+    _ = try tx.group(project: project, fingerprint: "f", title: "t", release: release)
+    for (install, at) in [("gone", now.adding(-hour)), ("kept", now)] {
+      try tx.db.execute(
+        """
+        INSERT INTO group_installs (group_id, hour, install_id) VALUES (1, \(at.hour), \(install))
+        """)
+    }
+    _ = try tx.sweep(eventsBefore: now, aggregatesBefore: now.adding(-20 * 24 * hour))
+    return (try tx.addInstall(1, to: release), try tx.read.installs(of: release))
+  }
+  #expect(again == nil)
+  #expect(installs == 1)
+  let named = try await store.storedValues(
+    ["install_id"], "SELECT install_id FROM group_installs")
+  #expect(named == [["TEXT kept"]])
 }
 
 @Test func aDeployFollowsTheProjectsLatestAndStoresItsJSON() async throws {
@@ -200,6 +230,39 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
         #"TEXT {"watching":{"nextLookAt":1796939940123456}}"#,
       ],
     ])
+}
+
+/// The sweep holds the minutes by when a round began and by the verdict before it, not by its deploy.
+@Test func aRoundBeginsAtItsOwnTimeAndKeepsTheVerdictBefore() async throws {
+  let (store, _) = try await makeStore()
+  let later = now.adding(60 * 86_400_000_000)
+  let evidence = Evidence(
+    round: Round(number: 1, from: now, installs: 4), lookedAt: now.adding(3_600_000_000),
+    before: Exposure(sessions: 100, crashed: 2), after: Exposure(sessions: 130, crashed: 0),
+    sessionsToDecide: 100, regressions: [], unsymbolicated: .none)
+  let (watched, due, decided, rows) = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    let deploy = try tx.insertDeploy(
+      of: release, project: project, at: now, range: .unknown(reason: .baseline),
+      verification: .watching(nextLookAt: now))
+    let watching = try tx.read.decidedDeploy(of: release)
+    try tx.setVerification(.decided(verdict: .pass, evidence: evidence), of: deploy)
+    let decided = try tx.read.decidedDeploy(of: release)
+    try tx.beginRound(of: deploy, at: later, nextLookAt: later)
+    return (
+      try tx.read.watchedDeploys(), try tx.read.dueDeploys(now: later),
+      [watching, decided],
+      try tx.read.deploys(project: project, from: now, to: now, limit: 1)
+    )
+  }
+  #expect(watched == due)
+  #expect(due.map(\.round) == [Round(number: 2, from: later, installs: 0)])
+  #expect(due.map(\.lastVerdictAt) == [evidence.lookedAt])
+  #expect(
+    decided.map(\.?.installs) == [nil, 4], "a deploy still watching has no verdict to outgrow")
+  #expect(rows.map(\.earlierVerdicts) == [[EarlierVerdict(verdict: .pass, evidence: evidence)]])
+  #expect(rows.map(\.roundFrom) == [later])
 }
 
 @Test func sessionsAreCountedByTheMinute() async throws {
@@ -554,8 +617,9 @@ final class QueryEnd: Sendable {
 /// background rate, and by a fix the release's own registered commits hold.
 @Test func aGroupIsReturnedOnlyWhileItsNewestFindingIsAVerifiedError() async throws {
   let (store, _) = try await makeStore()
+  let round = Round(number: 1, from: now, installs: 4)
   let evidence = Evidence(
-    lookedAt: now, before: Exposure(sessions: 0, crashed: 0),
+    round: round, lookedAt: now, before: Exposure(sessions: 0, crashed: 0),
     after: Exposure(sessions: 0, crashed: 0),
     sessionsToDecide: 100, regressions: [], unsymbolicated: .none)
   let fix = CommitSHA(rawValue: "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9")
@@ -573,7 +637,7 @@ final class QueryEnd: Sendable {
             Regression(
               subject: .group(id: GroupID(rawValue: 1), rule: rule), before: 0, after: 1,
               expected: 0),
-            deploy: DeployID(rawValue: 1), sessions: 4),
+            deploy: DeployID(rawValue: 1), sessions: 4, round: round),
           verdict: evidence, by: "crashcart", at: now)
         try tx.move(
           finding, to: .fixed(commit: fix, declaredAt: now, by: TokenName(rawValue: "a")),
@@ -582,7 +646,7 @@ final class QueryEnd: Sendable {
       }
       return try tx.read.groupWindowCounts(
         project: project, deploy: DeployID(rawValue: 2), release: ReleaseID(rawValue: 2),
-        before: 0...10, after: 11...20
+        before: 0...10, after: 11...20, since: 11
       ).first?.wasVerified ?? false
     }
   }

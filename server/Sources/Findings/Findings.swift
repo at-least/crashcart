@@ -54,19 +54,36 @@ public func afterDismissal(of dismissed: FindingEvidence, regression: Regression
   -> AfterDismissal
 {
   switch dismissed {
-  case .regression(let found, _, let foundSessions):
+  case .regression(let found, _, _, _):
     switch found.subject {
     case .crashRate:
       return .openAnew
     case .group(_, .errorRate):
-      let expected = Double(found.after) / Double(max(foundSessions, 1)) * Double(sessions)
-      return rose(regression.after, expected: expected) ? .reopen : .note
+      return hasRisen(over: dismissed, regression: regression, sessions: sessions)
+        ? .reopen : .note
     case .group:
       return .note
     }
   case .ongoing:
     return .note
   }
+}
+
+/// Whether `regression`, in `sessions`, rose over the rate a finding of a rate stands for, scaled by sessions.
+func hasRisen(over stood: FindingEvidence, regression: Regression, sessions: Int) -> Bool {
+  guard case .regression(let found, _, let foundSessions, _) = stood else { return false }
+  let expected = scaled(Double(found.after), from: foundSessions, to: sessions)
+  return rose(regression.after, expected: expected)
+}
+
+/// Whether a regression that meets a finding its own deploy opened or noted before reopens it: one regression is told
+/// once, so only a dismissed rate does, when a later round found it risen over the rate it was dismissed at.
+public func reopensSettled(
+  _ newest: (state: FindingState, evidence: FindingEvidence), regression: Regression, sessions: Int
+) -> Bool {
+  guard case .dismissed = newest.state else { return false }
+  return newest.evidence.subject.isRate
+    && hasRisen(over: newest.evidence, regression: regression, sessions: sessions)
 }
 
 /// What a verdict's regression does with the newest finding of its subject.
@@ -78,16 +95,18 @@ public enum Settlement: Equatable, Sendable {
   case reopen
 }
 
-/// An open or fixed finding logs the recurrence; a verified one is followed by a finding of its own; a dismissed one
-/// as `afterDismissal` says. A subject with no finding opens one.
+/// An open or fixed finding logs the recurrence; a verified one is followed by a finding of its own, unless
+/// `lacksTheFix`: a later deploy verified it, and the deploy that sees it was built without the fix; a dismissed one as `afterDismissal` says. A subject
+/// with no finding opens one.
 public func settlement(
-  of regression: Regression, sessions: Int, newest: (state: FindingState, evidence: FindingEvidence)
+  of regression: Regression, sessions: Int,
+  newest: (state: FindingState, evidence: FindingEvidence), lacksTheFix: Bool
 ) -> Settlement {
   switch newest.state {
   case .open, .fixed:
     return .logRecurrence
   case .verified:
-    return .openFinding
+    return lacksTheFix ? .logRecurrence : .openFinding
   case .dismissed:
     switch afterDismissal(of: newest.evidence, regression: regression, sessions: sessions) {
     case .note: return .logRecurrence
@@ -114,8 +133,8 @@ public func judgeFix(
 ) -> FixJudgment {
   let isBack: Bool
   switch found {
-  case .regression(let regression, _, let sessions):
-    let expected = regression.expected * Double(after.sessions) / Double(max(sessions, 1))
+  case .regression(let regression, _, let sessions, _):
+    let expected = scaled(regression.expected, from: sessions, to: after.sessions)
     switch regression.subject {
     case .group(_, .errorRate): isBack = rose(groupEvents, expected: expected)
     case .group: isBack = groupEvents > 0

@@ -101,7 +101,7 @@ let maxQuotedReason = 1_000
 /// What a person reads: the finding, its project and subject, and why they are told.
 func telegramText(_ notification: DueNotification) -> String {
   let subject =
-    switch notification.subject {
+    switch notification.evidence.subject {
     case .group(let group, let rule): "\(rule.rawValue) of group \(group.rawValue)"
     case .crashRate: "crashRate"
     }
@@ -118,10 +118,14 @@ func telegramText(_ notification: DueNotification) -> String {
       "It was declared fixed by\(commit) over \(fixStaleAfter / 86_400_000_000) days ago, and no deploy has "
       + "verified or reopened it. \(unsettledFixWords(notification.unsettled, project: notification.project))"
   }
+  let found =
+    if case .regression(_, let deploy, _, let round) = notification.evidence {
+      "Deploy \(deploy.rawValue)'s round \(round.number) found it, on \(installsWords(round.installs)). "
+    } else { "" }
   // an agent's words and a project's name, as every surface shows them
   return withoutActingCharacters(
     "crashcart: finding \(notification.finding.rawValue) of \(notification.project) (\(subject)) needs a person. "
-      + "\(why)\ncrashcart brief --id \(notification.finding.rawValue)")
+      + "\(found)\(why)\ncrashcart brief --id \(notification.finding.rawValue)")
 }
 
 /// `text` cut to at most `maxQuotedReason` UTF-16 units on a character's boundary.

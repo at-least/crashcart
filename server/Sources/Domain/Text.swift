@@ -41,25 +41,34 @@ func listed(_ numbers: [String]) -> String {
   return numbers.dropLast().joined(separator: ", ") + " and " + last
 }
 
+/// A count of a release's installs as prose, which past `maxCountedInstalls` is a least one.
+public func installsWords(_ installs: Int) -> String {
+  installs >= maxCountedInstalls ? "at least \(installs) installs" : "\(installs) installs"
+}
+
 /// Why no deploy settled a fix, in the one wording the attention tool, Telegram and the brief show: the deploys that held its
 /// commit, by what kept each from judging it; with none, the question whether the commit ever shipped.
 public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> String {
   guard !unsettled.isEmpty else {
     return "No deploy's release registered the commit. Was it merged and released?"
   }
-  func deploys(_ ids: [DeployID]) -> String {
-    (ids.count == 1 ? "Deploy " : "Deploys ") + listed(ids.map { String($0.rawValue) })
+  func deploys(_ judged: [UnsettledFix]) -> String {
+    (judged.count == 1 ? "Deploy " : "Deploys ")
+      + listed(
+        judged.map {
+          $0.round == 1 ? "\($0.deploy.rawValue)" : "\($0.deploy.rawValue) (round \($0.round))"
+        })
   }
   var sentences: [String] = []
   let unread = unsettled.filter { if case .unsymbolicated = $0.why { true } else { false } }
   if !unread.isEmpty {
     sentences.append(
-      "\(deploys(unread.map(\.deploy))) held the commit, but \(unread.count == 1 ? "its window" : "their windows") "
+      "\(deploys(unread)) held the commit, but \(unread.count == 1 ? "its window" : "their windows") "
         + "held unsymbolicated errors, any of which may be the error it fixed: crashcart brief --id "
         + "setup-\(project) names the missing symbol files.")
   }
-  let few = unsettled.compactMap { one -> (DeployID, Int)? in
-    if case .tooFewSessions(let sessions) = one.why { (one.deploy, sessions) } else { nil }
+  let few = unsettled.compactMap { one -> (UnsettledFix, Int)? in
+    if case .tooFewSessions(let sessions) = one.why { (one, sessions) } else { nil }
   }
   if !few.isEmpty {
     sentences.append(
@@ -69,8 +78,9 @@ public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> S
   let before = unsettled.filter { $0.why == .decidedBefore }
   if !before.isEmpty {
     sentences.append(
-      "\(deploys(before.map(\.deploy))) \(before.count == 1 ? "was" : "were") registered with the commit after "
+      "\(deploys(before)) \(before.count == 1 ? "was" : "were") registered with the commit after "
         + "\(before.count == 1 ? "its verdict" : "their verdicts"), which judged no fix.")
   }
-  return sentences.joined(separator: " ") + " A later deploy that holds the commit can settle it."
+  return sentences.joined(separator: " ")
+    + " A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it."
 }

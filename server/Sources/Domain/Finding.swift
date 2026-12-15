@@ -3,6 +3,14 @@ public enum FindingSubject: Hashable, Sendable, Codable {
   case group(id: GroupID, rule: GroupRule)
   /// The project's sessions.
   case crashRate
+
+  /// Whether its rule compares a rate, at a verdict; any other holds at a group's events alone.
+  public var isRate: Bool {
+    switch self {
+    case .crashRate, .group(_, .errorRate): true
+    case .group(_, .newError), .group(_, .errorReturned), .group(_, .ongoing): false
+    }
+  }
 }
 
 public enum GroupRule: String, Hashable, Sendable, Codable, CaseIterable {
@@ -18,15 +26,15 @@ public enum FindingState: Equatable, Sendable, Codable {
 
 /// What opened a finding.
 public enum FindingEvidence: Equatable, Sendable, Codable {
-  /// A deploy's look found it: the regression, and the deployed release's sessions in that window, which scale its
-  /// counts to another.
-  case regression(Regression, deploy: DeployID, sessions: Int)
+  /// A deploy's look found it, in `round`: the regression, and the deployed release's sessions in that window, which
+  /// scale its counts to another.
+  case regression(Regression, deploy: DeployID, sessions: Int, round: Round)
   /// The daily pass found a group that kept hitting users for a week and that no finding named.
   case ongoing(Ongoing)
 
   public var subject: FindingSubject {
     switch self {
-    case .regression(let regression, _, _): regression.subject
+    case .regression(let regression, _, _, _): regression.subject
     case .ongoing(let ongoing): .group(id: ongoing.group, rule: .ongoing)
     }
   }
@@ -96,6 +104,8 @@ public struct FixDeploy: Equatable, Sendable {
 /// A decided deploy whose release holds a fix's commit, and why its verdict left the fix as it was.
 public struct UnsettledFix: Equatable, Sendable, Codable {
   public var deploy: DeployID
+  /// The number of the round whose verdict it was, the deploy's last.
+  public var round: Int
   public var why: Why
 
   public enum Why: Equatable, Sendable, Codable {
@@ -107,8 +117,9 @@ public struct UnsettledFix: Equatable, Sendable, Codable {
     case decidedBefore
   }
 
-  public init(deploy: DeployID, why: Why) {
+  public init(deploy: DeployID, round: Int, why: Why) {
     self.deploy = deploy
+    self.round = round
     self.why = why
   }
 }

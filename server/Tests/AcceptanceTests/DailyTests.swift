@@ -672,6 +672,7 @@ func crashes(
         #expect(words.utf16.count >= 998, "\(words.utf16.count)")
         #expect(message.utf16.count < 4_096)
         #expect(message.contains("crashcart brief --id 1"))
+        #expect(message.contains("Deploy 2's round 1 found it, on 4 installs. "), "\(message)")
       }
     }
   }

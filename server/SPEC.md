@@ -70,7 +70,8 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | group | the errors with one fingerprint in a project |
 | unsymbolicated error | an error read while a symbol file its deciding frames need was missing or unreadable: it joins no group and is counted for its release (6.2) |
 | deploy | a release whose `production` launches came from `LiveInstalls` installs, its testers' included, with its commit range |
-| verification | the window after a deploy, over sessions, ending in a verdict: pass, regressed or inconclusive |
+| verification | the judging of a deploy, in one to four **rounds** |
+| round | one window of a deploy's verification, over sessions, ending in a verdict: pass, regressed or inconclusive. The first begins at the deploy, a later one when the release's installs have grown tenfold since the verdict before (6.4) |
 | finding | one thing to do, with its subject, state, evidence and log |
 | symbol-less binary | a binary of the app's own that a person declared, by its file name in a project, to have no symbol file and never get one (a vendor's library); its frames are read as a platform's are (6.2) |
 | setup gap | a release step's missing part (a registration, a symbol file); computed when read, never stored |
@@ -120,7 +121,7 @@ the switch, so version 1 is edited in place until then. Every command closes the
 
 - `projects(id, slug UNIQUE)`, `ingest_keys(key, project_id, created_at)` (`key list` names the newest),
   `api_tokens(name, hash, scope, created_at)`
-- `releases(id, project_id, version, build, registered_at NULL, commits JSON NULL, debug_ids JSON)`,
+- `releases(id, project_id, version, build, registered_at NULL, commits JSON NULL, debug_ids JSON, app_binaries JSON NULL, installs)`,
   `UNIQUE(project_id, version, build)`. `debug_ids` holds every debug id of the app's own the release named, with its
   kind and, when a report's frame said it, its binary's file name (`binaryName`, which a declaration of a symbol-less
   binary takes): the launch's (the iOS executable's UUID, the R8 map id) and those its reports' frames named in the app's own
@@ -128,12 +129,16 @@ the switch, so version 1 is edited in place until then. Every command closes the
   System libraries are never the app's: a report names a dozen beside its own, and no upload can answer them.
   `app_binaries JSON NULL` is the binaries a production launch of the release listed (`platform.ios.appBinaries`), recorded
   once: a diagnostic of the release is grouped by them whichever build's launch sends it.
-- `release_installs(release_id, install_id)`: a release's first `LiveInstalls` production installs, the rule's whole
-  need, so it holds at most three rows a release and is never swept (it has no time to sweep by, and a third install
-  added again after a sweep would deploy a release twice).
-- `deploys(id, release_id, at, previous_id NULL, range JSON, verification JSON)`, where `range` is
-  `known([CommitSHA])` or `unknown(reason)` and `verification` is `watching(nextLookAt)` or `decided(Verdict,
-  Evidence)`.
+- `release_installs(release_id, install)`: a release's distinct production installs, the first `maxCountedInstalls`
+  (10,000) of them, and `releases.installs` their count, written with each row, so no batch counts rows. `install` is
+  the first 8 bytes of the SHA-256 of the release's id and the install's, as an integer: it tells a new install from
+  one seen before, and it names no install and links none across releases, so it may be kept past `keptDays`, as it
+  must be (an install counted again after a sweep would be growth that never was, or deploy a release twice). A row
+  takes about 15 bytes, so a release at most some 150 KB. It is never swept.
+- `deploys(id, release_id, at, previous_id NULL, range JSON, round_from, verification JSON, earlier_verdicts JSON)`,
+  where `range` is `known([CommitSHA])` or `unknown(reason)`. `verification` is the newest round's: `watching(nextLookAt)`
+  or `decided(Verdict, Evidence)`; `round_from` is when that round began, the deploy's own time for the first; and
+  `earlier_verdicts` is the verdicts of the rounds before it, oldest first, each with its evidence.
 - `batches(project_id, batch_id, received_at)`, primary key (project_id, batch_id): a batch is stored once.
 - `reports(id, project_id, release_id, install_id, received_at, kind, dedupe_key UNIQUE, blob_key NULL,
   symbolication JSON, next_try_at NULL, group_id NULL, launch JSON)`. `launch` is what the launch that sent it said of where it ran
@@ -526,8 +531,12 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - A report's release is the one it names (an exit record's planted release, a diagnostic's own version and build),
   and the launch's when it names none.
 - A production batch adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
-  release a deploy at that moment, registered or not. Three, because the developer's own device and the first testers
-  run a build before it is out; the number is a guess, measured on no app.
+  release a deploy at that moment, registered or not. Three, so that a build on the developer's own device and one
+  other is no deploy yet, and the testers' crashes of a build are judged as soon as a few run it; the number is a
+  guess, measured on no app. It says nothing of how many will run the release: a later round does (6.4). A later
+  install may begin one, in the same transaction.
+- What counting installs costs: a batch makes a digest and looks one row up by its key; an install's first batch of a release, at most `maxCountedInstalls` times, also writes a row and the count and reads
+  the release's deploy. A release at the limit reads its count and no more.
 - Only `production` counts toward deploys, sessions and rules. A batch of any other environment, `debug` or a word this
   server does not know, is stored and judged by nothing.
 - A tester's launch is `production`: TestFlight and the App Store run the same binary, as Play's testing tracks and
@@ -535,9 +544,9 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   `isTestFlightApp`, which the server does not read). So more than two testers make a release a deploy before it is in
   the store, and its window starts then. A verdict given before the store has the build is about its testers alone; one
   given after is about its testers and its users together, as are the release's sessions, installs, crashes and rates.
-  The same build reaching the store begins no second deploy, so after the verdict no look judges the release again: a
-  rate that rises then opens nothing, and a crash its users first meet then is found by the daily pass alone, a week
-  after its first report and past its thresholds (`ongoing`, 6.5).
+  The same build reaching the store begins no second deploy, but a second round once its installs have grown tenfold
+  and are 100 at least (6.4). A release that stays below that is not judged again: what its users meet after its
+  verdict is found by the daily pass alone, a week after its first report and past its thresholds (`ongoing`, 6.5).
 
 ### 6.2 Symbolication and grouping
 
@@ -610,7 +619,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 
 Bodies and lines grow with bugs, releases and days, never with users: only enough reports per group are needed.
 What counts a session or a crash, or deploys a release, is never capped: each batch and report has one small row,
-swept with the rest at 30 days, and a release keeps its first three installs.
+swept with the rest at 30 days, and a release keeps a digest of each install up to the `maxCountedInstalls` the
+rounds of 6.4 are told by.
 
 - Every report has a row and is counted. Its body is kept for a group's first 3 reports in each release
   (`KeepFirstPerRelease`: new_error and the brief's first sample read them) and 2 an hour, the first ones counted
@@ -625,12 +635,13 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - Distinct installs are an exact set of up to `InstallsPerHour` (10) per group and hour, said as "at least" past it:
   ongoing needs 3, and no threshold needs more than a small exact count, so no HyperLogLog.
 - Reports, bodies, lines, batches and their counts (the count minutes, the installs' hours, `tool_days`) are kept 30
-  days (`keptDays`, which the apps' privacy labels declare); reports, lines and batches from the start of that day,
-  by their arrival, so the sweep deletes their rows, then each older day's directory of bodies
+  days (`keptDays`, which the apps' privacy labels declare); all but the count minutes from the start of that day,
+  reports, lines and batches by their arrival, so the sweep deletes their rows, then each older day's directory of bodies
   (`<kind>/<project>/YYYY/MM/DD`, walked as the directories that exist), and a month's or a year's directory it
-  emptied. The sweep never deletes a minute an
-  undecided verification still reads (`earliestMinuteRead`, the window before of a look at its deadline): that bound holds it,
-  whether the sweep runs before a look or after it. Symbol files are never swept: an old build stays on phones
+  emptied. The sweep never deletes a count minute an
+  undecided round still reads (`earliestMinuteRead`, the window before of a look at its deadline, or the verdict of the
+  round before where that is earlier): that bound holds it, whether the sweep runs before a look or after it. It holds
+  no install's id, which a count minute does not have. Symbol files are never swept: an old build stays on phones
   for months.
 
 ### 6.4 Deploys and verification
@@ -638,24 +649,57 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - A deploy's commit range is the registered commits newer than the previous deploy's commit; a project's first deploy
   has none (`unknown(.baseline)`). It is unknown when that
   commit is not among them (a shallow checkout) or either release was never registered; a late registration fills it
-  in, and a fix declared meanwhile is then brought by that deploy, which judges it at its verdict if it still watches
-  (a verdict already given judged no fix, and `staleFix` tells a person). A release a later deploy replaced adds nothing.
+  in, and a fix declared meanwhile is then brought by that deploy, which judges it at its round's verdict, the one it
+  watches for or a later one (a verdict already given judged no fix, and `staleFix` tells a person once no round that
+  could judge it watches). A release a later deploy replaced adds nothing.
 - **A project's first deploy is a baseline.** Its verdict is `inconclusive(reason: .baseline)` and it opens nothing: on an
   empty database every existing error would read as new. Errors that last are found by `ongoing` after its week, and
   fix matching starts at the second deploy.
 - A verification first looks an hour after its deploy (at the deploy its release has three sessions), then hourly,
   and decides
-  when the release has `sessionsToDecide` sessions and every report of its window after is read (a waiting or failed
+  when the release has `sessionsToDecide` sessions and every report of its window after (of a later round, since the last verdict) is read (a waiting or failed
   report's crash is not yet counted, and a verdict without it would pass a release that crashed), or at
   `AdoptionDeadline`
   (14 days), since an app reaches users over days of review and staged rollout. `sessionsToDecide` is the sessions
   in which a doubled crash rate would show 5 crashes, `ceil(5 / (2 × smoothedRate))`, held between `MinSessions` (100)
   and 5,000; waiting dilutes the early bias, since a crash ends a session at once and a healthy one ends when the user
-  leaves. The window before is as long as the window after, over the project's other releases. A halted rollout ends
+  leaves. The window before is as long as the window after (a later round's is longer, below), over the project's other releases. A halted rollout ends
   inconclusive at the deadline unless a rule found a regression. No data is `inconclusive`, never `pass`.
-- A look counts whole minutes: the window after runs from the deploy's minute to the look's, or to the deadline's for
-  a look a stopped server made late, so no look reads further back than one at the deadline; the window before is as
-  many minutes just before the deploy's. At the decision, regressions make it `regressed`; else no session of the
+- **Many more installs are judged again.** A verdict says what the installs the release had then met, and a release
+  goes from testers to the store, or through a staged rollout, after it. So a decided deploy begins another round, the
+  same verification over a new window, at the install that brings its release to `roundGrowth` (10) times the installs
+  it had at its last verdict and to `roundMinInstalls` (100) at least.
+  - The numbers: at ten times, nine of ten installs are ones the last verdict did not know; fewer installs than the
+    `MinSessions` a rate needs would be long in bringing them, so three testers becoming thirty is no round. Installs
+    are counted to 10,000, so a release has at most four rounds (a first one, then at 100, 1,000 and 10,000 installs at
+    the earliest), and in practice two or three, as its installs grow while a round watches. A verdict given on more
+    than 1,000 installs is the release's last. That leaves two things unjudged: a release that 30 installs ran at its
+    first verdict and that never reaches 300, and the later stages of a rollout to far more than 10,000. All three are
+    guesses, measured on no app.
+  - The window after runs from the round's beginning, not from the last verdict: the sessions between are the few
+    installs' of before and would dilute a rate that rises among the many. The window before is the 14 days before the
+    round's beginning (`AdoptionDeadline`, the longest a first round's is), over the project's other releases, never
+    this release's own sessions. It is not as short as the window after: by then the release may run most sessions, and
+    the others' in the same hour would be too few to give a rate, or so few that chance in them passes for a rise.
+    Where the 14 days held fewer than `MinSessions` sessions no rate is compared, error_rate's included, and the
+    verdict says `tooFewBefore`. Its first look, deadline, sessions to decide, rules and reasons are the first round's.
+  - A new or returned error needs no rate, so it is read from the last verdict on, the time between the rounds
+    included: what happened there opens its finding at the round's first look, an hour after it begins. So are the
+    recurrence of a fix that holds at one event, judged at the round's verdict, which waits for every report since the
+    last verdict to be read, and the unsymbolicated errors, any of which may be a new error or the one a fix was for:
+    one since the last verdict keeps the round from a `pass` and its fixes from being verified. A count already swept when the round began (6.3's 30 days) is not read.
+  - A project's first deploy has no later round: there is still nothing before it to compare with, and `ongoing` finds
+    what lasts.
+  - Nothing asks whether a newer deploy exists. A newer release on three testers' devices has replaced nothing, and one
+    that has replaced this one stops its growth, which begins no round. A round under way goes on to its verdict, as a
+    first one does.
+  - The verdicts of earlier rounds stand as they were given and are kept: a later pass takes back no finding. The
+    `deploys` tool answers the newest round and the earlier verdicts, each with its number and the installs it was
+    given on, as the journal's `verdict` line, a finding's brief and Telegram name the round that found it. A verdict
+    by itself tells no person anything, the first or a later one: only a finding's reasons do (6.5).
+- A look counts whole minutes: the window after runs from the round's first minute (the deploy's, for the first round)
+  to the look's, or to the deadline's for a look a stopped server made late, so no look reads further back than one at
+  the deadline; the window before ends just before it. At the decision, regressions make it `regressed`; else no session of the
   release is `inconclusive(noData)`, `sessionsToDecide` sessions a `pass` when the window before had `MinSessions`
   (else `inconclusive(tooFewBefore)`: its crash rate was compared with nothing, and no data is never a pass), and fewer
   `inconclusive(deadline)`.
@@ -675,6 +719,11 @@ swept with the rest at 30 days, and a release keeps its first three installs.
   nothing, and the return's own finding does not turn the group into error_rate's at the verdict. The deploy's release
   must also have registered the verified fix's commit: an old build deployed after the fix never held it, and its
   crashes are the error the fix removed, not a return.
+- The deploy that verified a fix can see it fail: an error whose fix this deploy's earlier round verified is
+  error_returned when it comes after that verdict. A rate (error_rate, crash_rate) whose fix it verified is judged at
+  each later verdict over the rate before the regression the fix was for, as the fix itself was (6.5), since the
+  window before holds the releases that still have the regression: risen over it, it is a regression of that rate with
+  a finding of its own, whose brief names the finding the fix was for (`returnOf`).
 - A deploy whose look fails is journaled (`verify: failed`), looked at again an hour later, and the pass goes on to
   the next. A failure of the database ends the pass (`verify: stopped`), and the next second's looks again.
 - A deploy's range is computed when it is made, and again when its release or the previous deploy's release is
@@ -707,7 +756,8 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - A fix is verified by a deploy whose build holds the commit, followed by a verification with no recurrence; a
   recurrence in that window reopens it. A fixed finding is judged at each decided verification of a deploy whose
   release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
-  one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after: a group's error
+  one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after (6.4 says what a later
+  round reads since the last verdict): a group's error
   happening at all is a recurrence (error_rate's, and a crash rate's, rising over the rate before the regression,
   scaled by sessions); `MinSessions` sessions without one verify it, in a window with no unsymbolicated error: any of
   those may be the error the fix was for, so such a window verifies no fix, though a recurrence it shows still
@@ -723,10 +773,15 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - A verdict's regression meets the newest finding of its subject (of a group, whatever its rule, so a group has one
   finding to work on at a time: a new_error of one live release and an error_rate of another, or an ongoing finding
   and a deploy's rise, are one finding): an open or fixed one logs `recurred`, a verified one is followed by a
-  finding of its own, a dismissed one is as the dismissal rule says. A deploy settles with a finding once: a watching
+  finding of its own (unless this is a later round, a later deploy than this one verified it, and this one's
+  registered commits do not hold the fix: what its users meet is what the fix removed, so it only logs `recurred`), a dismissed one is as the dismissal rule says. A deploy settles with a finding once: a watching
   deploy's every look sees its new and returned errors again, and its verdict once more, so a finding the deploy opened
-  or whose recurrence it logged is left as it is by its later looks, and its fix judged at the verdict logs no second
-  `recurred`.
+  or whose recurrence it logged is left as it is by its later looks and its later rounds, and its fix judged at the
+  verdict logs no second `recurred`: one regression is told once. One thing changes it: a dismissed rate (error_rate or
+  crash_rate) that a later round of the same deploy finds risen over the rate it was dismissed at, by the test of the
+  dismissal rule below, reopens, standing for the new rate. Where another deploy's finding of the rate came after it and
+  is dismissed as well, the rate this deploy had dismissed is still what its own later rounds are held against. And a
+  finding whose fix this deploy verified is settled no longer: a regression of it since has a finding of its own.
 - A dismissal holds for the same subject: a group's recurrence logs `recurred` on it (a typed entry, not words); a
   dismissed `error_rate` reopens only when its count `rose` over the dismissed rate scaled by sessions (the same test
   as every rate: at least twice it and unlikely by chance, not merely above it); a crash rate's opens anew. One pure
@@ -1174,7 +1229,15 @@ What the server or an SDK needs is taken in this order:
     `aRisingGroupWithAnOngoingFindingHasOneFinding`, `aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass`,
     `aVerdictInconclusiveForTooFewSessionsStillNamesItsUnsymbolicatedErrors`,
     `anUnsymbolicatedCrashBesideANamedNewErrorStillOpensItsFinding`,
-    `aCrashRateRiseOfUnsymbolicatedCrashesIsStillCrashRate`.
+    `aCrashRateRiseOfUnsymbolicatedCrashesIsStillCrashRate`. Its later rounds:
+    `aRateThatRisesOnlyAmongTheLaterInstallsOpensAFinding`, `aNewCrashAfterAVerdictIsFoundAtTheNextRoundsFirstLook`,
+    `growthUnderTheFloorAndABatchSentAgainBeginNoRound`, `growthBeforeTheFirstVerdictIsPartOfIt`,
+    `aNewerReleaseEndsNoRound`, `aFixTheFirstVerdictVerifiedIsSeenToFailInTheNextRound`,
+    `aRateWhoseFixTheFirstVerdictVerifiedIsSeenToFailInTheNextRound`,
+    `aReturnIsToldThoughItsDeployLoggedARiseBeforeItVerifiedTheFix`, `aFixIsJudgedByWhatCameSinceTheLastVerdict`,
+    `aDismissedRateIsToldNoSecondTimePastANewerDeploysFinding`, `anOlderDeploysRoundOpensNothingOfWhatALaterOneFixed`, `anEscalatedFindingIsLeftAsItIsByItsDeploysNextRound`,
+    `aRoundWaitsForAReportOfTheTimeSinceTheLastVerdict`,
+    `aDismissedRateMeetsItsDeploysNextRound`.
 14. **Findings and setup.** `Findings` (`next`, dismissal outcomes, fix matching), `Setup` (gaps from facts), the
     work verbs and the setup item. Depends on 13. Tests: `theWorkListIsWhatAnAgentCanStart`,
     `aFixIsVerifiedOnlyByADeployThatHoldsIt`, `aRecurrenceInTheFixsWindowReopensIt`,

@@ -31,6 +31,8 @@ struct DeploysAnswer: Decodable {
     }
     struct Verification: Decodable {
       var state: String
+      var round: Int
+      var installs: Int?
       var verdict: String?
       var reason: String?
       var regressions: [Rose]?
@@ -40,10 +42,12 @@ struct DeploysAnswer: Decodable {
     var version: String
     var range: Range
     var verification: Verification
+    var earlierVerdicts: [Verification]
     var findings: [Int64]
 
     enum CodingKeys: String, CodingKey {
       case id, range, verification, findings
+      case earlierVerdicts = "earlier_verdicts"
       case version = "untrusted_version"
     }
   }

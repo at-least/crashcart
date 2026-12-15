@@ -41,7 +41,7 @@ extension Service {
       return opened
     }
     let (eventsBefore, aggregatesBefore) = sweepBounds(
-      now: now, watching: try await store.read { tx in try tx.watchingDeploys() })
+      now: now, watching: try await store.read { tx in try tx.watchedDeploys() })
     let swept = try await store.write { tx in
       try tx.sweep(eventsBefore: eventsBefore, aggregatesBefore: aggregatesBefore)
     }
@@ -51,14 +51,15 @@ extension Service {
 }
 
 /// Reports, lines and batches are kept from the start of the day `keptDays` ago, so a day's bodies go as one
-/// directory; the counts as long, and back to the first minute a deploy still watching reads.
-func sweepBounds(now: Timestamp, watching: [Timestamp]) -> (
+/// directory, as are installs' hours and tool calls; the counts as long, and back to the first minute a round still watching reads.
+func sweepBounds(now: Timestamp, watching: [WatchedDeploy]) -> (
   eventsBefore: Timestamp, aggregatesBefore: Timestamp
 ) {
   let day: Int64 = 86_400_000_000
   let events = Timestamp(rawValue: (now.day - Int64(keptDays)) * day)
   let aggregates =
-    ([now.minute - Int64(keptDays) * 1_440] + watching.map(earliestMinuteRead))
+    ([now.minute - Int64(keptDays) * 1_440]
+    + watching.map { earliestMinuteRead(of: $0.round, lastVerdictAt: $0.lastVerdictAt) })
     .min() ?? now.minute
   return (events, Timestamp(rawValue: aggregates * 60_000_000))
 }

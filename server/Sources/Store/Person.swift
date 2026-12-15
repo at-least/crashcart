@@ -21,7 +21,7 @@ public struct DueNotification: Equatable, Sendable {
   public var reason: PersonReason
   public var finding: FindingID
   public var project: String
-  public var subject: FindingSubject
+  public var evidence: FindingEvidence
   public var state: FindingState
   public var escalation: Escalation?
   /// Of a stale fix, filled at the claim: the deploys that held its commit and settled nothing.
@@ -92,7 +92,7 @@ extension ReadTx {
       return DueNotification(
         id: try row["notification"], chat: try row["chat"], reason: try row.raw("reason"),
         finding: finding.id,
-        project: try row["slug"], subject: finding.subject, state: finding.state,
+        project: try row["slug"], evidence: finding.evidence, state: finding.state,
         escalation: finding.escalation)
     }
   }

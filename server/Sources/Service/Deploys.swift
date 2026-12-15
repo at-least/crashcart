@@ -96,27 +96,29 @@ extension Service {
   }
 }
 
-private func lookAt(_ deploy: DueDeploy, now: Timestamp, tx: WriteTx) throws -> LookedAt {
-  let minutes = windowMinutes(deployedAt: deploy.at, now: now)
+private func lookAt(_ deploy: WatchedDeploy, now: Timestamp, tx: WriteTx) throws -> LookedAt {
+  let minutes = windowMinutes(of: deploy.round, now: now)
+  let since = deploy.lastVerdictAt?.minute ?? minutes.after.lowerBound
   let exposures = try tx.read.exposures(
     project: deploy.projectID, release: deploy.releaseID, before: minutes.before,
     after: minutes.after)
   let groups = try tx.read.groupWindowCounts(
     project: deploy.projectID, deploy: deploy.id, release: deploy.releaseID, before: minutes.before,
-    after: minutes.after)
+    after: minutes.after, since: since)
   let look = look(
-    isBaseline: deploy.isBaseline, deployedAt: deploy.at, now: now,
+    isBaseline: deploy.isBaseline, now: now,
     windows: Windows(
-      before: exposures.before, after: exposures.after,
+      round: deploy.round, before: exposures.before, after: exposures.after,
       groups: groups.map {
         GroupCount(
           group: $0.group, isNew: $0.isNew, wasVerified: $0.wasVerified, before: $0.before,
-          after: $0.after)
+          after: $0.after, sinceVerdict: $0.sinceVerdict)
       },
+      verifiedRates: try verifiedRates(by: deploy, tx: tx),
       unread: try tx.read.unreadReports(
-        release: deploy.releaseID, since: Timestamp(rawValue: minutes.after.lowerBound * 60_000_000)
-      ),
-      unsymbolicated: try tx.read.unsymbolicated(release: deploy.releaseID, minutes: minutes.after)
+        release: deploy.releaseID, since: Timestamp(rawValue: since * 60_000_000)),
+      unsymbolicated: try tx.read.unsymbolicated(
+        release: deploy.releaseID, minutes: since...minutes.after.upperBound)
     ))
   let evidence: Evidence
   switch look {
@@ -140,14 +142,28 @@ private func lookAt(_ deploy: DueDeploy, now: Timestamp, tx: WriteTx) throws -> 
   return LookedAt(deploy: deploy.id, look: look, opened: opened, moved: moved)
 }
 
+/// The rates whose fix an earlier round of this deploy verified, each the newest finding of its subject: a later one
+/// tells its return already.
+private func verifiedRates(by deploy: WatchedDeploy, tx: WriteTx) throws -> [VerifiedRate] {
+  guard deploy.round.number > 1 else { return [] }
+  return try tx.read.findings(verifiedBy: deploy.id).compactMap { finding in
+    guard case .regression(let found, _, let sessions, _) = finding.evidence,
+      found.subject.isRate,
+      try tx.read.latestFinding(project: deploy.projectID, subject: found.subject)?.id == finding.id
+    else { return nil }
+    return VerifiedRate(finding: finding.id, found: found, sessions: sessions)
+  }
+}
+
 /// What a verdict's regression does to the findings of its subject: an open or fixed one notes it, a verified one is
 /// followed by a finding of its own, a dismissed one holds, reopens or is followed by one as `afterDismissal` says.
 /// Answers the finding it opened, if it opened one.
 private func settle(
-  _ regression: Regression, of deploy: DueDeploy, evidence: Evidence, now: Timestamp, tx: WriteTx
+  _ regression: Regression, of deploy: WatchedDeploy, evidence: Evidence, now: Timestamp,
+  tx: WriteTx
 ) throws -> FindingID? {
   let found = FindingEvidence.regression(
-    regression, deploy: deploy.id, sessions: evidence.after.sessions)
+    regression, deploy: deploy.id, sessions: evidence.after.sessions, round: evidence.round)
   func open() throws -> FindingID {
     try tx.openFinding(
       project: deploy.projectID, evidence: found, verdict: evidence, by: crashcart, at: now)
@@ -155,29 +171,70 @@ private func settle(
   guard
     let newest = try tx.read.latestFinding(project: deploy.projectID, subject: regression.subject)
   else { return try open() }
-  // each look of a watching deploy sees its new and returned errors again, and its verdict sees them once more
+  func reopen() throws {
+    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
+    // a later dismissal holds at the rate it reopened at
+    try tx.setEvidence(found, of: newest.id)
+    try tx.move(newest.id, to: .open, by: crashcart, at: now)
+  }
+  // verified by this deploy can only be by an earlier round, as a verdict settles its regressions before it judges its
+  // fixes: the fix has failed since, whatever this deploy logged on the finding before
+  if case .verified(let verifier, _) = newest.state, verifier == deploy.id {
+    return try open()
+  }
+  // each look of a watching deploy sees its new and returned errors again, its verdict sees them once more, and so do
+  // its later rounds
   if try tx.read.hasSettled(newest.id, by: deploy.id) {
+    if reopensSettled(
+      (newest.state, newest.evidence), regression: regression, sessions: evidence.after.sessions)
+    {
+      try reopen()
+    }
+    return nil
+  }
+  // another deploy's finding came after the one this deploy settled: the same rate is told no second time past it
+  if case .dismissed = newest.state, regression.subject.isRate,
+    let own = try tx.read.latestFinding(
+      project: deploy.projectID, subject: regression.subject, settledBy: deploy.id),
+    case .dismissed = own.state,
+    !reopensSettled(
+      (own.state, own.evidence), regression: regression, sessions: evidence.after.sessions)
+  {
+    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
     return nil
   }
   switch settlement(
-    of: regression, sessions: evidence.after.sessions, newest: (newest.state, newest.evidence))
+    of: regression, sessions: evidence.after.sessions, newest: (newest.state, newest.evidence),
+    lacksTheFix: try lacksTheFix(of: newest, deploy: deploy, tx: tx))
   {
   case .openFinding:
     return try open()
   case .logRecurrence:
     try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
   case .reopen:
-    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
-    // a later dismissal holds at the rate it reopened at
-    try tx.setEvidence(found, of: newest.id)
-    try tx.move(newest.id, to: .open, by: crashcart, at: now)
+    try reopen()
   }
   return nil
 }
 
+/// Whether this deploy, in a later round, is older than the one that verified the finding's fix, and its registered
+/// commits do not hold it. A release never registered is not known to lack it, and a first round asks nothing: it
+/// judges a release just out, not one that grew on while its fix was made.
+private func lacksTheFix(of finding: StoredFinding, deploy: WatchedDeploy, tx: WriteTx) throws
+  -> Bool
+{
+  guard deploy.round.number > 1, case .verified(let verifier, _) = finding.state,
+    verifier.rawValue > deploy.id.rawValue,
+    let held = try tx.read.registeredCommits(of: deploy.releaseID),
+    let fix = try tx.read.fixCommit(of: finding.id)
+  else { return false }
+  return !held.contains(fix)
+}
+
 /// Judges each fixed finding whose commit this deploy's release holds, on this deploy's window after.
 private func judgeFixes(
-  of deploy: DueDeploy, evidence: Evidence, groups: [GroupWindowCount], now: Timestamp, tx: WriteTx
+  of deploy: WatchedDeploy, evidence: Evidence, groups: [GroupWindowCount], now: Timestamp,
+  tx: WriteTx
 ) throws -> [(FindingID, FindingState)] {
   // the build holds the fix only when its own registered commits do: a range says what changed since the previous
   // deploy, and an old build deployed after a newer one holds none of the newer one's commits
@@ -186,8 +243,11 @@ private func judgeFixes(
   for finding in try tx.read.fixedFindings(project: deploy.projectID) {
     guard case .fixed(let commit, _, _) = finding.state, held.contains(commit) else { continue }
     var groupEvents = 0
-    if case .group(let group, _) = finding.subject {
-      groupEvents = groups.first { $0.group == group }?.after ?? 0
+    if case .group(let group, let rule) = finding.subject,
+      let counted = groups.first(where: { $0.group == group })
+    {
+      // a rate is judged on the window its sessions are counted in, anything else at its first event
+      groupEvents = rule == .errorRate ? counted.after : counted.sinceVerdict
     }
     let event: FindingEvent
     switch judgeFix(

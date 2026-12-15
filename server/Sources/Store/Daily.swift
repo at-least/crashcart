@@ -60,22 +60,12 @@ extension ReadTx {
       AND json_extract(state, '$.open') IS NOT NULL
       """) ?? 0
   }
-
-  /// When each deploy still watching was made, oldest first.
-  public func watchingDeploys() throws -> [Timestamp] {
-    try db.rows(
-      """
-      SELECT at FROM deploys WHERE json_extract(verification, '$.watching') IS NOT NULL
-      ORDER BY at
-      """
-    ).map { try $0.raw("at") }
-  }
 }
 
 extension WriteTx {
-  /// Deletes reports, lines and batches that arrived before `eventsBefore` and the kept installs of the days before
-  /// its day; the counts of the minutes before `aggregatesBefore` (installs by its hour) and the tool calls of the
-  /// days before its day. A body's file is left for its day's directory to take.
+  /// Deletes reports, lines and batches that arrived before `eventsBefore` and the installs' hours, the kept installs
+  /// and the tool calls of the days before its day; the counts of the minutes before `aggregatesBefore`, which names no
+  /// install. A body's file is left for its day's directory to take.
   public func sweep(eventsBefore: Timestamp, aggregatesBefore: Timestamp) throws -> Swept {
     let reports = try db.execute("DELETE FROM reports WHERE received_at < \(eventsBefore.rawValue)")
     let lines = try db.execute("DELETE FROM lines WHERE received_at < \(eventsBefore.rawValue)")
@@ -86,8 +76,9 @@ extension WriteTx {
       try db.execute("DELETE FROM session_minutes WHERE minute < \(minute)")
       + db.execute("DELETE FROM error_minutes WHERE minute < \(minute)")
       + db.execute("DELETE FROM unsymbolicated_minutes WHERE minute < \(minute)")
-    try db.execute("DELETE FROM group_installs WHERE hour < \(aggregatesBefore.hour)")
-    try db.execute("DELETE FROM tool_days WHERE day < \(aggregatesBefore.day)")
+    // an install's id is kept `keptDays` and no longer, whatever a round still reads
+    try db.execute("DELETE FROM group_installs WHERE hour < \(eventsBefore.hour)")
+    try db.execute("DELETE FROM tool_days WHERE day < \(eventsBefore.day)")
     return Swept(reports: reports, lines: lines, batches: batches, minutes: minutes)
   }
 }

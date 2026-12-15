@@ -34,7 +34,29 @@ let group = GroupID(rawValue: 1)
 func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> FindingEvidence {
   .regression(
     Regression(subject: subject, before: 1, after: after, expected: expected),
-    deploy: DeployID(rawValue: 2), sessions: 100)
+    deploy: DeployID(rawValue: 2), sessions: 100,
+    round: Round(number: 1, from: now, installs: 4))
+}
+
+/// One regression is told once, whichever of its deploy's rounds see it: only a dismissed rate that rose over the
+/// rate it was dismissed at comes back.
+@Test func aRegressionItsDeploySettledComesBackOnlyAsADismissedRateThatRose() {
+  let dismissed = FindingState.dismissed(reason: "accepted", by: agent, at: now)
+  let fixed = FindingState.fixed(commit: commit, declaredAt: now, by: agent)
+  let cases: [(subject: FindingSubject, state: FindingState, after: Int, reopens: Bool)] = [
+    (.crashRate, dismissed, 40, true), (.crashRate, dismissed, 12, false),
+    (.crashRate, .open, 40, false), (.crashRate, fixed, 40, false),
+    (.group(id: group, rule: .errorRate), dismissed, 40, true),
+    (.group(id: group, rule: .errorRate), dismissed, 12, false),
+    (.group(id: group, rule: .newError), dismissed, 400, false),
+  ]
+  for c in cases {
+    let reopens = reopensSettled(
+      (c.state, evidence(c.subject, after: 10, expected: 2)),
+      regression: Regression(subject: c.subject, before: 0, after: c.after, expected: 1),
+      sessions: 100)
+    #expect(reopens == c.reopens, "\(c)")
+  }
 }
 
 @Test func aDismissalHoldsForItsSubject() {
@@ -145,14 +167,16 @@ func hours(_ count: Int64) -> Timestamp {
 
 /// A deploy registered at `registered` hours whose verdict at `looked` hours saw `sessions` and `unsymbolicated`.
 func decidedDeploy(
-  _ id: Int64, registered: Int64?, looked: Int64, sessions: Int, unsymbolicated: Int = 0
+  _ id: Int64, registered: Int64?, looked: Int64, sessions: Int, unsymbolicated: Int = 0,
+  round: Int = 1
 ) -> FixDeploy {
   FixDeploy(
     deploy: DeployID(rawValue: id), registeredAt: registered.map(hours),
     verification: .decided(
       verdict: .inconclusive(reason: .deadline),
       evidence: Evidence(
-        lookedAt: hours(looked), before: Exposure(sessions: 0, crashed: 0),
+        round: Round(number: round, from: hours(0), installs: 40), lookedAt: hours(looked),
+        before: Exposure(sessions: 0, crashed: 0),
         after: Exposure(sessions: sessions, crashed: 0), sessionsToDecide: 100, regressions: [],
         unsymbolicated: Unsymbolicated(errors: unsymbolicated, missing: []))))
 }
@@ -161,7 +185,7 @@ func decidedDeploy(
   let unsettled = unsettledFix(
     [
       decidedDeploy(3, registered: 2, looked: 4, sessions: 280, unsymbolicated: 2),
-      decidedDeploy(4, registered: 5, looked: 6, sessions: 60),
+      decidedDeploy(4, registered: 5, looked: 6, sessions: 60, round: 2),
       // registered after its verdict, which judged no fix, whatever its window held
       decidedDeploy(5, registered: 9, looked: 8, sessions: 280, unsymbolicated: 1),
       // its verdict came before the fix was declared
@@ -172,17 +196,17 @@ func decidedDeploy(
     ], declaredAt: hours(1))
   #expect(
     unsettled == [
-      UnsettledFix(deploy: DeployID(rawValue: 3), why: .unsymbolicated(errors: 2)),
-      UnsettledFix(deploy: DeployID(rawValue: 4), why: .tooFewSessions(60)),
-      UnsettledFix(deploy: DeployID(rawValue: 5), why: .decidedBefore),
-      UnsettledFix(deploy: DeployID(rawValue: 6), why: .decidedBefore),
+      UnsettledFix(deploy: DeployID(rawValue: 3), round: 1, why: .unsymbolicated(errors: 2)),
+      UnsettledFix(deploy: DeployID(rawValue: 4), round: 2, why: .tooFewSessions(60)),
+      UnsettledFix(deploy: DeployID(rawValue: 5), round: 1, why: .decidedBefore),
+      UnsettledFix(deploy: DeployID(rawValue: 6), round: 1, why: .decidedBefore),
     ])
   #expect(
     unsettledFixWords(unsettled, project: "shop")
       == "Deploy 3 held the commit, but its window held unsymbolicated errors, any of which may be the error it "
-      + "fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 4 held the commit, but "
+      + "fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 4 (round 2) held the commit, but "
       + "decided on too few sessions (60 of the 100 that verify a fix). Deploys 5 and 6 were registered with the "
-      + "commit after their verdicts, which judged no fix. A later deploy that holds the commit can settle it."
+      + "commit after their verdicts, which judged no fix. A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it."
   )
   #expect(
     unsettledFixWords([], project: "shop")
@@ -228,12 +252,18 @@ func week(_ group: Int64, events: Int, installs: Int) -> Ongoing {
     subject: .group(id: group, rule: .errorRate), before: 0, after: 40, expected: 1)
   let verified = FindingState.verified(byDeploy: DeployID(rawValue: 3), at: now)
   let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
-  func settled(_ state: FindingState, sessions: Int = 100) -> Settlement {
-    settlement(of: regression, sessions: sessions, newest: (state, rate))
+  func settled(
+    _ state: FindingState, sessions: Int = 100, lacksTheFix: Bool = false
+  ) -> Settlement {
+    settlement(
+      of: regression, sessions: sessions, newest: (state, rate), lacksTheFix: lacksTheFix)
   }
   #expect(settled(.open) == .logRecurrence)
   #expect(settled(.fixed(commit: commit, declaredAt: now, by: agent)) == .logRecurrence)
   #expect(settled(verified) == .openFinding)
+  #expect(
+    settled(verified, lacksTheFix: true) == .logRecurrence,
+    "a later deploy has the fix, so the rise of an older one without it is no work")
   #expect(settled(dismissed) == .reopen)
   #expect(settled(dismissed, sessions: 400) == .logRecurrence)
 }

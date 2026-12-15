@@ -32,8 +32,8 @@ extension WriteTx {
       rawValue: try held
         ?? db.insert(
           """
-          INSERT INTO releases (project_id, version, build, debug_ids)
-          VALUES (\(project.rawValue), \(version), \(build), \(try storedJSON([NamedDebugID]())))
+          INSERT INTO releases (project_id, version, build, debug_ids, installs)
+          VALUES (\(project.rawValue), \(version), \(build), \(try storedJSON([NamedDebugID]())), 0)
           """))
     try addDebugIDs(debugIDs.map { NamedDebugID($0, binary: nil) }, to: id)
     return id
@@ -49,21 +49,19 @@ extension WriteTx {
       """)
   }
 
-  /// Adds a production install of the release while it has fewer than `liveInstalls`, the rule's whole need,
-  /// answering how many distinct ones it then has; nil when the install was not added.
-  public func addInstall(_ install: String, to release: ReleaseID) throws -> Int? {
+  /// Adds a production install of the release, by its digest (`installDigest`), while it has fewer than
+  /// `maxCountedInstalls`, answering how many distinct ones it then has; nil when the install was not added.
+  public func addInstall(_ digest: Int64, to release: ReleaseID) throws -> Int? {
     let added = try db.execute(
       """
-      INSERT INTO release_installs (release_id, install_id) SELECT \(release.rawValue), \(install)
-      WHERE (SELECT COUNT(*) FROM release_installs WHERE release_id = \(release.rawValue)) < \(liveInstalls)
+      INSERT INTO release_installs (release_id, install) SELECT \(release.rawValue), \(digest)
+      WHERE (SELECT installs FROM releases WHERE id = \(release.rawValue)) < \(maxCountedInstalls)
       ON CONFLICT DO NOTHING
       """)
     guard added > 0 else { return nil }
-    return try db.value(
-      """
-      SELECT COUNT(*) FROM release_installs WHERE release_id = \(release.rawValue)
-      """)
-      ?? 0
+    try db.execute(
+      "UPDATE releases SET installs = installs + 1 WHERE id = \(release.rawValue)")
+    return try read.installs(of: release)
   }
 
   /// Makes the release a deploy at `now`, after the project's latest deploy.
@@ -78,9 +76,9 @@ extension WriteTx {
       """)?.raw("id")
     let id = try db.insert(
       """
-      INSERT INTO deploys (release_id, at, previous_id, range, verification)
+      INSERT INTO deploys (release_id, at, previous_id, range, round_from, verification, earlier_verdicts)
       VALUES (\(release.rawValue), \(now.rawValue), \(previous?.rawValue), \(try storedJSON(range)),
-      \(try storedJSON(verification)))
+      \(now.rawValue), \(try storedJSON(verification)), \(try storedJSON([EarlierVerdict]())))
       """)
     return DeployID(rawValue: id)
   }
@@ -124,6 +122,15 @@ extension WriteTx {
 }
 
 extension ReadTx {
+  /// The release's distinct production installs, counted to `maxCountedInstalls`.
+  public func installs(of release: ReleaseID) throws -> Int {
+    guard
+      let installs: Int = try db.value(
+        "SELECT installs FROM releases WHERE id = \(release.rawValue)")
+    else { throw StoreError.noRelease(release) }
+    return installs
+  }
+
   /// The binaries a launch of the release listed as the app's own, nil when none of its launches has.
   public func appBinaries(of release: ReleaseID) throws -> [String]? {
     try db.value("SELECT app_binaries FROM releases WHERE id = \(release.rawValue)").map {

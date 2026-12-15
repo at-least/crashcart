@@ -285,11 +285,11 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
 
 **info**: what was stored and decided.
 - `ingest: stored` (`project`, `batch`, `lines`, `reports`, `duplicate_reports`, `unreadable`, `session`, `deploy`
-  when the batch made one), `ingest: already stored`, `symbols: stored`, `releases: registered`.
+  when the batch made one, `round_of` the deploy whose next round it began), `ingest: already stored`, `symbols: stored`, `releases: registered`.
 - `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
-- `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions`,
+- `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `round`, `installs`, `verdict`, `before_sessions`,
   `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
@@ -337,19 +337,24 @@ SELECT r.version, r.build, sum(s.sessions), sum(s.crashed), datetime(min(s.minut
 FROM session_minutes s JOIN releases r ON r.id = s.release_id WHERE s.project_id = ? GROUP BY r.id;
 ```
 
-4. Why a release is no deploy yet (it needs three production installs):
+4. Why a release is no deploy yet (it needs three production installs), or has no later round (server/SPEC.md section
+   6.4 says the installs one begins at, from those of the last verdict):
 
 ```sql
-SELECT r.version, r.build, count(*) FROM release_installs i JOIN releases r ON r.id = i.release_id GROUP BY r.id;
+SELECT r.version, r.build, r.installs,
+  json_extract(d.verification,'$.decided.evidence.round.installs') AS installs_at_the_last_verdict
+FROM releases r LEFT JOIN deploys d ON d.release_id = r.id;
 ```
 
 5. Why a deploy got its verdict, or when its next look is, and its commit range (`verification` holds
-   `decided.verdict` and `decided.evidence`: before, after, regressions, sessionsToDecide, unsymbolicated); the
+   `decided.verdict` and `decided.evidence`: round, before, after, regressions, sessionsToDecide, unsymbolicated, and
+   `earlier_verdicts` those of the rounds before); the
    journal's `verdict` line says the same:
 
 ```sql
 SELECT d.id, r.version, r.build, datetime(d.at/1000000,'unixepoch'), d.previous_id, d.range,
-  datetime(json_extract(d.verification,'$.watching.nextLookAt')/1000000,'unixepoch') AS next_look, d.verification
+  datetime(json_extract(d.verification,'$.watching.nextLookAt')/1000000,'unixepoch') AS next_look,
+  datetime(d.round_from/1000000,'unixepoch') AS round_from, d.verification, d.earlier_verdicts
 FROM deploys d JOIN releases r ON r.id = d.release_id WHERE r.project_id = ? ORDER BY d.id;
 ```
 

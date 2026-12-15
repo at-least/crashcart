@@ -92,7 +92,7 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
     } else {
       why = .decidedBefore
     }
-    return UnsettledFix(deploy: held.deploy, why: why)
+    return UnsettledFix(deploy: held.deploy, round: evidence.round.number, why: why)
   }
 }
 

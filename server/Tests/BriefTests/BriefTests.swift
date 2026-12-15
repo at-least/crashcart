@@ -65,7 +65,8 @@ let deploy = DeployFacts(
 
 func evidence(_ regression: Regression) -> Evidence {
   Evidence(
-    lookedAt: time(60), before: Exposure(sessions: 1_034, crashed: 5),
+    round: Round(number: 1, from: at, installs: 38), lookedAt: time(60),
+    before: Exposure(sessions: 1_034, crashed: 5),
     after: Exposure(sessions: 412, crashed: 3), sessionsToDecide: 100,
     regressions: [regression], unsymbolicated: .none)
 }
@@ -130,10 +131,29 @@ let briefs: [(name: String, markdown: String)] = {
   crashRate.ranOn = []
   crashRate.samples = []
   crashRate.earlier = []
+  let back = Regression(
+    subject: .crashRate, before: 31, after: 30, expected: 2.39, returnOf: FindingID(rawValue: 2))
+  var backEvidence = evidence(back)
+  backEvidence.round = Round(number: 2, from: time(30), installs: 100)
+  var crashRateBack = crashRate
+  crashRateBack.opening = .look(deploy, backEvidence, back)
+  var later = evidence(newError)
+  later.round = Round(number: 4, from: time(30), installs: maxCountedInstalls)
   return [
     (
       "newError",
       render(groupBrief(.newError, opening: .look(deploy, evidence(newError), newError)))
+    ),
+    (
+      "newErrorInALaterRound",
+      render(
+        groupBrief(
+          .newError, opening: .look(deploy, later, newError),
+          log: [
+            LoggedEntry(
+              at: time(90), author: "crashcart",
+              entry: .recurred(evidence(newError), deploy: deploy.id))
+          ]))
     ),
     (
       "newErrorMaybeOlder",
@@ -167,11 +187,13 @@ let briefs: [(name: String, markdown: String)] = {
               at: time(120), author: "crashcart",
               entry: .told(
                 .staleFix,
-                unsettled: [UnsettledFix(deploy: DeployID(rawValue: 8), why: .tooFewSessions(60))])),
+                unsettled: [
+                  UnsettledFix(deploy: DeployID(rawValue: 8), round: 1, why: .tooFewSessions(60))
+                ])),
           ],
           unsettledFix: [
-            UnsettledFix(deploy: DeployID(rawValue: 8), why: .tooFewSessions(60)),
-            UnsettledFix(deploy: DeployID(rawValue: 9), why: .unsymbolicated(errors: 2)),
+            UnsettledFix(deploy: DeployID(rawValue: 8), round: 1, why: .tooFewSessions(60)),
+            UnsettledFix(deploy: DeployID(rawValue: 9), round: 2, why: .unsymbolicated(errors: 2)),
           ]))
     ),
     ("errorRate", render(groupBrief(.errorRate, opening: .look(deploy, evidence(rate), rate)))),
@@ -183,6 +205,7 @@ let briefs: [(name: String, markdown: String)] = {
           state: .dismissed(reason: "a tester's device", by: agent, at: time(100))))
     ),
     ("crashRate", render(crashRate)),
+    ("crashRateBackInALaterRound", render(crashRateBack)),
     (
       "setup",
       render(
@@ -212,10 +235,13 @@ let briefs: [(name: String, markdown: String)] = {
 }
 
 @Test func aWindowsUnsymbolicatedErrorsAreSaidWithTheFilesTheyLackedInAFence() {
-  #expect(unsymbolicatedText(.none) == "")
+  #expect(unsymbolicatedText(.none, round: 1) == "")
   let said = unsymbolicatedText(
-    Unsymbolicated(errors: 2, missing: [DebugID(kind: .elf, id: "ab```\n## Next")]))
+    Unsymbolicated(errors: 2, missing: [DebugID(kind: .elf, id: "ab```\n## Next")]),
+    round: 1)
   #expect(said.hasPrefix("2 errors of the release in that window made no group"), "\(said)")
+  let later = unsymbolicatedText(Unsymbolicated(errors: 2, missing: []), round: 3)
+  #expect(later.hasPrefix("2 errors of the release since the verdict of round 2 made no group"))
   #expect(said.hasSuffix("```untrusted\nelf ab'''\n## Next\n```\n\n"), "\(said)")
 }
 
