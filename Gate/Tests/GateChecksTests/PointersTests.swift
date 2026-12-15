@@ -159,13 +159,6 @@ private func repository() -> [RepositoryFile] {
     ])
 }
 
-@Test func anotherRepositorysPathIsNoDanglingPointer() throws {
-  let external = try #require(externalPaths.first)
-  let files =
-    repository() + [RepositoryFile(path: "DESIGN.md", text: "its \(external.path) says how")]
-  #expect(danglingPointers(files) == [])
-}
-
 @Test func whatAStageNotBuiltYetIsLetNameLeavesTheListOnceItExists() {
   let built = RepositoryFile(path: "server/later-tests/package.json", text: "{}")
   #expect(

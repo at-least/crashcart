@@ -1298,12 +1298,12 @@ What the server or an SDK needs is taken in this order:
     `aFixtureThatNamesAnAccountIsRefused`, `aBuildFileThatNamesSentryIsRefused`, `aDecisionTargetRunsNoProgram`,
     `aDecisionTargetCallsNoService`, `theServerTakesOnlyThePackagesItsBuildOrderLists`; and the repository as it
     is passes each when the gate runs.
-21. **The switch.** Depends on 1-20.
+21. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-20.
     - Before it: what told the Go server by a check-in that a scheduled job had run, a database's dump first, is told
-      by something else.
-    - The Swift server replaces the Go server on the box with an empty database, by RUNBOOK.md's steps, on the
-      owner's word to deploy; the two never run side by side.
-      CI and agents take new keys and tokens, and apps send only `SendBatch` from their next build.
+      by something else, since a backup that silently stops is the one loss nobody would notice once check-ins go.
+    - The server starts on an empty database, by RUNBOOK.md's steps, on the owner's word to deploy; the two never run
+      side by side. CI and agents take new keys and tokens, apps send only `SendBatch` from their next build, and
+      their release steps send `version=` and `build=` as two parameters.
     - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
       installed for years: GenerateAPI calls OneRPC's `release`, as a step of `gate generate` that tagging the SDK runs, and the
       API.released.txt it writes into sdk/swift/Schema/v1 is committed; and

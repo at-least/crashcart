@@ -5,12 +5,6 @@ let pointerRoots = [
   ".githooks",
 ]
 
-/// Paths that read as a pointer into this repository and are another's.
-let externalPaths: [(path: String, whose: String)] = [
-  ("deploy/README", "another repository"),
-  ("scripts/crashcart-release.sh", "another repository"),
-]
-
 /// A path or a test server/SPEC.md names of a stage not built yet.
 typealias Unbuilt = (pointer: String, stage: String)
 
@@ -53,7 +47,6 @@ func danglingPointers(_ files: [RepositoryFile], unbuilt: [Unbuilt]) -> [Finding
   var met: Set<String> = []
   func refuse(_ file: RepositoryFile, _ line: Int, _ pointer: String, _ kind: String, _ fix: String)
   {
-    if externalPaths.contains(where: { $0.path == pointer }) { return }
     if unbuilt.contains(where: { $0.pointer == pointer }) {
       met.insert(pointer)
       return

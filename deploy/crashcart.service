@@ -1,13 +1,13 @@
+# The unit as RUNBOOK.md installs it: the user, the settings file and the binary are its examples. A server whose own
+# differ changes no line here: it sets them in a drop-in, /etc/systemd/system/crashcart.service.d/<any name>.conf
+# (RUNBOOK.md, Install step 3), which crashcart-admin reads too
 [Unit]
 Description=crashcart
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=60
 StartLimitBurst=5
-OnFailure=notify-failure@%n.service
 
-# notify-failure@ is the box's own unit, not in this repository;
-# without it a failure reaches only the journal
 [Service]
 # serve sends READY=1 once it listens and WATCHDOG=1 each second, after the tick's passes: a pass that does not
 # return stops the feeding, and the journal's `serve: pass running long` line names it

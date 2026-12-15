@@ -1,13 +1,16 @@
 # Runbook
 
-For agents operating crashcart's deployments. The server is server/'s, built from server/SPEC.md;
-What is checked from here is in deploy/, scripts/ and Gate; what lives on
-a box or in another repository is marked *unchecked from here* and must be verified there before relying on it.
+For agents operating a crashcart server. The server is server/'s, built from server/SPEC.md. What is checked from here
+is in deploy/, scripts/ and Gate; what lives on the box alone is marked *unchecked from here* and must be verified there
+before relying on it.
 
-## Deployments
+## The deployment
 
-- **The box**: Debian 13, systemd, Caddy in front, SQLite and the bodies' files in
-  /var/lib/crashcart. No Docker: crashcart is one binary in /opt/crashcart/bin; its unit is deploy/crashcart.service.
+- **The box** is the one machine crashcart runs on: Debian 13, systemd, Caddy in front, SQLite and the bodies' files in
+  /var/lib/crashcart. No Docker: crashcart is one binary; its unit is deploy/crashcart.service.
+- The names here are examples: the box is crashcart.example.com, the service's user `crashcart`, the binary
+  /opt/crashcart/bin/crashcart and the settings file /etc/crashcart/crashcart.env. A box with others puts its own in
+  their place in every command here, and tells the unit of them in a drop-in (Install step 3).
 
 ```
 Caddy :443 ─► crashcart 127.0.0.1:9003 ─┬─► SQLite /var/lib/crashcart/crashcart.db
@@ -21,7 +24,7 @@ Caddy :443 ─► crashcart 127.0.0.1:9003 ─┬─► SQLite /var/lib/crashcar
 
 ### 1. What the box needs
 
-From the checkout on lab:
+From the checkout the binary is built in:
 
 ```
 ssh root@crashcart.example.com apt install $(debian/section.sh run server)
@@ -31,9 +34,17 @@ debian/packages.txt says why each package is there: the run section is what the 
 check holds the binary to it), the server section what this runbook's commands use. Swift's runtime is inside the
 binary.
 
-### 2. The binary (built in the checkout, on lab, where the gate runs)
+On the box, as root, once: the service's user, and the folders of the binary and the settings.
 
-Lab is Debian 13 as the box is: the binary takes the builder's glibc, so it is built on no other system.
+```
+useradd --system --user-group --home-dir /var/lib/crashcart --no-create-home --shell /usr/sbin/nologin crashcart
+install -d /opt/crashcart/bin
+install -d -m 0700 /etc/crashcart
+```
+
+### 2. The binary (built in a checkout on a Debian 13 machine, where the gate runs)
+
+The builder is Debian 13 as the box is: the binary takes the builder's glibc, so it is built on no other system.
 
 ```
 gate test --all
@@ -47,8 +58,8 @@ ssh root@crashcart.example.com 'chown crashcart:crashcart /opt/crashcart/bin/cra
   `crashcart version` is not the checkout's commit.
 - Copy to `.new` and move it into place: Linux refuses to write a running executable, and scp fails with
   `dest open …: Failure`.
-- bin/crashcart-linux-amd64.unstripped is the same build with its symbols: keep it on lab, to name the addresses
-  of a crash of that version.
+- bin/crashcart-linux-amd64.unstripped is the same build with its symbols: keep it on the builder, to name
+  the addresses of a crash of that version.
 
 ### 3. The unit
 
@@ -58,8 +69,28 @@ scp deploy/crashcart-admin root@crashcart.example.com:/usr/local/sbin/
 ssh root@crashcart.example.com systemctl daemon-reload
 ```
 
-Copy crashcart.service again with any upgrade that changes it, then `systemctl daemon-reload`. The unit refers to
-`notify-failure@`, the box's own unit (*unchecked from here*); without it a failure reaches only the journal.
+Copy both again with any upgrade that changes them, then `systemctl daemon-reload`.
+
+A box whose user, settings file or binary is another, or that wants more of systemd, says so in a drop-in, never in a
+changed copy of the unit: an upgrade's copy would take the change away. It is
+/etc/systemd/system/crashcart.service.d/<any name>.conf, there before the unit is copied, and the lines that are empty
+take the unit's own value away (without them systemd reads both settings files, and refuses a second `ExecStart=`):
+
+```
+[Unit]
+OnFailure=<a unit of the box's own that tells someone; without one a failure reaches only the journal>
+
+[Service]
+User=<user>
+Group=<group>
+EnvironmentFile=
+EnvironmentFile=<settings file>
+ExecStart=
+ExecStart=<binary> serve
+```
+
+`crashcart-admin` takes the user, the settings file and the binary from the unit as systemd has it, so they are written
+in the drop-in alone. `systemctl cat crashcart` prints the unit with its drop-ins.
 
 ### 4. Settings: /etc/crashcart/crashcart.env (root, 0600)
 
@@ -113,12 +144,12 @@ hyphens, 64 at most.
 ```
 crashcart-admin project create ios                    # each prints its ingest key, the SDK's start call and CI's two curl calls
 crashcart-admin project create android
-crashcart-admin token create mac-deploy --scope ci    # the iOS release step
+crashcart-admin token create ios-ci --scope ci        # the iOS release step
 crashcart-admin token create android-ci --scope ci    # the Android release step
 crashcart-admin token create claude                   # agents: CRASHCART_TOKEN, and MCP
 ```
 
-Each token is shown once: keep it in the secrets' folder. Revoking a shipped app's ingest key stops every installed
+Each token is shown once: keep it where the CI and the agents read theirs. Revoking a shipped app's ingest key stops every installed
 build that carries it.
 
 A binary the app ships that has no symbol file and never will (a vendor's library shipped stripped) is declared
@@ -190,7 +221,7 @@ cp /opt/crashcart/bin/crashcart /root/crashcart-$v.bin
   keeps writing; the CLI's `.backup` starts over each time another connection writes, which ingest does all the time.
 - Going back needs no copy of blobs/: a body is written under a new key and never changed, so a file the restored
   database does not name is swept with its day.
-- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 4): until then an
+- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 10, stage 21): until then an
   upgrade that changes it starts on a new database: the old file moved away, then `crashcart-admin init`. After the
   switch the first schema change brings version 2 and the step that upgrades a database to it, not written yet. A
   binary refuses a database of a version it does not know, so going back needs both the database copy and the old
@@ -276,9 +307,9 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
 **notice**: a client or a person was refused.
 - `ingest: refused` (`path`, `status`, `code`, `detail`, and `project` once the key named one): a batch refused. A
   400 is a batch the SDK then drops for good; a 429's first of a second is written, the rest of that second are not.
-- `ingest: old format refused` (`answered`, at most one line a second): installed builds of the Go server's SDK
-  (before `SendBatch`) are sending to `/v1/batches`; each is answered 400 so the build drops the batch and stops. Expected for
-  months after the switch, and nothing to fix on the box.
+- `ingest: old format refused` (`answered`, at most one line a second): installed builds of an SDK from
+  before `SendBatch` are sending to `/v1/batches`; each is answered 400 so the build drops the batch and stops. Expected
+  for months after an app moved to `SendBatch`, and nothing to fix on the box.
 - `api: refused` (`method`, `path`, `status`, `code`, `detail`, `token` once read, `project` when the request named
   one): an agent's or CI's call refused. A release step's missing part that was sent and refused is one of these
   lines; with none, it was never sent.
