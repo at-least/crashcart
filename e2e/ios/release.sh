@@ -6,12 +6,13 @@ set -euo pipefail
 app=${1:?usage: release.sh <App.app> <App.app.dSYM> <project>}
 dsym=${2:?usage: release.sh <App.app> <App.app.dSYM> <project>}
 project=${3:?usage: release.sh <App.app> <App.app.dSYM> <project>}
-auth="Authorization: Bearer $CRASHCART_TOKEN"
+url=${CRASHCART_URL:?release.sh: CRASHCART_URL is the crashcart server}
+auth="Authorization: Bearer ${CRASHCART_TOKEN:?release.sh: CRASHCART_TOKEN is a ci token}"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Info.plist")
 build=$(plutil -extract CFBundleVersion raw "$app/Info.plist")
 for dwarf in "$dsym"/Contents/Resources/DWARF/*; do
-  curl --fail-with-body -sS -H "$auth" --data-binary "@$dwarf" "$CRASHCART_URL/api/v1/symbols?project=$project"
+  curl --fail-with-body -sS -H "$auth" --data-binary "@$dwarf" "$url/api/v1/symbols?project=$project"
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$CRASHCART_URL/api/v1/releases?project=$project&version=$version&build=$build"
+    "$url/api/v1/releases?project=$project&version=$version&build=$build"

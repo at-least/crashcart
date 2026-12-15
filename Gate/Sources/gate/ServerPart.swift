@@ -5,8 +5,8 @@ import OneGate
 /// alone takes about 10 (measured on lab, Swift 6.4.3).
 private let native = ["--build-system", "native"]
 
-/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard: ShellCheck (on lab
-/// alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
+/// The Swift server's part, on lab (swift.org's toolchain) or the mini, past OneGate's standard: ShellCheck over
+/// server/testdata's scripts (on lab alone, whose packages hold it), the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
 /// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
 /// Store.write refused. Its test steps: the server's tests and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
@@ -19,7 +19,7 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     }
   }
   #if os(Linux)
-    try steps.check("shellcheck") { try shellCheck() }
+    try steps.check("shellcheck") { try shellCheckTestdata() }
   #endif
   try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
   // gate built Gate's products, RunGateChecks among them, before its own tests
@@ -47,14 +47,12 @@ private func productsFolder(of package: String) throws -> String {
   try answer(["swift", "build", "--package-path", package, "--show-bin-path"] + native)
 }
 
-/// ShellCheck over every shell script but the vendored gradlew, named *.sh or not.
-private func shellCheck() throws {
-  let named = try answer(["git", "ls-files", "*.sh"])
-  let begun = try answer(["git", "grep", "-lE", #"^#!.*[/ ](ba)?sh( |$)"#, "--", ":!*/gradlew"])
-  let scripts = Set((named + "\n" + begun).split(separator: "\n").map(String.init)).sorted()
-  for wanted in ["scripts/release-build.sh", "deploy/crashcart-admin"]
-  where !scripts.contains(wanted) {
-    throw Refused("ShellCheck would not read \(wanted), a shell script: git lists \(scripts)")
+/// ShellCheck over the scripts that record server/testdata's answers: OneGate's standard reads no testdata folder.
+private func shellCheckTestdata() throws {
+  let scripts = try answer(["git", "ls-files", "server/testdata/*.sh"])
+    .split(separator: "\n").map(String.init)
+  guard !scripts.isEmpty else {
+    throw Refused("git lists no script in server/testdata: delete this check, which reads none")
   }
   try run(["shellcheck", "-x", "-P", "SCRIPTDIR"] + scripts)
 }

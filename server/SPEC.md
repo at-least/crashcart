@@ -956,9 +956,9 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
   after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
   native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
-  10). Before Gate's tests, OneGate's standard: the layout by swift-format and, on lab, ktfmt, every Swift target's
+  10). Before Gate's tests, OneGate's standard: the layout by swift-format, shfmt and, on lab, ktfmt, the shell scripts by shellcheck, every Swift target's
   settings, and no configuration of the repository's own. Its logic is Swift, which a compiler checks, where a shell
-  script would run on past a mistake. The server's part: ShellCheck over every script but the vendored gradlew (lab alone), the checks of section 7 (Gate,
+  script would run on past a mistake. The server's part: ShellCheck over server/testdata's scripts, which the standard leaves out (lab alone), the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10). Then the SDK's

@@ -12,4 +12,5 @@ built="$(CRASHCART_VERSION=$version swift build "${flags[@]}" --show-bin-path)/c
 mkdir -p bin
 cp "$built" bin/crashcart-linux-amd64.unstripped
 strip -o bin/crashcart-linux-amd64 "$built"
-echo "release-build: bin/crashcart-linux-amd64 is $version, $(($(stat -c %s bin/crashcart-linux-amd64) / 1000000)) MB stripped"
+bytes=$(stat -c %s bin/crashcart-linux-amd64)
+echo "release-build: bin/crashcart-linux-amd64 is $version, $((bytes / 1000000)) MB stripped"

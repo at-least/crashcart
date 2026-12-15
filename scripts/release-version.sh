@@ -4,5 +4,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(git rev-parse --short HEAD)
-[[ -z "$(git status --porcelain -- server sdk/swift)" ]] || version+=-dirty
+changed=$(git status --porcelain -- server sdk/swift)
+[[ -z "$changed" ]] || version+=-dirty
 echo "$version"

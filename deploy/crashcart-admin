@@ -2,5 +2,6 @@
 # run as root on the box: the CLI with the service's settings and user
 # (RUNBOOK.md, step 6)
 # The state directory as the unit has it, so `init` finds /var/lib/crashcart before the service's first start.
+set -eu
 exec systemd-run --pipe --wait --quiet -p EnvironmentFile=/etc/crashcart/crashcart.env -p User=crashcart \
   -p StateDirectory=crashcart -p StateDirectoryMode=0750 /opt/crashcart/bin/crashcart "$@"

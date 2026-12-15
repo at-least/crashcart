@@ -9,16 +9,17 @@ apk=${1:?$usage}
 mapping=${2:?$usage}
 libs=${3:?$usage}
 project=${4:?$usage}
-auth="Authorization: Bearer $CRASHCART_TOKEN"
+url=${CRASHCART_URL:?release.sh: CRASHCART_URL is the crashcart server}
+auth="Authorization: Bearer ${CRASHCART_TOKEN:?release.sh: CRASHCART_TOKEN is a ci token}"
 tools="${ANDROID_HOME:?release.sh: ANDROID_HOME is the Android SDK}/build-tools"
 aapt2="$(find "$tools" -mindepth 2 -maxdepth 2 -name aapt2 | sort -V | tail -n 1)"
 package=$("$aapt2" dump badging "$apk" | head -n 1)
 version=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" <<<"$package")
 build=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" <<<"$package")
-curl --fail-with-body -sS -H "$auth" --data-binary "@$mapping" "$CRASHCART_URL/api/v1/symbols?project=$project"
+curl --fail-with-body -sS -H "$auth" --data-binary "@$mapping" "$url/api/v1/symbols?project=$project"
 find "$libs" -name '*.so' -print0 | while IFS= read -r -d '' lib; do
-  curl --fail-with-body -sS -H "$auth" --data-binary "@$lib" "$CRASHCART_URL/api/v1/symbols?project=$project"
+  curl --fail-with-body -sS -H "$auth" --data-binary "@$lib" "$url/api/v1/symbols?project=$project"
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$CRASHCART_URL/api/v1/releases?project=$project&version=$version&build=$build"
+    "$url/api/v1/releases?project=$project&version=$version&build=$build"
