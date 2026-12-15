@@ -11,7 +11,14 @@ import crashcart.sdk.api.LogSeverity
 import crashcart.sdk.api.Platform
 import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
+import java.io.File
 import kotlin.time.Instant
+
+/**
+ * The names in a folder a test wrote: one that is missing fails, where an empty list would pass for
+ * it.
+ */
+internal fun File.names(): List<String> = checkNotNull(list()) { "$this is no folder" }.toList()
 
 /** An exit record with the fields a test names, the rest zero. */
 internal fun exitOf(

@@ -143,9 +143,11 @@ private func readExpected() throws -> [ExpectedTest] {
     case .failure(.notMangledName):
       s = t.input
     case .failure(let error):
-      #expect(
-        exception || t.input == t.expect,
-        "demangle-expected:\(t.line): \(t.input) failed: \(error), want \(t.expect)")
+      if !exception {
+        #expect(
+          t.input == t.expect,
+          "demangle-expected:\(t.line): \(t.input) failed: \(error), want \(t.expect)")
+      }
       continue
     }
     if exception {
@@ -266,9 +268,9 @@ private func readLLVMCaseInputs() throws -> [String] {
     let want = String(line[arrow.upperBound...])
     compared += 1
     let got = (try? demangle(name, includingReturnType: false)) ?? name
-    #expect(
-      got == want || (got.contains("<") && want.hasSuffix(" " + got)),
-      "\(name)\n got: \(got)\nwant: \(want)")
+    // c++filt prints a template function's return type before it
+    let differsByReturnType = got.contains("<") && want.hasSuffix(" " + got)
+    if !differsByReturnType { #expect(got == want, "\(name)") }
   }
   try #require(
     compared > 0, "c++filt.txt holds no answer: run server/testdata/debuginfo/record-cxxfilt.sh")

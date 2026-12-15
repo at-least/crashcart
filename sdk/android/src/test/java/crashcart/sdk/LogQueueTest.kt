@@ -190,7 +190,7 @@ class LogQueueTest {
         file.setWritable(false)
         writeAtomically(file, "new".toByteArray())
         assertEquals("new", file.readText())
-        assertEquals("no temporary file is left", listOf("install_id"), dir.list()!!.toList())
+        assertEquals("no temporary file is left", listOf("install_id"), dir.names())
     }
 
     /**
@@ -208,7 +208,7 @@ class LogQueueTest {
         LogQueue(dir, Long.MAX_VALUE).open(launch("219"), nowMs = now)
         assertEquals(
             listOf("crash-7.tmp"),
-            dir.list()!!.filter { it.endsWith(".tmp") },
+            dir.names().filter { it.endsWith(".tmp") },
         )
     }
 

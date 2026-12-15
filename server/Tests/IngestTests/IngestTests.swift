@@ -237,8 +237,9 @@ extension API.SendBatch.Input {
   #expect(throws: IngestRefusal.timeOutOfRange(parameter: "logs[1].at", date: at(past))) {
     try plan(batch)
   }
-  batch.logs[1].at = Date(timeIntervalSince1970: 1e300)
-  #expect(throws: IngestRefusal.timeOutOfRange(parameter: "logs[1].at", date: batch.logs[1].at!)) {
+  let farthest = Date(timeIntervalSince1970: 1e300)
+  batch.logs[1].at = farthest
+  #expect(throws: IngestRefusal.timeOutOfRange(parameter: "logs[1].at", date: farthest)) {
     try plan(batch)
   }
   var android = androidBatch()

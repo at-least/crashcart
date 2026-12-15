@@ -11,7 +11,7 @@ import OneGate
         #if os(macOS)
           return [serverPart, swiftSDKPart]
         #else
-          return [serverPart, kotlinSDKPart]
+          return [serverPart, kotlinSDKPart(environment: ProcessInfo.processInfo.environment)]
         #endif
       },
       commands: [

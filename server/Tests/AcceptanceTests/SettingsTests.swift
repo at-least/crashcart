@@ -198,8 +198,9 @@ import Testing
       let run = try await server.run(command, environment: ["DATABASE_PATH=\(wrong)"])
       #expect(run.end == .exited(2), "\(command): \(run.stderr)")
       #expect(
-        run.stderr.contains("DATABASE_PATH is \(wrong), where no database is")
-          && run.stderr.contains("crashcart init"), "\(command): \(run.stderr)")
+        run.stderr.contains("DATABASE_PATH is \(wrong), where no database is"),
+        "\(command): \(run.stderr)")
+      #expect(run.stderr.contains("crashcart init"), "\(command): \(run.stderr)")
       #expect(!files.fileExists(atPath: wrong), "\(command) made \(wrong)")
     }
     let wrongBlobs = folder.appending(path: "blbos").path

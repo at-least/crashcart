@@ -77,106 +77,104 @@ func anAndroidAppsCrashesAreBriefedWithTheirFrames() async throws {
   guard let androidHome else { return }
   // the machine has one emulator and one install of the e2e app: two runs at once read each other's crashes
   try await withMachineLock("emulator", holder: checkout.path) {
-    try await crashTheAppOnTheEmulator(androidHome: androidHome)
-  }
-}
-
-private func crashTheAppOnTheEmulator(androidHome: String) async throws {
-  let adb = "\(androidHome)/platform-tools/adb"
-  let app = checkout.appending(path: "e2e/android")
-  guard
-    let serial = try command(["./emulator.sh"], in: app).split(separator: "\n").last.map(
-      String.init)
-  else { throw HarnessError(description: "e2e/android/emulator.sh printed no serial") }
-  let abi = try command([adb, "-s", serial, "shell", "getprop", "ro.product.cpu.abi"])
-    .trimmingCharacters(in: .whitespacesAndNewlines)
-  try command(["./gradlew", "-q", "-Pabi=\(abi)", "assembleRelease"], in: app)
-  let apk = app.appending(path: "app/build/outputs/apk/release/app-release.apk")
-  try await withFolder { folder in
-    let agent = try await withServer(in: folder) { server in
-      let key = try await createProject(server, "android")
-      let ci = try await createToken(server, "release-step", scope: "ci")
-      let agent = try await createToken(server, "daily-agent")
-      // the baseline: 0.9, registered with the commits before this one, deployed by four installs
-      let earlier = try command(["git", "rev-list", "--max-count=1000", "HEAD~1"])
-      let registered = try await server.send(
-        .post, "/api/v1/releases?project=android&version=0.9&build=0.9",
-        headers: [(name: "Authorization", value: "Bearer \(ci)")], body: Data(earlier.utf8))
-      #expect(registered.status == 200)
-      try await launches(server, key: key, version: "0.9", count: 4)
-      try command(
-        [
-          "e2e/android/release.sh", apk.path,
-          "e2e/android/app/build/outputs/mapping/release/mapping.txt",
-          "e2e/android/app/build/intermediates/merged_native_libs/release", "android",
-        ],
-        environment: ["CRASHCART_URL": server.url.absoluteString, "CRASHCART_TOKEN": ci])
-      // two installs of 1.0 (1) besides the emulator's, which deploys it
-      for _ in 0..<2 {
-        let start = try makeBatch(start: true, version: "1.0", build: "1")
-        #expect(try await sendBatch(server, key: key, start).status == 200)
-      }
-
-      // a new install: Android forgets an uninstalled app's exit records, so the run reads this build's alone
-      _ = try outcome([adb, "-s", serial, "uninstall", package])
-      try command([adb, "-s", serial, "install", apk.path])
-      // launchesSeen reads this run's lines alone
-      try command([adb, "-s", serial, "logcat", "-c"])
-      guard let serverPort = server.url.port else {
-        throw HarnessError(description: "the harness server's URL \(server.url) names no port")
-      }
-      let port = "tcp:\(serverPort)"
-      try command([adb, "-s", serial, "reverse", port, port])
-      defer {
-        // the app goes first: a connection to a removed reverse aborts adb's server
-        _ = try? outcome([adb, "-s", serial, "shell", "am", "force-stop", package])
-        _ = try? outcome([adb, "-s", serial, "reverse", "--remove", port])
-      }
-      func launch(_ extra: [String] = []) throws {
+    let adb = "\(androidHome)/platform-tools/adb"
+    let app = checkout.appending(path: "e2e/android")
+    guard
+      let serial = try command(["./emulator.sh"], in: app).split(separator: "\n").last.map(
+        String.init)
+    else { throw HarnessError(description: "e2e/android/emulator.sh printed no serial") }
+    let abi = try command([adb, "-s", serial, "shell", "getprop", "ro.product.cpu.abi"])
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    try command(["./gradlew", "-q", "-Pabi=\(abi)", "assembleRelease"], in: app)
+    let apk = app.appending(path: "app/build/outputs/apk/release/app-release.apk")
+    try await withFolder { folder in
+      let agent = try await withServer(in: folder) { server in
+        let key = try await createProject(server, "android")
+        let ci = try await createToken(server, "release-step", scope: "ci")
+        let agent = try await createToken(server, "daily-agent")
+        // the baseline: 0.9, registered with the commits before this one, deployed by four installs
+        let earlier = try command(["git", "rev-list", "--max-count=1000", "HEAD~1"])
+        let registered = try await server.send(
+          .post, "/api/v1/releases?project=android&version=0.9&build=0.9",
+          headers: [(name: "Authorization", value: "Bearer \(ci)")], body: Data(earlier.utf8))
+        #expect(registered.status == 200)
+        try await launches(server, key: key, version: "0.9", count: 4)
         try command(
           [
-            adb, "-s", serial, "shell", "am", "start", "-W", "-S", "-n", "\(package)/.MainActivity",
-            "--es", "crashcart", "http://127.0.0.1:\(serverPort)", "--es", "key", key,
-          ] + extra)
+            "e2e/android/release.sh", apk.path,
+            "e2e/android/app/build/outputs/mapping/release/mapping.txt",
+            "e2e/android/app/build/intermediates/merged_native_libs/release", "android",
+          ],
+          environment: ["CRASHCART_URL": server.url.absoluteString, "CRASHCART_TOKEN": ci])
+        // two installs of 1.0 (1) besides the emulator's, which deploys it
+        for _ in 0..<2 {
+          let start = try makeBatch(start: true, version: "1.0", build: "1")
+          #expect(try await sendBatch(server, key: key, start).status == 200)
+        }
+
+        // a new install: Android forgets an uninstalled app's exit records, so the run reads this build's alone
+        _ = try outcome([adb, "-s", serial, "uninstall", package])
+        try command([adb, "-s", serial, "install", apk.path])
+        // launchesSeen reads this run's lines alone
+        try command([adb, "-s", serial, "logcat", "-c"])
+        guard let serverPort = server.url.port else {
+          throw HarnessError(description: "the harness server's URL \(server.url) names no port")
+        }
+        let port = "tcp:\(serverPort)"
+        try command([adb, "-s", serial, "reverse", port, port])
+        defer {
+          // the app goes first: a connection to a removed reverse aborts adb's server
+          _ = try? outcome([adb, "-s", serial, "shell", "am", "force-stop", package])
+          _ = try? outcome([adb, "-s", serial, "reverse", "--remove", port])
+        }
+        func launch(_ extra: [String] = []) throws {
+          try command(
+            [
+              adb, "-s", serial, "shell", "am", "start", "-W", "-S", "-n",
+              "\(package)/.MainActivity",
+              "--es", "crashcart", "http://127.0.0.1:\(serverPort)", "--es", "key", key,
+            ] + extra)
+        }
+        for (crashes, crash) in zip(1..., ["jvm", "native"]) {
+          try launch(["--es", "crash", crash])
+          try await waitForTheCrash(adb: adb, serial: serial, crashes)
+        }
+        // this launch reads the two deaths from Android and sends them at once
+        try launch()
+        do {
+          try await waitForGroups(server, token: agent, 2)
+        } catch let error as HarnessError {
+          throw HarnessError(
+            description:
+              "\(error.description)\n\(try launchesSeen(server, adb: adb, serial: serial))")
+        }
+        // each of the app's three launches sent its start item, the two that crashed too: with the baseline's four
+        // sessions and 1.0's two, nine, two of them crashed
+        let counted = try await sessions(server, token: agent, "android")
+        let seen = counted == (9, 2) ? "" : try launchesSeen(server, adb: adb, serial: serial)
+        #expect(counted == (9, 2), "\(seen)")
+        return agent
       }
-      for (crashes, crash) in zip(1..., ["jvm", "native"]) {
-        try launch(["--es", "crash", crash])
-        try await waitForTheCrash(adb: adb, serial: serial, crashes)
+      // an hour after the deploy: its look opens a new_error of each crash
+      try await withServer(in: folder, clockOffsetSeconds: hourSeconds + 60) { server in
+        try await waitForTheStartPasses(server)
+        let rows = try await work(server, token: agent)
+        let gaps = rows.filter { $0.kind == "setup" }
+        let findings = rows.filter { $0.kind == "finding" }
+        let rules = findings.map { $0.rule ?? "" }
+        #expect(gaps.isEmpty, "a setup gap is left: \(rows)")
+        #expect(rules == ["newError", "newError"], "\(rows)")
+        var briefs = ""
+        for finding in findings {
+          briefs += try await brief(server, token: agent, finding.id)
+        }
+        // CartLoader.load, which R8 renamed and inlined, retraced by the uploaded mapping
+        #expect(
+          briefs.contains("app.crashcart.e2e.CartLoader.load (CartLoader.java:8)"), "\(briefs)")
+        // the native frame named by the library's DWARF
+        #expect(briefs.contains("write_through_null"), "\(briefs)")
+        #expect(briefs.contains("crasher.c:"), "\(briefs)")
       }
-      // this launch reads the two deaths from Android and sends them at once
-      try launch()
-      do {
-        try await waitForGroups(server, token: agent, 2)
-      } catch let error as HarnessError {
-        throw HarnessError(
-          description:
-            "\(error.description)\n\(try launchesSeen(server, adb: adb, serial: serial))")
-      }
-      // each of the app's three launches sent its start item, the two that crashed too: with the baseline's four
-      // sessions and 1.0's two, nine, two of them crashed
-      let counted = try await sessions(server, token: agent, "android")
-      let seen = counted == (9, 2) ? "" : try launchesSeen(server, adb: adb, serial: serial)
-      #expect(counted == (9, 2), "\(seen)")
-      return agent
-    }
-    // an hour after the deploy: its look opens a new_error of each crash
-    try await withServer(in: folder, clockOffsetSeconds: hourSeconds + 60) { server in
-      try await waitForTheStartPasses(server)
-      let rows = try await work(server, token: agent)
-      let gaps = rows.filter { $0.kind == "setup" }
-      let findings = rows.filter { $0.kind == "finding" }
-      let rules = findings.map { $0.rule ?? "" }
-      #expect(gaps.isEmpty, "a setup gap is left: \(rows)")
-      #expect(rules == ["newError", "newError"], "\(rows)")
-      var briefs = ""
-      for finding in findings {
-        briefs += try await brief(server, token: agent, finding.id)
-      }
-      // CartLoader.load, which R8 renamed and inlined, retraced by the uploaded mapping
-      #expect(briefs.contains("app.crashcart.e2e.CartLoader.load (CartLoader.java:8)"), "\(briefs)")
-      // the native frame named by the library's DWARF
-      #expect(briefs.contains("write_through_null"), "\(briefs)")
-      #expect(briefs.contains("crasher.c:"), "\(briefs)")
     }
   }
 }

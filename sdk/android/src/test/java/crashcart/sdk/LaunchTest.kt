@@ -115,8 +115,8 @@ class LaunchTest {
             Crashcart.otherProcessHandler(dir, true, { 5001 }, { nowMs }) { _, e -> passedOn = e }
         val crash = IllegalStateException("the remote service broke")
         other.uncaughtException(Thread.currentThread(), crash)
-        assertTrue(passedOn === crash)
-        assertEquals(listOf("crash-5001"), dir.list().orEmpty().filter { it.startsWith("crash-") })
+        assertTrue("the crash reached the handler before", passedOn === crash)
+        assertEquals(listOf("crash-5001"), dir.names().filter { it.startsWith("crash-") })
 
         val next = launch()
         next.start()

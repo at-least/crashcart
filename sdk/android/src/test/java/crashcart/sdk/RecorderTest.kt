@@ -392,7 +392,7 @@ class RecorderTest {
         // in
         // the Swift SDK's words, an exit record a payload
         plantBatch(3, lines = 1, bytes = limit + 1, letter = 'c')
-        val planted = dir.listFiles { file -> file.name.endsWith(".batch") }!!.single()
+        val planted = File(dir, dir.names().single { it.endsWith(".batch") })
         planted.renameTo(File(dir, planted.name.replace("-1-0-0-", "-1-1-1-")))
         recorder.start()
         recorder.tickNow()
@@ -430,7 +430,7 @@ class RecorderTest {
             ),
             sent.map { it.messages() },
         )
-        assertEquals(emptyList<File>(), dir.listFiles { f -> f.name.endsWith(".batch") }!!.toList())
+        assertEquals(emptyList<String>(), dir.names().filter { it.endsWith(".batch") })
     }
 
     /** While crashcart takes them, every batch is sent, whatever they come to together. */
@@ -672,7 +672,7 @@ class RecorderTest {
         assertEquals(
             "the stack its record took is gone; the one whose record has not come waits for it",
             listOf("crash-4999"),
-            dir.list()!!.filter { it.startsWith("crash-") },
+            dir.names().filter { it.startsWith("crash-") },
         )
 
         // Android writes a record a moment after the process dies: the launch after this one reads
@@ -697,7 +697,7 @@ class RecorderTest {
         nextDay.start()
         nextDay.reportExits { emptyList() }
         nextDay.tickNow()
-        assertEquals(emptyList<String>(), dir.list()!!.filter { it.startsWith("crash-") })
+        assertEquals(emptyList<String>(), dir.names().filter { it.startsWith("crash-") })
     }
 
     /**

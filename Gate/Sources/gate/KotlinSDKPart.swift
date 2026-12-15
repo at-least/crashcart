@@ -7,31 +7,35 @@
   /// The Kotlin SDK's part, on lab (the Android SDK at $ANDROID_HOME), past OneGate's standard (ktfmt): detekt by
   /// OneGate's configuration, its program reading the sources (the SDK is a library an app takes as source), the
   /// compiler with OneGate's warnings as errors (its Gradle init script), and the SDK's unit tests.
-  let kotlinSDKPart = Part("kotlin-sdk") { (steps) throws(PartStopped) in
-    try steps.check("detekt") {
-      let detekt = try Detekt()
-      try detekt.refuseWhatItReports(reading: "\(sdk)/src")
-      try aPlantedPrintlnIsReported(by: detekt)
-    }
-    try steps.check("compile") { try run(gradle(["-q", "compileDebugUnitTestSources"]), in: sdk) }
-    try steps.step("unit", reads: ["sdk/android"]) {
-      let declared = try kotlinFiles(in: "\(sdk)/src/test").reduce(0) {
-        $0 + kotlinTestsDeclared(in: try String(contentsOfFile: $1, encoding: .utf8))
+  func kotlinSDKPart(environment: [String: String]) -> Part {
+    Part("kotlin-sdk") { (steps) throws(PartStopped) in
+      try steps.check("detekt") {
+        let detekt = try Detekt(environment: environment)
+        try detekt.refuseWhatItReports(reading: "\(sdk)/src")
+        try aPlantedPrintlnIsReported(by: detekt)
       }
-      let (end, output) = try attempt(gradle(["-q", "testDebugUnitTest"]), in: sdk)
-      let results = "\(sdk)/build/test-results/testDebugUnitTest"
-      let reports = try (FileManager.default.contentsOfDirectory(atPath: results))
-        .filter { $0.hasSuffix(".xml") }
-        .map { try String(contentsOfFile: "\(results)/\($0)", encoding: .utf8) }
-      try refuseKotlinTestsOtherThan(declared, end: end, output: output, reports: reports)
+      try steps.check("compile") {
+        try run(gradle(["-q", "compileDebugUnitTestSources"]), in: sdk)
+      }
+      try steps.step("unit", reads: ["sdk/android"]) {
+        let declared = try kotlinFiles(in: "\(sdk)/src/test").reduce(0) {
+          $0 + kotlinTestsDeclared(in: try String(contentsOfFile: $1, encoding: .utf8))
+        }
+        let (end, output) = try attempt(gradle(["-q", "testDebugUnitTest"]), in: sdk)
+        let results = "\(sdk)/build/test-results/testDebugUnitTest"
+        let reports = try (FileManager.default.contentsOfDirectory(atPath: results))
+          .filter { $0.hasSuffix(".xml") }
+          .map { try String(contentsOfFile: "\(results)/\($0)", encoding: .utf8) }
+        try refuseKotlinTestsOtherThan(declared, end: end, output: output, reports: reports)
+      }
     }
   }
 
   /// The folder the gate's jars are kept in, each fetched once at its pinned version and checked against its sha256:
   /// nothing of them is in the repository or in the SDK's build.gradle, which an app's build reads, so detekt runs from
   /// its jar and not its Gradle plugin.
-  private func jars() -> String {
-    let caches = ProcessInfo.processInfo.environment["XDG_CACHE_HOME"].flatMap {
+  private func jars(environment: [String: String]) -> String {
+    let caches = environment["XDG_CACHE_HOME"].flatMap {
       $0.isEmpty ? nil : $0
     }
     return (caches ?? NSHomeDirectory() + "/.cache") + "/crashcart-gate"
@@ -50,7 +54,7 @@
     private let classpath: String
     private let jdk: String
 
-    init() throws {
+    init(environment: [String: String]) throws {
       // the build's Kotlin, whose standard library detekt resolves calls against: AGP 9 compiles with its own, the
       // version settings.gradle gives the serialization plugin, which must match it
       let kotlin = "2.2.10"
@@ -80,7 +84,7 @@
       guard let compileSDK = gradle.firstMatch(of: /(?m)^ *compileSdk *= *(\d+) *$/)?.1 else {
         throw Refused("no compileSdk in \(sdk)/build.gradle")
       }
-      guard let android = ProcessInfo.processInfo.environment["ANDROID_HOME"], !android.isEmpty
+      guard let android = environment["ANDROID_HOME"], !android.isEmpty
       else {
         throw Refused("ANDROID_HOME is not set: it is the Android SDK's folder")
       }
@@ -103,7 +107,7 @@
       ]
       classpath = try
         (["\(android)/platforms/android-\(compileSDK).0/android.jar"]
-        + libraries.map { try $0.fetched(into: jars()) })
+        + libraries.map { try $0.fetched(into: jars(environment: environment)) })
         .joined(separator: ":")
       // the JDK java runs from: its bin/java's folder's folder
       jdk =

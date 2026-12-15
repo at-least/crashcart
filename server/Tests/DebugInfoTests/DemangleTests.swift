@@ -17,7 +17,8 @@ import Testing
     let want = String(line[arrow.upperBound...])
     compared += 1
     let got = demangleFunction(name, language: .unknown) ?? name
-    #expect(got == want || (got.contains("<") && want.hasSuffix(" " + got)), "\(name)")
+    let differsByReturnType = got.contains("<") && want.hasSuffix(" " + got)
+    if !differsByReturnType { #expect(got == want, "\(name)") }
   }
   #expect(compared > 0, "testdata/c++filt.txt holds no answer: run testdata/record-cxxfilt.sh")
 }

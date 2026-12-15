@@ -19,7 +19,7 @@ class CrashcartTest {
         val second = Crashcart.storedInstallId(File(dir, "crashcart"))
         assertEquals(first.id, second.id)
         assertEquals(listOf(false, false), listOf(first.replaced, second.replaced))
-        assertEquals(listOf("install_id"), File(dir, "crashcart").list()!!.toList())
+        assertEquals(listOf("install_id"), File(dir, "crashcart").names())
     }
 
     /**
