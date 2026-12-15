@@ -22,7 +22,6 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     try steps.check("shellcheck") { try shellCheckTestdata() }
   #endif
   try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
-  // gate built Gate's products, RunGateChecks among them, before its own tests
   try steps.check("checks") { try runGateChecks() }
   var products = ""
   try steps.check("build") {
@@ -67,6 +66,8 @@ private func shellCheckTestdata() throws {
 
 private func runGateChecks() throws {
   let manifest = try answer(["swift", "package", "--package-path", "server", "dump-package"])
+  // only the gate's own tests build it otherwise, and those are skipped where they have passed for Gate/ as it is
+  try run(["swift", "build", "--package-path", "Gate", "--product", "RunGateChecks"] + native)
   let checks = try productsFolder(of: "Gate") + "/RunGateChecks"
   try inFolder { folder in
     let input = "\(folder)/manifest.json"
