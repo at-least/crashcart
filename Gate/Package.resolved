@@ -1,5 +1,5 @@
 {
-  "originHash" : "2460abb29fc0d0d2d835b5a6cc39e803b9adbb80a9aa72c295733ea32a322caf",
+  "originHash" : "3e0c6f569598baa0bfd14a5d45e68adb88a77dda10922e1e4df603bfafdae0e2",
   "pins" : [
     {
       "identity" : "onegate",
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/at-least/OneRPC.git",
       "state" : {
-        "revision" : "95e40a4c49f9ca55008ace79af3671d394a16a56",
-        "version" : "0.20.1"
+        "revision" : "2c08fbfeddd8f13e78dc2496e7692eceb91b2fad",
+        "version" : "0.21.0"
       }
     },
     {

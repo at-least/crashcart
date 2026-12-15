@@ -208,6 +208,23 @@ internal fun interface OneRPCSignedInTransport {
     public suspend fun send(request: OneRPCRequest): OneRPCResponse
 }
 
+/**
+ * Why a body does not fit the schema. Neither part quotes a value of the body, which may be a
+ * secret.
+ */
+internal data class OneRPCMisfit(
+    /**
+     * The field, by the body's JSON keys: note.tags[1]. Null when it is the body itself, and when
+     * no field is known, as of a body that is not JSON.
+     */
+    public val place: String?,
+    /** What is wrong there, with no place in it: missing. */
+    public val problem: String,
+) {
+    /** note.origin.app: missing, or with no place, the body: not JSON of what goes there. */
+    override fun toString(): String = "${place ?: "the body"}: $problem"
+}
+
 /** What a method's client function throws, besides what send threw. */
 internal sealed class OneRPCCallException(message: String) : Exception(message)
 
@@ -232,21 +249,24 @@ internal class OneRPCRefused(
 
 /**
  * The body is not JSON of what its status says it holds: a 200's the method's output, another's the
- * error body. [place] is where reading stopped, by the body's JSON keys: note.tags[1], or the body
- * itself, and [expected] what goes there, where it is a time. Whatever its status, a 200 too, the
- * method is not known to have run: a proxy may have answered for the server. The message quotes
- * nothing of the body, which may hold a token.
+ * error body, and [why] says where. Whatever its status, a 200 too, the method is not known to have
+ * run: a proxy may have answered for the server. The message quotes nothing of the body, which may
+ * hold a token.
  */
 internal class OneRPCUnreadableAnswer(
     public val method: String,
     public val response: OneRPCResponse,
-    public val place: String,
-    public val expected: String? = null,
-) :
-    OneRPCCallException(
-        "$method's answer of status ${response.status} is not read at $place" +
-            expected?.let { ": $it" }.orEmpty(),
-    )
+    public val why: OneRPCMisfit,
+) : OneRPCCallException("$method's answer of status ${response.status} is not read: $why") {
+    // these two go with 0.22.0
+    @Deprecated("Write why.place.", ReplaceWith("why.place"), DeprecationLevel.ERROR)
+    public val place: String?
+        get() = why.place
+
+    @Deprecated("Write why.problem.", ReplaceWith("why.problem"), DeprecationLevel.ERROR)
+    public val expected: String
+        get() = why.problem
+}
 
 private val oneRPCErrorBodySerializer = serializer<OneRPCErrorBody>()
 
@@ -265,16 +285,27 @@ private fun <T> read(response: OneRPCResponse, method: String, serializer: KSeri
     try {
         OneRPCJson.decodeFromString(serializer, response.body)
     } catch (e: IllegalArgumentException) {
-        val expected = ONERPC_NOT_A_TIME.takeIf { e.message.orEmpty().startsWith(it) }
-        throw OneRPCUnreadableAnswer(method, response, place(e, serializer), expected)
+        throw OneRPCUnreadableAnswer(method, response, misfit(e, serializer))
     }
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+private fun misfit(e: IllegalArgumentException, serializer: KSerializer<*>): OneRPCMisfit {
+    val problem =
+        when {
+            e is kotlinx.serialization.MissingFieldException -> "missing"
+            e.message.orEmpty().startsWith(ONERPC_NOT_A_TIME) -> ONERPC_NOT_A_TIME
+            // the decoder tells the rest apart in its message alone, which quotes the body
+            else -> "not JSON of what goes there"
+        }
+    return OneRPCMisfit(place(e, serializer), problem)
+}
 
 /**
  * The decoder's message quotes the body, so it is no cause, and of the path in it only the schema's
  * own names and the indices are taken: a value can hold a text that looks like a path.
  */
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-private fun place(e: IllegalArgumentException, serializer: KSerializer<*>): String {
+private fun place(e: IllegalArgumentException, serializer: KSerializer<*>): String? {
     var rest =
         e.message.orEmpty().substringBefore("\nJSON input:").substringAfterLast("at path: $", "")
     var type = serializer.descriptor
@@ -293,7 +324,7 @@ private fun place(e: IllegalArgumentException, serializer: KSerializer<*>): Stri
     // the path of a missing key is its holder's
     val missing = (e as? kotlinx.serialization.MissingFieldException)?.missingFields?.firstOrNull()
     if (missing != null) place += ".$missing"
-    return place.removePrefix(".").ifEmpty { "the body" }
+    return place.removePrefix(".").ifEmpty { null }
 }
 
 private fun <I> body(input: I, method: String, serializer: KSerializer<I>): String =
