@@ -1,0 +1,160 @@
+https://github.com/at-least/crashcart/actions/runs/49751240453
+-- Linux
+server: tests-on-linux failed after 95s: all it printed: /home/runner/.cache/onegate/failures/crashcart-2026-12-16-082124-46EC.txt
+-- its last lines
+_serverPackageDiscoveredTests all-discovered-tests.swift
+[2699/2714] Compiling crashcart_serverPackageDiscoveredTests KeepTests.swift
+[2700/2714] Compiling crashcart_serverPackageDiscoveredTests ReportsTests.swift
+[2701/2714] Compiling crashcart_serverPackageDiscoveredTests RetraceTests.swift
+[2702/2714] Compiling crashcart_serverPackageDiscoveredTests SetupTests.swift
+[2703/2714] Compiling crashcart_serverPackageDiscoveredTests StoreTests.swift
+[2704/2714] Compiling crashcart_serverPackageDiscoveredTests FindingsTests.swift
+[2705/2714] Compiling crashcart_serverPackageDiscoveredTests GroupingTests.swift
+[2706/2714] Compiling crashcart_serverPackageDiscoveredTests HarnessTests.swift
+[2707/2714] Compiling crashcart_serverPackageDiscoveredTests IngestTests.swift
+[2708/2714] Compiling crashcart_serverPackageDiscoveredTests JournalTests.swift
+[2709/2715] /home/runner/work/crashcart/crashcart/server/.build/x86_64-unknown-linux-gnu/debug/crashcart-serverPackageTests.derived/runner.swift
+[2710/2715] Write sources
+[2711/2717] Wrapping AST for crashcart-serverPackageDiscoveredTests for debugging
+[2713/2717] Compiling crashcart_serverPackageTests runner.swift
+[2714/2717] Emitting module crashcart_serverPackageTests
+[2715/2718] Wrapping AST for crashcart-serverPackageTests for debugging
+[2716/2718] Write Objects.LinkFileList
+[2717/2718] Linking crashcart-serverPackageTests.xctest
+Build complete! (204.22s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+server: build passed (204s)
+server: await-in-store-write passed (0s)
+server: tests-on-linux failed after 95s: all it printed: /home/runner/.cache/onegate/failures/crashcart-2026-12-16-082124-46EC.txt
+(1028 of the 1039 lines printed are left out, 0 of them marked as a failure's)
+✘ Test anAndroidAppsCrashesAreBriefedWithTheirFrames() recorded an issue at AndroidEndToEndTests.swift:78:4: Caught error: ./emulator.sh: exited(1)
+
+✘ Test anAndroidAppsCrashesAreBriefedWithTheirFrames() failed after 91.978 seconds with 1 issue.
+↳ /// A release build of the e2e app, as an app ships one (the SDK, R8, an NDK library), run on the emulator: its
+↳ /// release step uploads the mapping and the library and registers the release; it crashes in Java and in native code
+↳ /// and is launched again, which sends Android's records of the two deaths. With a baseline deploy before it and two
+↳ /// other installs, its release deploys, and the look an hour later opens a new_error of each crash, whose brief names
+↳ /// the frames the mapping retraced and the library's DWARF named; the project has no setup gap.
+✘ Test run with 418 tests in 0 suites failed after 92.096 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - crashcart-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 168, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 18, GroupingTests 13, HarnessTests 5, IngestTests 17, JournalTests 3, KeepTests 3, ReportsTests 11, RetraceTests 11, SetupTests 4, StoreTests 32, SwiftDemangleTests 19, Symbolic
+server: tests-on-macos not run here, as it is left to macOS
+ReaderFuzz: 2602 inputs, seed 1797409284: none aborted, hung or grew past its bounds
+server: fuzz passed (11s)
+kotlin-sdk: detekt passed (22s)
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.7.1-bin.zip
+..............10%..............20%...............30%..............40%...............50%..............60%...............70%..............80%..............90%...............100%
+kotlin-sdk: compile passed (51s)
+kotlin-sdk: unit passed (5s)
+kotlin-sdk: passed detekt compile unit
+swift-sdk: not run here, as it is left to macOS
+gate: failed at server/tests-on-linux
+-- macOS
+server: tests-on-macos failed after 809s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-083747-2EE8.txt
+-- its last lines
+rdict(_:) recorded an issue with 1 argument c → (crash: "grouped", growthAtDay: 20, lookAfterDays: 11, state: "open") at RoundTests.swift:422:3: Expectation failed: states == ["fixed", c.state]
+↳ states == ["fixed", c.state] → false
+↳   states → [Optional("fixed"), Optional("fixed")]
+↳   ["fixed", c.state] → [Optional("fixed"), Optional("open")]
+✘ Test aFixIsJudgedByWhatCameSinceTheLastVerdict(_:) with 3 test cases failed after 117.171 seconds with 2 issues.
+↳ /// 3.0 is registered only after its first verdict, so its second round judges the fix: on what came between the two,
+↳ /// which the sweep holds for as long as the round watches, and by an error of then that made no group.
+✔ Test aDismissedRateIsToldNoSecondTimePastANewerDeploysFinding() passed after 138.956 seconds.
+✔ Test anEscalatedFindingIsLeftAsItIsByItsDeploysNextRound() passed after 118.669 seconds.
+✔ Test aDismissedRateMeetsItsDeploysNextRound(_:) with 2 test cases passed after 117.662 seconds.
+✔ Test aReturnIsToldThoughItsDeployLoggedARiseBeforeItVerifiedTheFix() passed after 119.713 seconds.
+✔ Test aRateDismissedAgainHoldsAtTheRateItReopenedAt() passed after 145.473 seconds.
+✔ Test anOlderDeploysRoundOpensNothingOfWhatALaterOneFixed() passed after 141.549 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 316.799 seconds.
+✘ Test run with 420 tests in 0 suites failed after 343.086 seconds with 3 issues.
+Note: Some test targets reported failures:
+  - crashcart-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 170, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 18, GroupingTests 13, HarnessTests 5, IngestTests 17, JournalTests 3, KeepTests 3, ReportsTests 11, RetraceTests 11, SetupTests 4, StoreTests 32, SwiftDemangleTests 19, Symbolic
+the tests started and not ended: aReturnInAnOlderDeployStillWatchingOpensNothing()
+ReaderFuzz: 1146 inputs, seed 1797410284: none aborted, hung or grew past its bounds
+server: fuzz passed (37s)
+kotlin-sdk: not run here, as it is left to Linux
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 95]
+[Planning deferred tasks]
+[25 / 42]
+[26 / 43] CrashcartWire
+[30 / 80]
+[34 / 80]
+[36 / 80]
+[38 / 80]
+[41 / 80]
+[43 / 80]
+[44 / 80]
+[45 / 80]
+[48 / 80]
+[49 / 80]
+[50 / 80]
+[52 / 80]
+[54 / 80]
+[57 / 80]
+[58 / 80]
+[59 / 80]
+[60 / 80]
+[63 / 80] CrashcartWire
+[70 / 81]
+[72 / 90]
+[73 / 90]
+[75 / 90]
+[78 / 90] CrashcartSDK
+[79 / 90] CrashcartSDK
+[85 / 90] CrashcartWire
+[87 / 90] CrashcartSDK
+Build complete! (24.84 sec)
+swift-sdk: root-build passed (27s)
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 211]
+[Planning deferred tasks]
+[31 / 84] CrashcartSDKTests-product
+[42 / 84]
+[43 / 85] CrashcartWire
+[47 / 122]
+[52 / 122]
+[53 / 122]
+[55 / 122]
+[60 / 122]
+[61 / 122]
+[62 / 122]
+[65 / 122]
+[66 / 122]
+[68 / 122]
+[69 / 122]
+[71 / 122]
+[74 / 122]
+[75 / 122]
+[76 / 122]
+[77 / 122]
+[80 / 122] CrashcartWire
+[87 / 123]
+[89 / 125] CrashcartWireServer
+[96 / 126]
+[98 / 135]
+[99 / 135]
+[101 / 135]
+[103 / 135] CrashcartSDK
+[104 / 135] CrashcartSDK
+[106 / 135] CrashcartSDK
+[114 / 135] CrashcartSDKTests-product
+[119 / 135] CrashcartSDK
+[125 / 136] CrashcartSDKTests-product
+[126 / 142]
+[127 / 142]
+[131 / 142] CrashcartSDKTests-product
+[132 / 142] CrashcartSDKTests-product
+[136 / 142] CrashcartSDKTests-product
+[138 / 142] CrashcartSDKTests-product
+[140 / 142] CrashcartSDKTests-product
+Build complete! (27.54 sec)
+swift-sdk: build passed (41s)
+swift-sdk: unit passed (8s)
+swift-sdk: passed root-build build unit
+gate: failed at server/tests-on-macos
