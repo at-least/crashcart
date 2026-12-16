@@ -169,7 +169,7 @@ private func settle(
   case .reopen:
     try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
     // a later dismissal holds at the rate it reopened at
-    try tx.setEvidence(found, of: newest.id)
+    try tx.standFor(found, finding: newest.id)
     try tx.move(newest.id, to: .open, by: crashcart, at: now)
   }
   return nil

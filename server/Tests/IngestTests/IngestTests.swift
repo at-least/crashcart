@@ -317,3 +317,12 @@ extension API.SendBatch.Input {
   #expect(tally.count(at: 12) == 3)
   #expect(tally.count(at: 13) == 1)
 }
+
+/// `release_installs` is never swept, so it keeps this and not the install's id: it names no install, and one install's
+/// digests of two releases show nothing in common. Another formula would also count every install again and deploy a
+/// release twice.
+@Test func anInstallIsKeptAsADigestThatNamesNoInstall() {
+  let install = "5d1c9e0a-3b2f-4c8d-9e7a-1f2b3c4d5e6f"
+  #expect(installDigest(install, of: ReleaseID(rawValue: 7)) == 2_133_360_979_135_540_053)
+  #expect(installDigest(install, of: ReleaseID(rawValue: 8)) != 2_133_360_979_135_540_053)
+}

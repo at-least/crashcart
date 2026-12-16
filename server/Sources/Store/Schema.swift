@@ -50,8 +50,8 @@ let schema: [SQL] = [
   """
   CREATE TABLE "release_installs" (
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
-    "install_id" TEXT NOT NULL,
-    PRIMARY KEY ("release_id", "install_id")
+    "install" INTEGER NOT NULL,
+    PRIMARY KEY ("release_id", "install")
   )
   """,
   """

@@ -142,11 +142,13 @@ extension WriteTx {
     try log(.moved(state), on: finding, by: author, at: now)
   }
 
-  /// The regression a finding now stands for: a dismissed rate's reopening, which a later dismissal holds at.
-  public func setEvidence(_ evidence: FindingEvidence, of finding: FindingID) throws {
+  /// The regression a finding now stands for, with its subject: a dismissed finding reopened by a rate, which a later
+  /// dismissal holds at, and which a fix's judgment and error_returned read as error_rate's.
+  public func standFor(_ evidence: FindingEvidence, finding: FindingID) throws {
     try db.execute(
       """
-      UPDATE findings SET evidence = \(try storedJSON(evidence)) WHERE id = \(finding.rawValue)
+      UPDATE findings SET evidence = \(try storedJSON(evidence)),
+      subject = \(try storedJSON(evidence.subject)) WHERE id = \(finding.rawValue)
       """)
   }
 

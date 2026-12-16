@@ -49,12 +49,13 @@ extension WriteTx {
       """)
   }
 
-  /// Adds a production install of the release while it has fewer than `liveInstalls`, the rule's whole need,
-  /// answering how many distinct ones it then has; nil when the install was not added.
-  public func addInstall(_ install: String, to release: ReleaseID) throws -> Int? {
+  /// Adds a production install of the release, by its digest (`installDigest`), while it has fewer than
+  /// `liveInstalls`, the rule's whole need, answering how many distinct ones it then has; nil when the install was
+  /// not added.
+  public func addInstall(_ digest: Int64, to release: ReleaseID) throws -> Int? {
     let added = try db.execute(
       """
-      INSERT INTO release_installs (release_id, install_id) SELECT \(release.rawValue), \(install)
+      INSERT INTO release_installs (release_id, install) SELECT \(release.rawValue), \(digest)
       WHERE (SELECT COUNT(*) FROM release_installs WHERE release_id = \(release.rawValue)) < \(liveInstalls)
       ON CONFLICT DO NOTHING
       """)

@@ -48,8 +48,10 @@ public enum AfterDismissal: Equatable, Sendable {
   case openAnew
 }
 
-/// A group's dismissal holds for its group; a dismissed error_rate reopens only above the rate it was dismissed at,
-/// scaled by sessions; a crash rate's opens anew.
+/// A group's dismissal holds for its group's errors, new or returned; a group dismissed for its errors (new_error,
+/// error_returned, untracked) reopens when its rate rises, as the dismissal accepted the level it had then and a rise
+/// is news; a dismissed error_rate reopens only above the rate it was dismissed at, scaled by sessions; a crash rate's
+/// opens anew.
 public func afterDismissal(of dismissed: FindingEvidence, regression: Regression, sessions: Int)
   -> AfterDismissal
 {
@@ -62,11 +64,15 @@ public func afterDismissal(of dismissed: FindingEvidence, regression: Regression
       let expected = Double(found.after) / Double(max(foundSessions, 1)) * Double(sessions)
       return rose(regression.after, expected: expected) ? .reopen : .note
     case .group:
-      return .note
+      return isRateRise(regression) ? .reopen : .note
     }
   case .untracked:
-    return .note
+    return isRateRise(regression) ? .reopen : .note
   }
+}
+
+private func isRateRise(_ regression: Regression) -> Bool {
+  if case .group(_, .errorRate) = regression.subject { true } else { false }
 }
 
 /// What a verdict's regression does with the newest finding of its subject.
@@ -74,7 +80,8 @@ public enum Settlement: Equatable, Sendable {
   case openFinding
   /// It logs `recurred` on that finding.
   case logRecurrence
-  /// It logs `recurred` on that dismissed finding, which reopens standing for the new rate.
+  /// It logs `recurred` on that dismissed finding, which reopens standing for the new rate: an error_rate finding of
+  /// its group from then on.
   case reopen
 }
 

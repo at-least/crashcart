@@ -130,9 +130,11 @@ the switch, so version 1 is edited in place until then. Every command closes the
   System libraries are never the app's: a report names a dozen beside its own, and no upload can answer them.
   `app_binaries JSON NULL` is the binaries a production launch of the release listed (`platform.ios.appBinaries`), recorded
   once: a diagnostic of the release is grouped by them whichever build's launch sends it.
-- `release_installs(release_id, install_id)`: a release's first `LiveInstalls` production installs, the rule's whole
+- `release_installs(release_id, install)`: a release's first `LiveInstalls` production installs, the rule's whole
   need, so it holds at most three rows a release and is never swept (it has no time to sweep by, and a third install
-  added again after a sweep would deploy a release twice).
+  added again after a sweep would deploy a release twice). `install` is the first 8 bytes of the SHA-256 of the
+  release's id and the install's, as an integer (`installDigest`): it tells a new install from one seen before, names
+  no install and links none across releases, so it may be kept past `keptDays`, as it must be.
 - `deploys(id, release_id, at, previous_id NULL, range JSON, verification JSON)`, where `range` is
   `known([CommitSHA])` or `unknown(reason)` and `verification` is `watching(nextLookAt)` or `decided(Verdict,
   Evidence)`.
@@ -716,12 +718,16 @@ swept with the rest at 30 days, and a release keeps its first three installs.
   or whose recurrence it logged is left as it is by its later looks, and its fix judged at the verdict logs no second
   `recurred`.
 - A dismissal holds for the same subject: a group's recurrence logs `recurred` on it (a typed entry, not words); a
-  dismissed `error_rate` reopens only when its count `rose` over the dismissed rate scaled by sessions (the same test
-  as every rate: at least twice it and unlikely by chance, not merely above it); a crash rate's opens anew. One pure
-  function, `settlement`, decides what a regression does with the newest finding of its subject.
+  group dismissed for its errors (`new_error`, `error_returned`, `untracked`) reopens when a verdict finds its rate
+  risen (`error_rate`'s test), as the dismissal accepted the level the group had then and a rise is news, and nearly
+  every group has such a finding once the daily pass has run; a dismissed `error_rate` reopens only when its count
+  `rose` over the dismissed rate scaled by sessions (the same test as every rate: at least twice it and unlikely by
+  chance, not merely above it); a crash rate's opens anew. One pure function, `settlement`, decides what a regression
+  does with the newest finding of its subject.
 - `escalate` asks a person once per reason and leaves the work list; any move (a fix, a closing, a recurrence that
   reopens it) ends it. A verified or dismissed finding is not escalated.
-- A dismissed error_rate that reopens above its rate stands for the rate it reopened at, which a later dismissal holds.
+- A dismissed finding a rate reopens stands for the rate it reopened at, an `error_rate` finding of its group from then
+  on (its evidence and subject both), which a later dismissal holds and a fix is judged by.
 - `untracked`: once a day, a group that no finding ever named, with an event in the last week (`untrackedWeek`), and
   with no event in a release whose deploy, no baseline, still watches (that verdict judges it, with the deploy's
   commits as suspects, and would open a second finding of the group; a baseline's verdict opens nothing, so its
@@ -1168,6 +1174,7 @@ What the server or an SDK needs is taken in this order:
     work verbs and the setup item. Depends on 13. Tests: `theWorkListIsWhatAnAgentCanStart`,
     `aFixIsVerifiedOnlyByADeployThatHoldsIt`, `aRecurrenceInTheFixsWindowReopensIt`,
     `aVerifiedErrorThatComesBackIsErrorReturned`, `aDismissedRateReopensOnlyAboveItsRate`,
+    `aDismissedUntrackedGroupReopensWhenItsRateRises`, `anInstallIsKeptAsADigestThatNamesNoInstall`,
     `aFixOfADeployedCommitIsRefused`, `aMissingSymbolFileIsAGapFromTheFirstBatch`, `theSetupItemRefusesEveryVerb`,
     `aVerbsTextPastItsLimitIsRefusedInWordsByTheCLIAndMCP`,
     `aSymbolFileArrivingLateSplitsNoGroupAndItsWindowVerifiesNoFix`,

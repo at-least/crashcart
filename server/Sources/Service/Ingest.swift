@@ -56,7 +56,8 @@ extension Service {
       if plan.startsSession {
         try tx.countSession(project: project, release: release, at: now)
       }
-      if plan.counts, let installs = try tx.addInstall(plan.installID, to: release),
+      if plan.counts,
+        let installs = try tx.addInstall(installDigest(plan.installID, of: release), to: release),
         installs == liveInstalls
       {
         let deploy = try tx.insertDeploy(

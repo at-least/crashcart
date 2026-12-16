@@ -332,6 +332,35 @@ func rateRelease(
   try await rateRelease(server, credentials, version, g)
 }
 
+/// G crashes once in 1.0, the baseline, and the daily pass opens its untracked finding, 1, which an agent dismisses as
+/// rare; 2.0 is quiet, and 3.0 crashes in G thirty times in 100 sessions: the rise reopens 1.
+@Test func aDismissedUntrackedGroupReopensWhenItsRateRises() async throws {
+  let credentials = Credentials()
+  var seen: [String?] = []
+  try await hourly([
+    { server in
+      let key = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      await credentials.set(key: key, ci: "", agent: agent)
+      try await rateRelease(server, credentials, "1.0", 1, kills: 3)
+    },
+    { server in
+      let agent = await credentials.agent
+      seen.append(try await state(server, token: agent, "1"))
+      let dismissed = try await verb(
+        server, token: agent, ["dismiss", "--id", "1", "--reason", "one crash, a rare device"])
+      #expect(dismissed.end == .exited(0), "\(dismissed.stdout)")
+      try await rateRelease(server, credentials, "2.0", 0, kills: 4)
+    },
+    { server in
+      seen.append(try await state(server, token: await credentials.agent, "1"))
+      try await rateRelease(server, credentials, "3.0", 30)
+    },
+    { server in seen.append(try await state(server, token: await credentials.agent, "1")) },
+  ])
+  #expect(seen == ["open", "dismissed", "open"])
+}
+
 @Test func aDismissedRateReopensOnlyAboveItsRate() async throws {
   let (seen, fourth) = try await dismissedRate()
   // 4 dismissed at 2.0's rate; 4.0 rose over 3.0 but not over that rate; 5.0 rose over both

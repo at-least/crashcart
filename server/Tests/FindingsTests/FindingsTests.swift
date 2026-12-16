@@ -37,6 +37,22 @@ func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> Findin
     deploy: DeployID(rawValue: 2), sessions: 100)
 }
 
+@Test func aDismissedGroupReopensWhenItsRateRises() {
+  let rise = Regression(
+    subject: .group(id: group, rule: .errorRate), before: 1, after: 40, expected: 1)
+  let again = Regression(
+    subject: .group(id: group, rule: .newError), before: 0, after: 1, expected: 0)
+  let untracked = FindingEvidence.untracked(
+    Untracked(
+      group: group, events: 1, installs: GroupInstalls(installs: 1, isAtLeast: false),
+      from: Timestamp(rawValue: 0), to: Timestamp(rawValue: 1)))
+  for dismissed in [evidence(.group(id: group, rule: .newError), after: 3, expected: 0), untracked]
+  {
+    #expect(afterDismissal(of: dismissed, regression: rise, sessions: 100) == .reopen)
+    #expect(afterDismissal(of: dismissed, regression: again, sessions: 100) == .note)
+  }
+}
+
 @Test func aDismissalHoldsForItsSubject() {
   let rate = evidence(.group(id: group, rule: .errorRate), after: 10, expected: 2)
   func regression(_ after: Int) -> Regression {
@@ -46,7 +62,9 @@ func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> Findin
   #expect(afterDismissal(of: rate, regression: regression(40), sessions: 100) == .reopen)
   #expect(afterDismissal(of: rate, regression: regression(40), sessions: 400) == .note)
   let new = evidence(.group(id: group, rule: .newError), after: 3, expected: 0)
-  #expect(afterDismissal(of: new, regression: regression(400), sessions: 100) == .note)
+  let again = Regression(
+    subject: .group(id: group, rule: .newError), before: 0, after: 1, expected: 0)
+  #expect(afterDismissal(of: new, regression: again, sessions: 100) == .note)
   let crashes = evidence(.crashRate, after: 20, expected: 5)
   #expect(afterDismissal(of: crashes, regression: regression(1), sessions: 100) == .openAnew)
 }

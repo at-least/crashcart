@@ -62,7 +62,6 @@ let textColumns: [String: String] = [
   "lines.blob_key": "a body's key",
   "lines.install_id": "the SDK's install id",
   "projects.slug": "the name a person gave the project",
-  "release_installs.install_id": "the SDK's install id",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
   "reports.blob_key": "a body's key",
@@ -164,7 +163,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let counts = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    return try ["i1", "i2", "i1", "i3", "i4"].map { try tx.addInstall($0, to: release) }
+    return try [1, 2, 1, 3, 4].map { try tx.addInstall($0, to: release) }
   }
   // the fourth is not kept: three deploy the release, and a fourth row would only grow with users
   #expect(counts == [1, 2, nil, 3, nil])
