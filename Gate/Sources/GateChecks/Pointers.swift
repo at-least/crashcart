@@ -9,7 +9,49 @@ let pointerRoots = [
 typealias Unbuilt = (pointer: String, stage: String)
 
 /// What server/SPEC.md names of a stage not built yet: each leaves the list in the stage that makes it.
-let notYetBuilt: [Unbuilt] = []
+let notYetBuilt: [Unbuilt] = [
+  ("sdk/otel", "stage 25, the servers"),
+  ("aFixNoDeploySettledIsAStatusLineSayingWhy", "stage 22, the person's parts removed"),
+  ("findingsBeginWithTheServersStatus", "stage 22, the person's parts removed"),
+  ("noToolAsksForAPerson", "stage 22, the person's parts removed"),
+  ("theStatusToolAnswersTheServersStatusToAnAgentToken", "stage 22, the person's parts removed"),
+  ("aBatchWhoseRateIsNoFractionIsRefused", "stage 23, the apps' new wire"),
+  ("aContextLineCountsNothing", "stage 23, the apps' new wire"),
+  ("aSampledInstallSendsItsLaunchLinesAndOperations", "stage 23, the apps' new wire"),
+  ("aSessionCountsByItsInstallsRate", "stage 23, the apps' new wire"),
+  ("anInstallNotSampledSendsItsProblemsWithTheirContextAlone", "stage 23, the apps' new wire"),
+  ("anInstallWithNoSettingsYetSendsItsProblemsAlone", "stage 23, the apps' new wire"),
+  ("anOperationNotEndedIsAFailureAtTheNextStart", "stage 23, the apps' new wire"),
+  ("anOperationsLinesAreInItsTrace", "stage 23, the apps' new wire"),
+  ("theSettingsReachAnInstallInEveryAnswer", "stage 23, the apps' new wire"),
+  ("theTwoSDKsSampleTheSameInstalls", "stage 23, the apps' new wire"),
+  ("aCrashGroupsAnyEventIsARecurrence", "stage 24, operations judged"),
+  ("aLowerRateDecidesLaterAndOpensNothingFalse", "stage 24, operations judged"),
+  ("aPercentileIsReadFromTheHistogram", "stage 24, operations judged"),
+  ("aRateFindingIsVerifiedUnderAFifthOfItsOpenedRate", "stage 24, operations judged"),
+  ("aRateThatDidNotFallIsARecurrence", "stage 24, operations judged"),
+  ("aRiseIsVerifiedBackAtItsRateBefore", "stage 24, operations judged"),
+  ("aRisenFailureRateOpensFailureRate", "stage 24, operations judged"),
+  ("aSlowerP95OpensDuration", "stage 24, operations judged"),
+  ("anOperationReachedLessOpensVolume", "stage 24, operations judged"),
+  ("anOperationThatFailsAndNoFindingNamesIsUntracked", "stage 24, operations judged"),
+  ("aProblemsTraceIsSentWholeWhateverTheRate", "stage 25, the servers"),
+  ("aResourceWithoutAServiceVersionIsRefused", "stage 25, the servers"),
+  ("aServerDeployDecidesAtTheEndOfItsWindow", "stage 25, the servers"),
+  ("aServersReleaseIsADeployAtItsFirstRecord", "stage 25, the servers"),
+  ("aSpanIsAnOperationAndARootIsExposure", "stage 25, the servers"),
+  ("aTraceSampledOnOneServerIsSampledOnEvery", "stage 25, the servers"),
+  ("anAppsFailedRequestAndTheServersLinesAreOneTrace", "stage 25, the servers"),
+  ("anOTLPLogAtTheThresholdWithItsSiteIsALoggedError", "stage 25, the servers"),
+  ("crashcartsLowerRateDropsTheSameTracesOnEveryService", "stage 25, the servers"),
+  ("aTraceIsItsOperationsAsATreeAcrossServices", "stage 26, the agents' surface compacted"),
+  ("anAnswerIsOneLineARecordUnderItsFieldsLine", "stage 26, the agents' surface compacted"),
+  ("clientTextInALineEndsNoFieldAndBeginsNoLine", "stage 26, the agents' surface compacted"),
+  ("everyToolCallCountsItsAnswersBytes", "stage 26, the agents' surface compacted"),
+  ("logsFiltersByAnAttributesValue", "stage 26, the agents' surface compacted"),
+  ("logsNeedsAServiceAndAWindowOfADayAtMost", "stage 26, the agents' surface compacted"),
+  ("theStatusFitsItsBound", "stage 26, the agents' surface compacted"),
+]
 
 /// The texts the check must read, one of each kind: a kind that is skipped names anything it likes.
 let pointerTextsRead = [

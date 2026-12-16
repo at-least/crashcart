@@ -9,28 +9,38 @@ express is code, and comments hold only what code cannot express.
 
 ## What it is
 
-After each release of an iOS or Android app, crashcart compares it with the
-releases before and opens a finding for whatever got worse: a new crash, a
-crash that came back, a higher error or crash rate. An error the app logs (a
-failed request, a purchase that did not go through) is grouped by where it was
-logged and judged as a crash is, as most bugs end no process. Once a day it also opens
-one, a few at a time, for a crash that no finding names yet, an older one
-included, so an app just connected gives an agent work from its first day. An agent reads the finding, fixes the code and names the fix
-commit. crashcart closes the finding only after a release brings that commit
-and the problem stays away. crashcart itself tells no one and has no page to
-open: it is built for an agent run each day that also calls the `attention`
-tool, which answers what no agent can act on (the findings that wait on a
-person, the server's notices and the week's dismissals), and tells the person in
-its own report; a person can ask an agent for it at any time.
+crashcart tells a coding agent what a project's apps and servers did in
+production, so it can find what broke, fix it, see whether the fix held and see
+where to improve next. Only agents read it: you open a Claude Code session, and
+its agent pulls from crashcart through MCP or the CLI. crashcart pushes
+nothing, runs no agent of its own and has no page.
 
-The code is at github.com/at-least/crashcart, under the MIT License.
+A project is one codebase: its iOS and Android apps and its servers, however
+many machines they run on, all report to one crashcart. Apps carry crashcart's
+own SDK (`sdk/android`, `sdk/swift`), which sends the platform's own reports
+of a crash, a hang or a kill (Android's exit records, iOS's MetricKit), the
+app's log lines, each error it logs with where it was logged, and operations: a
+named piece of work (a purchase, a sign-in) with its outcome and duration.
+Servers send OpenTelemetry logs and traces (OTLP), and a request an app makes
+carries its trace, so the app's failure and the server's lines of that request
+read as one.
 
-Apps carry crashcart's own SDK (`sdk/android`, `sdk/swift`), which sends the
-platform's own reports of a crash, a hang or a kill (Android's exit records,
-iOS's MetricKit), the app's log lines, and each error it logs with where it was
-logged. No SDK, service or wire format of
-Sentry's is used; the open-source code crashcart's symbolication is ported
-from is listed in THIRD_PARTY_NOTICES.md.
+It aims for enough to judge, not every record: normal traffic is sampled where
+it starts, at a rate crashcart sets, while a problem (a crash, an error, a
+failed or too slow operation) is always sent with the lines that led to it.
+That keeps a whole cluster in one SQLite file.
+
+After each release crashcart compares it with the releases before and opens a
+finding for whatever got worse: a new or returning crash or error, a higher
+crash, error or failure rate, an operation that got slower or is used less.
+Once a day it also opens a few for problems no finding names yet, so a project
+just connected gives an agent work from its first day. An agent reads the
+finding, fixes the code and names the fix commit; crashcart closes the finding
+only after a release brings that commit and the problem stays away.
+
+The code is at github.com/at-least/crashcart, under the MIT License. No SDK,
+service or wire format of Sentry's is used; the open-source code crashcart's
+symbolication is ported from is listed in THIRD_PARTY_NOTICES.md.
 
 ## How it fits together
 
@@ -48,10 +58,15 @@ a deploy ────► verification (the new release vs the ones before)
 ```
 
 ```
-apps (crashcart SDK)          ──reports, log lines──────┐
-                                                        ├──► crashcart ──► SQLite, files
-an app's release step (curl)  ──symbol files, commits──┘
+apps (crashcart SDK)           ──sampled records, every problem──┐
+servers (OTLP, its processor)  ──sampled traces, every problem───┼──► crashcart ──► SQLite, files
+release and deploy steps       ──symbol files, commits───────────┘        ▲
+                                                                          │ status, findings, briefs, queries
+                                               an agent in a Claude Code session (MCP or the CLI)
 ```
+
+The SPEC (server/SPEC.md) is the design both of these come from, including the
+parts its build order has not reached yet.
 
 ## Running it
 
