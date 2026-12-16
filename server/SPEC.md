@@ -1052,7 +1052,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
     error and fatal; and the Android SDK's cap on a batch is CrashcartWire's, which the Swift SDK and ingest read.
-  - Texts point at what exists: in the root's documents, this file, scripts/, deploy/, the git hooks
+  - Texts point at what exists: in the root's documents, this file, scripts/, deploy/
     and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the repository's folders is a
     file or folder git lists and a document named in capitals is one of the root's; a test named in a `Tests:` list
     of section 10 is a Swift `@Test` function or a Kotlin test `fun`. A glob, a path with a placeholder and a build

@@ -1,5 +1,5 @@
 /// The repository's folders a path in a text is read under: a folder that is gone (`acceptance`, `cmd`, `internal` and
-/// `migrations`, the earlier server's) stays here, so a text still naming a path under it is refused.
+/// `migrations`, the earlier server's, and `.githooks`) stays here, so a text still naming a path under it is refused.
 let pointerRoots = [
   "acceptance", "cmd", "deploy", "e2e", "internal", "migrations", "scripts", "sdk", "server",
   ".githooks",
@@ -14,15 +14,14 @@ let notYetBuilt: [Unbuilt] = []
 /// The texts the check must read, one of each kind: a kind that is skipped names anything it likes.
 let pointerTextsRead = [
   "README.md", "DESIGN.md", "RUNBOOK.md", "server/SPEC.md", "deploy/crashcart.service",
-  "scripts/release-build.sh", ".githooks/prepare-commit-msg", "server/Package.swift",
-  "sdk/swift/Package.swift",
+  "scripts/release-build.sh", "server/Package.swift", "sdk/swift/Package.swift",
 ]
 
 let specPath = "server/SPEC.md"
 private let thisFile = "Gate/Sources/GateChecks/Pointers.swift"
 
-/// The texts an agent reads point at what exists: in the root's documents, server/SPEC.md, the scripts, deploy/,
-/// the git hooks and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the
+/// The texts an agent reads point at what exists: in the root's documents, server/SPEC.md, the scripts, deploy/
+/// and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the
 /// repository's folders is a file or folder git lists, and a document named in capitals (`DESIGN.md`) is one of the
 /// root's; a test named in a `Tests:` list of server/SPEC.md's section 10 is a test function. A glob, a path with a
 /// placeholder and a build product under `.build` name no one file and are not read. `unbuilt` is let dangle, each
@@ -106,12 +105,12 @@ func danglingPointers(_ files: [RepositoryFile], unbuilt: [Unbuilt]) -> [Finding
   return findings
 }
 
-/// The bytes of `file` a pointer is read in, line for line: the whole of a document, a script or a hook, the
+/// The bytes of `file` a pointer is read in, line for line: the whole of a document or a script, the
 /// whole-line comments of a Swift file, and nil for any other file.
 private func pointerText(of file: RepositoryFile) -> [UInt8]? {
   let path = file.path
   let isDocument = !path.contains("/") && file.fileExtension == ".md"
-  let isOperation = ["scripts/", "deploy/", ".githooks/"].contains { path.hasPrefix($0) }
+  let isOperation = ["scripts/", "deploy/"].contains { path.hasPrefix($0) }
   if isDocument || isOperation || path == specPath {
     return file.bytes
   }

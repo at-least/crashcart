@@ -17,13 +17,6 @@ let testdataScriptsPart = Part("testdata-scripts", on: .linux) { (steps) throws(
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
 /// Store.write refused. Its test steps: the server's tests, one step for each system, and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
 let serverPart = Part("server") { (steps) throws(PartStopped) in
-  try steps.check("hooks") {
-    // the hooks are the repository's: a fresh clone gets them here
-    if try attempt(["git", "config", "core.hooksPath"]).text != ".githooks" {
-      try run(["git", "config", "core.hooksPath", ".githooks"])
-      steps.say("set core.hooksPath to .githooks")
-    }
-  }
   try steps.check("tombstone") { try run(["scripts/tombstone-fresh.sh"]) }
   try steps.check("checks") { try runGateChecks() }
   var products = ""
