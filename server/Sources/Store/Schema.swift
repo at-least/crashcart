@@ -44,16 +44,15 @@ let schema: [SQL] = [
     "commits" JSONTEXT,
     "debug_ids" JSONTEXT NOT NULL,
     "app_binaries" JSONTEXT,
-    "installs" INTEGER NOT NULL,
     UNIQUE ("project_id", "version", "build")
   )
   """,
   """
   CREATE TABLE "release_installs" (
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
-    "install" INTEGER NOT NULL,
-    PRIMARY KEY ("release_id", "install")
-  ) WITHOUT ROWID
+    "install_id" TEXT NOT NULL,
+    PRIMARY KEY ("release_id", "install_id")
+  )
   """,
   """
   CREATE TABLE "deploys" (
@@ -62,9 +61,7 @@ let schema: [SQL] = [
     "at" INTEGER NOT NULL,
     "previous_id" INTEGER REFERENCES "deploys"("id") ON DELETE SET NULL,
     "range" JSONTEXT NOT NULL,
-    "round_from" INTEGER NOT NULL,
-    "verification" JSONTEXT NOT NULL,
-    "earlier_verdicts" JSONTEXT NOT NULL
+    "verification" JSONTEXT NOT NULL
   )
   """,
   """

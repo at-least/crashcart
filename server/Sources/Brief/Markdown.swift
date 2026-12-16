@@ -52,8 +52,8 @@ public func render(_ setup: SetupBrief) -> String {
   return out
 }
 
-/// What a round's unsymbolicated errors hide, and the symbol files that would have named them.
-func unsymbolicatedText(_ unsymbolicated: Unsymbolicated, round: Int) -> String {
+/// What a window's unsymbolicated errors hide, and the symbol files that would have named them.
+func unsymbolicatedText(_ unsymbolicated: Unsymbolicated) -> String {
   guard unsymbolicated.errors > 0 else { return "" }
   let shown = unsymbolicated.missing.prefix(maxBriefListRows)
   let ids = shown.map { "\($0.kind.rawValue) \(cut($0.id, to: maxNameBytes))" }.joined(
@@ -62,10 +62,8 @@ func unsymbolicatedText(_ unsymbolicated: Unsymbolicated, round: Int) -> String 
     unsymbolicated.missing.count > shown.count
     ? "\(shown.count) of \(unsymbolicated.missing.count) files shown.\n\n" : ""
   return
-    "\(unsymbolicated.errors) errors of the release "
-    + (round == 1 ? "in that window" : "since the verdict of round \(round - 1)")
-    + " made no group: each was read while a "
-    + "symbol file of the app's own was missing or could not be read, so this round shows neither that the "
+    "\(unsymbolicated.errors) errors of the release in that window made no group: each was read while a "
+    + "symbol file of the app's own was missing or could not be read, so this window shows neither that the "
     + "release is clean nor that a fix worked. The files they lacked:\n\n\(fenced(ids))\n\(more)"
 }
 
@@ -86,24 +84,14 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
   switch brief.opening {
   case .look(let deploy, let evidence, let regression):
     out +=
-      "Deploy \(deploy.id.rawValue) at \(iso(deploy.at)), round \(evidence.round.number) of its verification"
-      + (evidence.round.number == 1 ? "" : " from \(iso(evidence.round.from))")
-      + " on \(installsWords(evidence.round.installs)), looked at \(iso(evidence.lookedAt)): "
-      + "\(evidence.after.sessions) sessions (\(evidence.after.crashed) crashed) in the round, against "
-      + "\(evidence.before.sessions) (\(evidence.before.crashed) crashed) of the other releases in "
-      + (evidence.round.number == 1
-        ? "as many minutes before it" : "the \(adoptionDeadline / 86_400_000_000) days before it")
-      + "; \(evidence.sessionsToDecide) sessions decide it.\n\n"
-    out += unsymbolicatedText(evidence.unsymbolicated, round: evidence.round.number)
+      "Deploy \(deploy.id.rawValue) at \(iso(deploy.at)), looked at \(iso(evidence.lookedAt)): "
+      + "\(evidence.after.sessions) sessions (\(evidence.after.crashed) crashed) after it, against "
+      + "\(evidence.before.sessions) (\(evidence.before.crashed) crashed) of the other releases in as many "
+      + "minutes before; \(evidence.sessionsToDecide) sessions decide it.\n\n"
+    out += unsymbolicatedText(evidence.unsymbolicated)
     out +=
       "\(ruleWords(regression.subject)): \(regression.after) after, \(regression.before) before, "
-      + "\(tenths(regression.expected)) expected."
-      + (evidence.round.number > 1 && !regression.subject.isRate
-        ? " Those after are counted since the verdict of round \(evidence.round.number - 1)." : "")
-      + (regression.returnOf.map {
-        " Expected is the rate before finding \($0.rawValue), whose fix an earlier round of this deploy verified."
-      } ?? "")
-      + "\n\nThe deployed release:\n\n"
+      + "\(tenths(regression.expected)) expected.\n\nThe deployed release:\n\n"
     out += fenced(releaseText(deploy.release))
   case .ongoing(let week):
     out +=
@@ -406,8 +394,7 @@ func noteText(_ line: LoggedEntry) -> String {
     return head + "escalated:\n\n" + fenced(cut(reason))
   case .recurred(let evidence, let deploy):
     return head
-      + "recurred: deploy \(deploy.rawValue)'s look at \(iso(evidence.lookedAt)) saw its subject again, in round "
-      + "\(evidence.round.number) on \(installsWords(evidence.round.installs)).\n"
+      + "recurred: deploy \(deploy.rawValue)'s look at \(iso(evidence.lookedAt)) saw its subject again.\n"
   }
 }
 

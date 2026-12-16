@@ -6,7 +6,7 @@ Opened at 2025-12-10T21:53:20Z; now fixed by c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c
 
 ## Verdict
 
-Deploy 4 at 2025-12-10T20:53:20Z, round 1 of its verification on 38 installs, looked at 2025-12-10T21:53:20Z: 412 sessions (3 crashed) in the round, against 1034 (5 crashed) of the other releases in as many minutes before it; 100 sessions decide it.
+Deploy 4 at 2025-12-10T20:53:20Z, looked at 2025-12-10T21:53:20Z: 412 sessions (3 crashed) after it, against 1034 (5 crashed) of the other releases in as many minutes before; 100 sessions decide it.
 
 errorReturned, group 3's events: 12 after, 1 before, 0.0 expected.
 
@@ -124,4 +124,4 @@ the cart is saved twice
 
 ## Next
 
-Wait: the first deploy whose release registered c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9 verifies it after 100 sessions without the problem, or reopens it. Deploy 9 (round 2) held the commit, but its window held unsymbolicated errors, any of which may be the error it fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 8 held the commit, but decided on too few sessions (60 of the 100 that verify a fix). A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it.
+Wait: the first deploy whose release registered c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9 verifies it after 100 sessions without the problem, or reopens it. Deploy 9 held the commit, but its window held unsymbolicated errors, any of which may be the error it fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 8 held the commit, but decided on too few sessions (60 of the 100 that verify a fix). A later deploy that holds the commit can settle it.

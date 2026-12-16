@@ -4,13 +4,6 @@ public import Domain
 public import Foundation
 import Reports
 
-/// What tells one of a release's installs from another for as long as the release is kept: the first 8 bytes of the
-/// SHA-256 of both ids. It names no install, and an install's digests of two releases show nothing in common.
-public func installDigest(_ install: String, of release: ReleaseID) -> Int64 {
-  let digest = SHA256.hash(data: Data("\(release.rawValue):\(install)".utf8))
-  return digest.prefix(8).reduce(0) { $0 << 8 | Int64($1) }
-}
-
 /// A release as the client names it.
 public struct ReleaseName: Hashable, Sendable {
   public var version: String

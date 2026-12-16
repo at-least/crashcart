@@ -130,9 +130,7 @@ func verify(_ service: Service) async {
       }
       journal(
         VerdictLine(
-          deploy: one.deploy.rawValue, round: evidence.round.number,
-          installs: evidence.round.installs, verdict: verdict,
-          beforeSessions: evidence.before.sessions,
+          deploy: one.deploy.rawValue, verdict: verdict, beforeSessions: evidence.before.sessions,
           afterSessions: evidence.after.sessions, regressions: evidence.regressions.count,
           unsymbolicated: evidence.unsymbolicated.errors, findings: one.opened.map(\.rawValue)))
     }
@@ -211,9 +209,6 @@ struct VerdictLine: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "verdict"
   var deploy: Int64
-  var round: Int
-  /// The release's production installs, counted to `maxCountedInstalls`.
-  var installs: Int
   var verdict: Verdict
   var beforeSessions: Int
   var afterSessions: Int
@@ -223,7 +218,7 @@ struct VerdictLine: JournalEvent {
   var findings: [Int64]
 
   enum CodingKeys: String, CodingKey {
-    case msg, deploy, round, installs, verdict, regressions, unsymbolicated, findings
+    case msg, deploy, verdict, regressions, unsymbolicated, findings
     case beforeSessions = "before_sessions"
     case afterSessions = "after_sessions"
   }

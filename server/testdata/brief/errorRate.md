@@ -6,7 +6,7 @@ Opened at 2025-12-10T21:53:20Z; now open.
 
 ## Verdict
 
-Deploy 4 at 2025-12-10T20:53:20Z, round 1 of its verification on 38 installs, looked at 2025-12-10T21:53:20Z: 412 sessions (3 crashed) in the round, against 1034 (5 crashed) of the other releases in as many minutes before it; 100 sessions decide it.
+Deploy 4 at 2025-12-10T20:53:20Z, looked at 2025-12-10T21:53:20Z: 412 sessions (3 crashed) after it, against 1034 (5 crashed) of the other releases in as many minutes before; 100 sessions decide it.
 
 errorRate, group 3's events: 40 after, 20 before, 8.4 expected.
 

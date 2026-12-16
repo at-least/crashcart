@@ -16,11 +16,6 @@ public func rose(_ count: Int, expected: Double) -> Bool {
     && poissonTail(count, expected) < roseP
 }
 
-/// What `wanted` sessions hold at the rate of `count` in `sessions`.
-public func scaled(_ count: Double, from sessions: Int, to wanted: Int) -> Double {
-  count * Double(wanted) / Double(max(sessions, 1))
-}
-
 /// P(X ≥ k) for X ~ Poisson(lambda), summed in log space, as lambda^i and i! overflow a Double.
 public func poissonTail(_ k: Int, _ lambda: Double) -> Double {
   guard k > 0 else { return 1 }

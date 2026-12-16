@@ -173,8 +173,7 @@ struct BatchHandler: OneRPCSignedInHandler {
         IngestStored(
           project: project.slug, batch: plan.batchID, lines: stored.lines, reports: stored.reports,
           duplicateReports: stored.duplicateReports, unreadable: plan.unreadable,
-          session: stored.session, deploy: stored.deploy?.rawValue,
-          roundOf: stored.roundOf?.rawValue))
+          session: stored.session, deploy: stored.deploy?.rawValue))
     case .alreadyStored:
       journal(IngestAlreadyStored(project: project.slug, batch: plan.batchID))
     }
@@ -223,14 +222,10 @@ struct IngestStored: JournalEvent {
   var duplicateReports: Int
   var unreadable: Int
   var session: Bool
-  /// The deploy the batch's install made of its release.
   var deploy: Int64?
-  /// The deploy whose next round the batch's install began.
-  var roundOf: Int64?
 
   enum CodingKeys: String, CodingKey {
     case msg, project, batch, lines, reports, unreadable, session, deploy
-    case roundOf = "round_of"
     case duplicateReports = "duplicate_reports"
   }
 }

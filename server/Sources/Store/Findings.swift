@@ -57,35 +57,6 @@ extension ReadTx {
     }
   }
 
-  /// The newest of the subject's findings that `deploy`'s looks opened or logged a recurrence on.
-  public func latestFinding(project: ProjectID, subject: FindingSubject, settledBy deploy: DeployID)
-    throws -> StoredFinding?
-  {
-    let ofSubject: SQL
-    switch subject {
-    case .group(let group, _):
-      ofSubject = "json_extract(subject, '$.group.id') = \(group.rawValue)"
-    case .crashRate:
-      ofSubject = "subject = \(try storedJSON(subject))"
-    }
-    return try db.rows(
-      """
-      SELECT \(sql: findingColumns) FROM findings WHERE project_id = \(project.rawValue)
-      AND \(sql: ofSubject) ORDER BY id DESC
-      """
-    ).lazy.map(StoredFinding.init(row:)).first { try hasSettled($0.id, by: deploy) }
-  }
-
-  /// The commit the finding was last declared fixed by, nil when it never was.
-  public func fixCommit(of finding: FindingID) throws -> CommitSHA? {
-    try db.row(
-      """
-      SELECT json_extract(entry, '$.moved._0.fixed.commit') AS fix FROM finding_log
-      WHERE finding_id = \(finding.rawValue) AND json_extract(entry, '$.moved._0.fixed.commit') IS NOT NULL
-      ORDER BY id DESC LIMIT 1
-      """)?.raw("fix")
-  }
-
   /// Whether `deploy`'s looks opened `finding` or logged its recurrence.
   public func hasSettled(_ finding: FindingID, by deploy: DeployID) throws -> Bool {
     try db.value(
@@ -104,16 +75,6 @@ extension ReadTx {
       """
       SELECT \(sql: findingColumns) FROM findings WHERE project_id = \(project.rawValue)
       AND json_extract(state, '$.fixed') IS NOT NULL ORDER BY id
-      """
-    ).map(StoredFinding.init(row:))
-  }
-
-  /// The findings whose fix a verdict of `deploy` verified, by id.
-  public func findings(verifiedBy deploy: DeployID) throws -> [StoredFinding] {
-    try db.rows(
-      """
-      SELECT \(sql: findingColumns) FROM findings
-      WHERE json_extract(state, '$.verified.byDeploy') = \(deploy.rawValue) ORDER BY id
       """
     ).map(StoredFinding.init(row:))
   }
@@ -238,7 +199,8 @@ extension ReadTx {
       SELECT releases.version, releases.build, releases.debug_ids,
       releases.registered_at IS NOT NULL AS is_registered,
       EXISTS (SELECT 1 FROM deploys WHERE deploys.release_id = releases.id) AS is_deployed
-      FROM releases WHERE releases.project_id = \(project.rawValue) AND releases.installs > 0
+      FROM releases WHERE releases.project_id = \(project.rawValue) AND EXISTS
+      (SELECT 1 FROM release_installs WHERE release_installs.release_id = releases.id)
       ORDER BY releases.id
       """
     ).map { row in

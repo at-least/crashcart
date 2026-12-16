@@ -131,12 +131,10 @@ public let tools: [Tool] = [
     summary:
       "A project's deploys in the window and its newest one, newest first, with their verdicts",
     details:
-      "A release is a deploy once \(liveInstalls) production installs sent it, and is judged again, in another round, "
-      + "once its installs are \(roundGrowth) times those of its last verdict and \(roundMinInstalls) at least. Each has its commit range "
+      "A release is a deploy once \(liveInstalls) production installs sent it. Each has its commit range "
       + "(the registered commits since the previous deploy's, or why they are unknown), its verification "
       + "(watching until its next look, or decided: pass, regressed or inconclusive, with the sessions "
-      + "and crashed sessions compared, what rose, the round and the installs it was given on), the verdicts "
-      + "of its earlier rounds, which a later one takes nothing back of, and the findings its looks and its verdict opened "
+      + "and crashed sessions compared and what rose) and the findings its looks and its verdict opened "
       + "(a new or returned error opens at the first look that sees it; the verdict's journal line names "
       + "those the verdict's own look opened). A release whose "
       + "window holds unsymbolicated errors (crashes read while a symbol file of the app's own was missing, "
