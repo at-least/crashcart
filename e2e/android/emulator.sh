@@ -26,8 +26,28 @@ case "$machine" in
 esac
 image="system-images;android-34;google_apis;$abi"
 
+if [[ ! -e /dev/kvm ]]; then
+  echo "this machine has no /dev/kvm, which the emulator runs under: run this where KVM is, its processor's virtualization turned on in the firmware" >&2
+  exit 1
+fi
+# GitHub's machine keeps KVM from the account the gate runs as
+if [[ "${GITHUB_ACTIONS:-}" == true && ! -w /dev/kvm ]]; then
+  echo "opening /dev/kvm to every account of this GitHub machine" >&2
+  sudo chmod 0666 /dev/kvm
+fi
+if [[ ! -w /dev/kvm ]]; then
+  account=$(id -un)
+  echo "$account may not write /dev/kvm, which the emulator runs under: sudo usermod -aG kvm $account, then log in anew" >&2
+  exit 1
+fi
+# an Android SDK may come without the emulator, as that of GitHub's machine does
+[[ -x "$sdk/emulator/emulator" ]] || "$sdk/cmdline-tools/latest/bin/sdkmanager" emulator >&2
 [[ -d "$sdk/system-images/android-34/google_apis/$abi" ]] ||
   "$sdk/cmdline-tools/latest/bin/sdkmanager" "$image" >&2
+# one folder for both tools: without it avdmanager writes an AVD under XDG_CONFIG_HOME where that is set, as on GitHub's
+# machine, and the emulator looks under HOME alone
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
 "$sdk/emulator/emulator" -list-avds | grep -x "$avd" >/dev/null ||
   echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -n "$avd" -k "$image" -d pixel_6 >&2
 

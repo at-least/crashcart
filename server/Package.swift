@@ -173,7 +173,7 @@ let package = Package(
     .testTarget(
       name: "SymbolicateTests",
       dependencies: [
-        "Symbolicate", "Reports", "Domain", "Budget", "CraftedInputs",
+        "Symbolicate", "Retrace", "Reports", "Domain", "Budget", "CraftedInputs",
         .product(name: "CrashcartWire", package: "swift"),
       ],
       swiftSettings: strict),

@@ -32,8 +32,8 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
   // (e2e/, the root Package.swift and sdk/), and one runs the queries of RUNBOOK.md
   let testsRead = ["server", "sdk", "e2e", "Package.swift", "RUNBOOK.md"]
   // One step for each system, which runs every test that system builds. Linux builds no test of the Swift SDK and its
-  // iOS app; macOS builds none of the full disk, and runs the Android app's only where ANDROID_HOME is set. One step for
-  // both would say that the server's tests passed and not name those left out.
+  // iOS app; macOS builds none of the full disk and of the Android app, whose emulator runs under KVM. One step for both
+  // would say that the server's tests passed and not name those left out.
   try steps.step("tests-on-linux", on: .linux, reads: testsRead) {
     try nativeSwiftTestsPass(package: "server")
   }

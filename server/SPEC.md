@@ -1325,7 +1325,7 @@ What the server or an SDK needs is taken in this order:
       method of another name or a `v2` beside `v1`. Until then the schema changes freely, a field added to a batch as
       `T?`.
     - Tests: `theRunbooksQueriesRunOnADatabaseTheServerMade` (every `sql` block of RUNBOOK.md, run with the sqlite3
-      CLI on a database made through the entry points; skipped where the CLI is not installed).
+      CLI on a database made through the entry points; it fails where the CLI is not installed).
     - A week after it: Android's sessions (launches) are compared per release against its exit records, which every
       process death leaves. Their difference should be the processes still alive or not yet reported; a larger one
       goes to the owner before an Android crash_rate finding is acted on.

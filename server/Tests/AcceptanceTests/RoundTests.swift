@@ -406,10 +406,11 @@ func aFixIsJudgedByWhatCameSinceTheLastVerdict(
       (
         lookAt,
         { server in
-          // the hundred sessions the round decides on, once the day's sweep has run
+          // the hundred sessions the round decides on, once the day's sweep has run: of those that grew the installs
+          // only the ones of the minute the round began in are in its window, however fast the machine sent them
           try await start(
             server, key: await credentials.key, version: "3.0",
-            from: Array(repeating: UUID(), count: 10))
+            from: Array(repeating: UUID(), count: 100))
         }
       ),
       (

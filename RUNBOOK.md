@@ -42,7 +42,7 @@ install -d /opt/crashcart/bin
 install -d -m 0700 /etc/crashcart
 ```
 
-### 2. The binary (built in a checkout on a Debian 13 machine, where the gate runs)
+### 2. The binary (built in a checkout on a Debian 13 machine)
 
 The builder is Debian 13 as the box is: the binary takes the builder's glibc, so it is built on no other system.
 

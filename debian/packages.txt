@@ -7,8 +7,8 @@
 # debian/section.sh is the one reader of the sections.
 
 # build
-# none listed: Swift is swift.org's toolchain, not a package, and zlib1g-dev, which the build links, is taken to be on
-# the builder already.
+# none listed: Swift is swift.org's toolchain, not a package, and zlib1g-dev, which the build links, and a sqlite3 CLI,
+# which a test runs RUNBOOK.md's queries with, are taken to be on the builder already.
 
 # run
 # each library ldd shows for the binary, by its package (dpkg -S): glibc's, libstdc++'s, libgcc's, and zlib (Foundation's

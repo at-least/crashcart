@@ -4,19 +4,22 @@ server/SPEC.md is the server's design and DESIGN.md an app's setup, both for age
 holds only what the maintainer's global ~/.claude/CLAUDE.md asks of every repo. lab (Debian 13) and the mini (a Mac) are
 the maintainer's two machines: on others, read Linux and macOS.
 
+## The gate's runs
+
+README.md (Running it) says what runs the gate, when and where. What failed on GitHub's machines, with the run's address,
+is a note on the commit: `git fetch origin '+refs/notes/*:refs/notes/*' && git notes --ref=gate-failed show <commit>`;
+`gh run view <id> --log-failed` has the rest. A change that needs the Mac's word before it is on main has it from
+`gate test` on the mini.
+
 ## On macOS
 
-Only this is done on the mini; the server (`server/`, swift.org's toolchain), the Android SDK and its end-to-end test
-(lab's emulator) stay on lab. The gate has the same parts and steps on both machines, and a run that passes names
-those it left to the other. `gate test`, before each commit, runs the test steps that have not passed for the files they
-read. `gate test --all` runs every step the machine can. `gate passed`, before a version is tagged, asks whether the
-commit passed on both. On the mini:
+What an agent runs by hand is done on lab, but for this, which is the mini's alone:
 
-- The Swift SDK's acceptance and end-to-end tests: `gate test --all` on the mini builds AcceptanceTests with
+- The Swift SDK's acceptance and end-to-end tests: `gate test` on the mini builds AcceptanceTests with
   CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a
   simulator the gate makes for the run and deletes after it.
-- The Swift SDK: `gate test --all` on the mini builds the root `Package.swift`, which an app takes the SDK by, and runs
-  `sdk/swift`'s tests, so a change to either passes there before a version is tagged. `gate format` rewrites its layout.
+- The Swift SDK: `gate test` on the mini builds the root `Package.swift`, which an app takes the SDK by, and runs
+  `sdk/swift`'s tests. `gate format` rewrites its layout.
 - The reference answers of Apple's tools, which the server's `swift test` reads on any machine:
   `server/testdata/debuginfo/record-atos.sh` (atos; after a fixture is rebuilt or `record-llvm-symbolizer.sh` ran on
   lab) and `server/testdata/swiftdemangle/record-swift-demangle.sh` (swift-demangle; when the port moves to another

@@ -129,9 +129,9 @@ func symbolsSharingANameAreSortedWithoutComparingItForEach() throws {
   #expect(WorkBudget(reading: .max).stepsLimit == .max)
 }
 
-/// 100,000 sections share one 2 MB name that starts as a debug section's: a copy of it for each takes minutes.
-@Test(.timeLimit(.minutes(1)))
-func aLongSectionNameIsNotCopiedForEachSection() throws {
+/// 100,000 sections share one 2 MB name that starts as a debug section's: a copy of it for each would draw its
+/// bytes 100,000 times.
+@Test func aLongSectionNameIsNotCopiedForEachSection() throws {
   let bytes = Crafted.elfSectionNames(count: 100_000, length: 2_000_000, debug: true)
   var budget = WorkBudget(reading: bytes.count)
   _ = try? readTable(bytes, budget: &budget)

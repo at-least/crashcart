@@ -58,12 +58,14 @@ builds and runs this repository's Gate/. It needs:
 
 - For the server's gate: Swift 6 and swift-format (on Linux, swift.org's
   6.4.3 toolchain, installed by swiftly, has both), and on Linux zlib's
-  headers (Debian's zlib1g-dev), which the build links; its first
+  headers (Debian's zlib1g-dev), which the build links; a sqlite3 CLI
+  (Debian's sqlite3; macOS has one), which runs RUNBOOK.md's queries; its first
   build fetches the server's packages, so it needs the network.
 - For the end-to-end test of the Android SDK, part of the server's gate on
   Linux: Java, the Android SDK (with its command-line tools) and NDK at
-  $ANDROID_HOME, and KVM: e2e/android/emulator.sh fetches an API 34 system
-  image once and starts an emulator of the machine's architecture.
+  $ANDROID_HOME, and KVM: e2e/android/emulator.sh fetches the emulator and an
+  API 34 system image once and starts an emulator of the machine's
+  architecture.
 - For the Kotlin SDK's gate, on Linux: Java, and the Android SDK at
   $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names.
   detekt's configuration and the compiler's warnings are OneGate's. Its first
@@ -87,9 +89,10 @@ every step that failed:
 A pass is recorded for the tree of the files and the machine's system: `gate test --all`
 on a tree that already passed says so and runs nothing. `gate test`, before each
 commit, runs every check and only the test steps that have not passed for the files
-they read, and records no pass of the tree; `gate test --all` runs after several
-commits, and before a release or a tag. `gate passed` says whether a commit passed
-on both systems, from the notes `gate test --all --note` pushes on each.
+they read, and records no pass of the tree. `gate test --all` runs on GitHub's
+machines, Linux and macOS, at each push to main (.github/workflows/gate.yml), and by
+hand before a release. `gate passed` says whether a commit passed on both systems,
+from the notes those runs push on it.
 
 `gate format` rewrites the layout of the Swift and, on Linux, the Kotlin.
 `gate generate` writes the generated code anew: the API's from

@@ -15,8 +15,9 @@ private func runbookQueries() throws -> [String] {
 /// a symbol file, a notification), so a query naming a table or column the schema no longer has fails here.
 @Test func theRunbooksQueriesRunOnADatabaseTheServerMade() async throws {
   guard try outcome(["sqlite3", "-version"]).end == .exited(0) else {
-    print("theRunbooksQueriesRunOnADatabaseTheServerMade: skipped, no sqlite3 CLI is installed")
-    return
+    throw HarnessError(
+      description: "no sqlite3 CLI is on the PATH, which runs RUNBOOK.md's queries here as on the "
+        + "box: install it, on Debian by sudo apt-get install sqlite3")
   }
   let credentials = Credentials()
   try await withFolder { folder in
