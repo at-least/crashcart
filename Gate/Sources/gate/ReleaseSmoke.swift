@@ -9,8 +9,11 @@ import ReleaseCheck
 /// unit does (umask 027, the settings of crashcart.env), creates a project, sends RUNBOOK.md's deploy-check batch and
 /// one to /v1/batches, reads /health, asks the attention tool, and stops it with SIGTERM. Telegram's API is an address
 /// where nothing listens: the run tells no one, and its one getMe that gets no answer is the journal's one error line
-/// let stand. With `inDebian` the binary runs alone in a bare debian:trixie container holding only the run section's
-/// packages, as an account without rights; that needs Docker and Debian's mirror.
+/// let stand. serve starts without Telegram's settings too, but that getMe is the one request this binary sends in the
+/// run (curl sends the others): without it the release build's HTTP client would run nowhere before the box, and nothing
+/// would show that this binary serves when Telegram does not answer. With `inDebian` the binary runs alone in a bare
+/// debian:trixie container holding only the run section's packages, as an account without rights; that needs Docker and
+/// Debian's mirror.
 func releaseSmoke(inDebian: Bool) throws {
   let binary = URL(fileURLWithPath: "bin/crashcart-linux-amd64").path
   let version = try answer(["scripts/release-version.sh"])
