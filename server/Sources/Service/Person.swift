@@ -3,7 +3,7 @@ import Findings
 import Foundation
 public import Store
 
-/// A finding's reason a person is told of, or is not told of as Telegram is off.
+/// A finding's reason a person is told of, or is not told of (`FindingLogEntry.untold`).
 public struct DueReason: Equatable, Sendable {
   public var finding: FindingID
   public var project: String
@@ -52,8 +52,13 @@ public struct ClaimedNotifications: Equatable, Sendable {
 public struct ToldNow: Equatable, Sendable {
   /// Those due, each in a message of its own.
   public var alone: [DueReason]
-  /// Those left untold while Telegram was off, in one message that counts their findings.
+  /// Those left untold, in one message that counts their findings.
   public var counted: [DueReason]
+  /// The notifications deleted unsent as their chat is no longer one Telegram is set to tell.
+  public var dropped: [DueNotification]
+  /// The standing reasons of those that no chat took and none now set is still to take: logged as untold, and so among
+  /// `counted`.
+  public var untold: [DueReason]
 }
 
 /// What a tick left untold while Telegram is off, and the notifications it deleted unsent.
@@ -68,16 +73,23 @@ public let notificationClaim: Int64 = 60_000_000
 public let messagesPerTick = 5
 
 extension Service {
-  /// Tells a person of each standing reason that is due, or that was left untold while Telegram was off: logs it as told
-  /// on the finding and queues it to each chat, in one write transaction that decides again on what it reads, written
-  /// only when a read found one to tell. The log then holds the reason as told, so no later start counts it again.
+  /// Tells a person of each standing reason that is due, or that was left untold: logs it as told on the finding
+  /// and queues it to each chat, in one write transaction that decides again on what it reads, written only when a read
+  /// found one to tell or a notification to delete. Before that, in the same transaction, each notification unsent to a chat not
+  /// among `chats` is deleted, so a message goes only to the chats now set. The log then holds the reason as told, so no
+  /// later start counts it again.
   public func tellDue(chats: [Int64], now: Timestamp) async throws -> ToldNow {
-    let nothing = ToldNow(alone: [], counted: [])
-    if try await store.read({ tx in try reasonsToTellNow(tx, now: now) }) == nothing {
-      return nothing
+    let isNothingToDo = try await store.read { tx in
+      try tx.unsentNotifications().allSatisfy { chats.contains($0.chat) }
+        && reasons(.due, tx, now: now).isEmpty && reasons(.leftUntold, tx, now: now).isEmpty
     }
+    if isNothingToDo { return ToldNow(alone: [], counted: [], dropped: [], untold: []) }
     return try await store.write { tx in
-      let told = try reasonsToTellNow(tx.read, now: now)
+      let dropped = try tx.read.unsentNotifications().filter { !chats.contains($0.chat) }
+      let untold = try dropUnsent(dropped, tx, now: now)
+      let told = ToldNow(
+        alone: try reasons(.due, tx.read, now: now),
+        counted: try reasons(.leftUntold, tx.read, now: now), dropped: dropped, untold: untold)
       for one in told.counted + told.alone {
         try tx.tell(one.reason, unsettled: one.unsettled, of: one.finding, chats: chats, at: now)
       }
@@ -96,15 +108,10 @@ extension Service {
     if isNothingLeft { return LeftUntold(reasons: [], dropped: []) }
     return try await store.write { tx in
       let dropped = try tx.read.unsentNotifications()
-      let untold =
-        try undeliveredReasons(tx.read, dropped, now: now) + reasons(.due, tx.read, now: now)
-      for notification in dropped {
-        try tx.deleteNotification(notification.id)
-      }
-      for left in untold {
-        try tx.leaveUntold(left.reason, unsettled: left.unsettled, of: left.finding, at: now)
-      }
-      return LeftUntold(reasons: untold, dropped: dropped)
+      let untold = try dropUnsent(dropped, tx, now: now)
+      let due = try reasons(.due, tx.read, now: now)
+      try leaveUntold(due, tx, now: now)
+      return LeftUntold(reasons: untold + due, dropped: dropped)
     }
   }
 
@@ -175,9 +182,22 @@ extension Service {
   }
 }
 
-private func reasonsToTellNow(_ tx: ReadTx, now: Timestamp) throws -> ToldNow {
-  ToldNow(
-    alone: try reasons(.due, tx, now: now), counted: try reasons(.leftUntold, tx, now: now))
+/// Deletes `dropped` unsent, and logs as untold, and answers, the standing reasons that lose their last message by it.
+private func dropUnsent(_ dropped: [DueNotification], _ tx: WriteTx, now: Timestamp) throws
+  -> [DueReason]
+{
+  for notification in dropped {
+    try tx.deleteNotification(notification.id)
+  }
+  let untold = try undeliveredReasons(tx.read, dropped, now: now)
+  try leaveUntold(untold, tx, now: now)
+  return untold
+}
+
+private func leaveUntold(_ reasons: [DueReason], _ tx: WriteTx, now: Timestamp) throws {
+  for left in reasons {
+    try tx.leaveUntold(left.reason, unsettled: left.unsettled, of: left.finding, at: now)
+  }
 }
 
 /// The standing reasons of every finding of which a person was told as `wanted` says, by finding.
@@ -187,17 +207,20 @@ private func reasons(_ wanted: Telling, _ tx: ReadTx, now: Timestamp) throws -> 
   }
 }
 
-/// The standing reasons the log holds as told of which a notification is among `unsent` and no chat took one. One that
-/// no longer stands is left out: an untold entry now would end an occasion of it that has begun and is not due yet.
-private func undeliveredReasons(_ tx: ReadTx, _ unsent: [DueNotification], now: Timestamp) throws
+/// The standing reasons the log holds as told of which a notification is among `dropped`, none is still queued and no
+/// chat took one. One that no longer stands is left out: an untold entry now would end an occasion of it that has begun
+/// and is not due yet.
+private func undeliveredReasons(_ tx: ReadTx, _ dropped: [DueNotification], now: Timestamp) throws
   -> [DueReason]
 {
-  try tx.personCandidates().flatMap { candidate in
+  let queued = try tx.unsentNotifications()
+  return try tx.personCandidates().flatMap { candidate in
     let facts = facts(candidate)
     let due = Findings.reasons(.due, facts, now: now)
     return try standingReasons(facts, now: now).map(\.reason).filter { reason in
       try !due.contains(reason)
-        && unsent.contains { $0.finding == candidate.finding.id && $0.reason == reason }
+        && dropped.contains { $0.finding == candidate.finding.id && $0.reason == reason }
+        && !queued.contains { $0.finding == candidate.finding.id && $0.reason == reason }
         && !tx.wasDelivered(reason, of: candidate.finding.id)
     }.map { dueReason($0, of: candidate) }
   }

@@ -463,7 +463,11 @@ that a reader decoding the answer would print as the character), and Telegram's 
   A reason left untold that does not stand at the start (a stale fix a deploy watches) is counted when it stands again.
   What begins to stand from then is told on its own. A notification left unsent when Telegram went off is deleted (`telegram: dropped`), as an outage's
   messages would else be sent months later, and its reason, if it still stands, logged as `untold` unless another chat
-  took it. It sends three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
+  took it. So is one queued for a chat since taken out of `TELEGRAM_CHAT_IDS`, at the first person pass without the
+  chat, one line counting them (`telegram: dropped for chats taken out`): a message goes only to a chat the settings name
+  now. Its reason is left as `told` while a chat still set is to take it, too; one that no chat took and that waits for no chat still set is
+  logged as `untold` and so counted, in the same pass, to the chats now set.
+  It sends three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
   verified or reopened it, and none that registered the commit still watching). The attention tool's `needs` and Telegram read one list of reasons, so they never disagree. A person is told once
   an occasion of a reason (an escalation, a time the finding became open, a fix declared): the person pass logs
   `told(reason)` on the finding, which holds the once, and queues one notification a chat, in place of one of the same reason still unsent there
@@ -519,7 +523,7 @@ with), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_IDS` (whole numbers apart by commas)
 `WATCHDOG=1` after each tick's passes, which `WatchdogSec` waits for). `/health` answers `ok` with the backlog (reports waiting, and failed reads), and 503 with the reason in the journal when the
 database does not answer: it reads the backlog in a write transaction that writes nothing, since a reader's snapshot
 answers beside a writer that fails, and ingest needs the writer; so it waits while a long write holds the writer. Each refusal and decision is one JSON journal line (`ingest: refused` with the `project` once its key named one, `ingest: old format refused`, `api: refused` with the `token`'s name once it was read and the `project` the request named,
-`verdict`, `ongoing`, `sweep`, `told`, `told together`, `untold`, `telegram: sent`, `telegram: passed`, `telegram: dropped`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
+`verdict`, `ongoing`, `sweep`, `told`, `told together`, `untold`, `telegram: sent`, `telegram: passed`, `telegram: dropped`, `telegram: dropped for chats taken out`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
 (UTC to the millisecond, `2026-12-11T07:27:18.123Z`, so the lines of one second keep their order), `level` and `msg`;
 a line the journal does not take (a full disk, a reader gone) is dropped, and serve ignores SIGPIPE, so no write of
 a line ends the server: the server's own lines are typed events written by `journal(_:)`, each a `JournalEvent` whose type
@@ -1301,6 +1305,8 @@ What the server or an SDK needs is taken in this order:
     `aReasonLeftUntoldIsCountedOnceAndAgainOnlyWhenItIsLeftUntoldAgain`,
     `aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatTookIt`,
     `aMessageDroppedForAReasonThatPassedEndsNoLaterOccasionOfIt`,
+    `aMessageQueuedForAChatTakenOutOfTheSettingsIsDroppedAndCountedInOneLine`,
+    `whatOnlyChatsTakenOutWereToTakeIsLeftUntoldAndCountedToTheChatsNowSet`,
     `theAttentionToolAndTelegramReadOneList`, `aDismissalIsListedWithItsReasonForAWeek`,
     `aChatTelegramRefusesIsOneNotice`, `aProjectThatNeverSentAndOneWithNoDeployAreNotices`,
     `theAttentionToolTakesAnAgentTokenAndNoArgument`, `noPageIsServed`, `aHeadIsAnsweredAsItsGetWithoutTheBody`,

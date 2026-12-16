@@ -10,7 +10,7 @@ public struct PersonCandidate: Sendable {
   public var openSince: Timestamp
   /// The deploys whose releases registered its fix's commit, by id.
   public var fixDeploys: [FixDeploy]
-  /// When the log says a person was told, or was not as Telegram was off, by reason, oldest first.
+  /// When the log says a person was told, or was not (an `untold` entry), by reason, oldest first.
   public var logged: [(reason: PersonReason, isTold: Bool, at: Timestamp)]
 }
 
@@ -138,7 +138,7 @@ extension WriteTx {
     }
   }
 
-  /// Logs that no person is told of `reason`, as Telegram is off.
+  /// Logs that no person is told of `reason`, for a cause `FindingLogEntry.untold` gives.
   public func leaveUntold(
     _ reason: PersonReason, unsettled: [UnsettledFix], of finding: FindingID, at now: Timestamp
   ) throws {
@@ -154,7 +154,7 @@ extension WriteTx {
       """)
   }
 
-  /// Deletes a notification that is not to be sent: its reason passed, or Telegram is off.
+  /// Deletes a notification that is not to be sent: its reason passed, Telegram is off, or its chat is no longer set.
   public func deleteNotification(_ notification: Int64) throws {
     try db.execute("DELETE FROM notifications WHERE id = \(notification)")
   }

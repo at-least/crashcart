@@ -107,7 +107,7 @@ func telegramText(_ message: ClaimedMessage) -> String {
   }
 }
 
-/// What a person reads once Telegram is on after a time off: how many findings wait since then, and where they are.
+/// What a person reads of the findings once left untold: how many still need a person, and where they are.
 func telegramText(countOfLeftUntold count: Int) -> String {
   let (needs, them) =
     count == 1
@@ -177,6 +177,12 @@ func personPass(_ service: Service, telegram: Telegram?) async {
 /// Tells a person of each reason due, then sends each notification due through Telegram.
 private func tell(_ service: Service, telegram: Telegram) async throws {
   let told = try await service.tellDue(chats: telegram.chats, now: now())
+  if !told.dropped.isEmpty {
+    journal(
+      TelegramDroppedForChatsTakenOut(
+        count: told.dropped.count, chats: Set(told.dropped.map(\.chat)).sorted()))
+  }
+  journalUntold(told.untold)
   if !told.counted.isEmpty {
     journal(
       ToldTogether(findings: Set(told.counted.map(\.finding.rawValue)).sorted()))
@@ -215,7 +221,11 @@ private func leaveUntold(_ service: Service) async throws {
         notification: notification.id, chat: notification.chat,
         finding: notification.finding.rawValue, reason: notification.reason))
   }
-  for untold in left.reasons {
+  journalUntold(left.reasons)
+}
+
+private func journalUntold(_ reasons: [DueReason]) {
+  for untold in reasons {
     journal(
       UntoldLine(finding: untold.finding.rawValue, project: untold.project, reason: untold.reason))
   }
@@ -251,14 +261,15 @@ struct ToldLine: JournalEvent {
   var reason: PersonReason
 }
 
-/// A person is told of the findings left untold while Telegram was off, in one message that counts them.
+/// A person is told of the findings left untold before, in one message that counts them.
 struct ToldTogether: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "told together"
   var findings: [Int64]
 }
 
-/// No person is told of a reason, as Telegram is off: the attention tool's needs hold it while it stands.
+/// No person is told of a reason, as Telegram is off, or no chat took the message before those it still waited for were
+/// taken out of the settings: the attention tool's needs hold it while it stands.
 struct UntoldLine: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "untold"
@@ -302,6 +313,14 @@ struct TelegramDropped: JournalEvent {
   var chat: Int64
   var finding: Int64
   var reason: PersonReason
+}
+
+/// Notifications deleted unsent as TELEGRAM_CHAT_IDS no longer names their chats: how many, and the chats.
+struct TelegramDroppedForChatsTakenOut: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "telegram: dropped for chats taken out"
+  var count: Int
+  var chats: [Int64]
 }
 
 /// The database failed: the pass ends, and the next tells again.

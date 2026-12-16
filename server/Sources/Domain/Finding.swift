@@ -85,9 +85,10 @@ public enum FindingLogEntry: Equatable, Sendable, Codable {
   /// A person was told, once for each occasion of the reason; of a stale fix, with the deploys that held its commit
   /// and settled nothing, as they stood then.
   case told(PersonReason, unsettled: [UnsettledFix])
-  /// No person was told of an occasion of the reason, as Telegram was off when it came due, or went off before a chat
-  /// took the message; the same of a stale fix. If the reason still stands once Telegram is on, one message counts every
-  /// finding left so, and a `told` entry follows.
+  /// No person was told of an occasion of the reason, as Telegram was off when it came due, or no chat took the
+  /// message before Telegram went off or the chats it still waited for were taken out of the settings; the same of a
+  /// stale fix. If the reason still stands once Telegram is on, one message counts every finding left so, and a `told`
+  /// entry follows.
   case untold(PersonReason, unsettled: [UnsettledFix])
 }
 

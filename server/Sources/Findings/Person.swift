@@ -14,7 +14,7 @@ public struct PersonFacts: Equatable, Sendable {
   public var escalation: Escalation?
   /// The deploys whose releases registered the commit of its fix, by id.
   public var fixDeploys: [FixDeploy]
-  /// What the log says of each reason a person was told of, or was not as Telegram was off, oldest first.
+  /// What the log says of each reason a person was told of, or was not (an `untold` entry), oldest first.
   public var logged: [LoggedReason]
 
   public init(
@@ -29,7 +29,7 @@ public struct PersonFacts: Equatable, Sendable {
   }
 }
 
-/// The finding's log says at `at` that a person was told of `reason`, or was not as Telegram was off (`isTold` false).
+/// The finding's log says at `at` that a person was told of `reason`, or, where `isTold` is false, was not.
 public struct LoggedReason: Equatable, Sendable {
   public var reason: PersonReason
   public var isTold: Bool
@@ -102,7 +102,7 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
 public enum Telling: Equatable, Sendable {
   /// Nothing, and the log does not say so yet: the reason is due.
   case due
-  /// Nothing, as the log says: Telegram was off.
+  /// Nothing, as the log says with an `untold` entry.
   case leftUntold
   /// Told in a message of its own.
   case alone

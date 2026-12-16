@@ -122,7 +122,7 @@ the cart is saved twice
 ```
 - 2025-12-10T22:23:20Z daily-agent: moved to fixed by c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9, declared by daily-agent.
 - 2025-12-10T22:53:20Z crashcart: a person was told (staleFix). Deploy 8 held the commit, but decided on too few sessions (60 of the 100 that verify a fix). A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it.
-- 2025-12-10T23:03:20Z crashcart: no person was told (staleFix): Telegram was off, or went off before a chat took the message. Deploy 9 (round 2) was registered with the commit after its verdict, which judged no fix. A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it.
+- 2025-12-10T23:03:20Z crashcart: no person was told (staleFix): Telegram was off, or no chat took the message before Telegram went off or the chats it still waited for were taken out of the settings. Deploy 9 (round 2) was registered with the commit after its verdict, which judged no fix. A later deploy that holds the commit, or a later round of one of these, if one comes, can settle it.
 
 ## Next
 

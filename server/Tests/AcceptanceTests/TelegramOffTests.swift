@@ -387,3 +387,80 @@ func aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatToo
     }
   }
 }
+
+/// The message of an escalation waits for chat 42 when 42 is taken out of the settings. It is untold only where no chat
+/// took it and no chat still set is to take it: 7 took it, is to take it now, or refused it.
+@Test(
+  arguments: [
+    (.delivered, [7], [], false), (.delivered, [9], [], false),
+    (.serverError, [7], ["7 escalated"], false), (.blocked, [7], ["7 " + countMessage(1)], true),
+  ] as [(chat7: SendAnswer, nowSet: [Int64], sentNow: [String], isUntold: Bool)])
+func aMessageQueuedForAChatTakenOutOfTheSettingsIsDroppedAndCountedInOneLine(
+  chat7: SendAnswer, nowSet: [Int64], sentNow: [String], isUntold: Bool
+) async throws {
+  try await withFolder { folder in
+    let agent = try await findingOne(folder)
+    try await withFakeTelegram(sends: [(7, chat7), (42, .serverError)]) { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 3 * hourSeconds,
+        telegram: telegram.settings(chats: [7, 42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
+        // the first send that fails ends the tick, with 42's message queued in either case
+        _ = try await waitForSends(server, chat7 == .serverError ? 1 : 2)
+      }
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 3 * hourSeconds + 120,
+        telegram: telegram.settings(chats: nowSet)
+      ) { server in
+        try await waitForTheStartPasses(server)
+        let sent = telegram.messages.map { "\($0.chat ?? 0) \(reasonNamed($0))" }
+        #expect(sent == sentNow)
+        let dropped = try lines(server, msg: "telegram: dropped for chats taken out")
+        #expect(dropped.count == 1, "\(dropped)")
+        for part in [#""count":1"#, #""chats":[42]"#] {
+          #expect(dropped.first?.contains(part) == true, "lacks \(part): \(dropped)")
+        }
+        #expect(try lines(server, msg: "untold").count == (isUntold ? 1 : 0))
+        let naming = try server.journal().filter { $0.contains("123:fake") }
+        #expect(naming == [], "a line names the token")
+      }
+    }
+  }
+}
+
+/// Every chat was replaced before one took a message: the log must not say that a person was told, and the chats now
+/// set are told how many findings wait.
+@Test func whatOnlyChatsTakenOutWereToTakeIsLeftUntoldAndCountedToTheChatsNowSet() async throws {
+  try await withFolder { folder in
+    let agent = try await newErrors(
+      folder, exits: (0..<3).map { javaCrash(pid: Int32($0 + 1), message: "x", method: "m\($0)") })
+    try await withFakeTelegram(sends: [(42, .serverError)]) { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 28 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        let sent = try await waitForSends(server, 1)
+        #expect(sent == ["42 failed"])
+      }
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 28 * hourSeconds + 120,
+        telegram: telegram.settings(chats: [7])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        #expect(telegram.messages.map(\.chat) == [7])
+        #expect(telegram.messages.map(\.text) == [countMessage(3)])
+        let dropped = try lines(server, msg: "telegram: dropped for chats taken out")
+        #expect(dropped.count == 1, "\(dropped)")
+        #expect(dropped.first?.contains(#""count":3"#) == true, "\(dropped)")
+        #expect(try lines(server, msg: "untold").count == 3)
+        let brief = try await verb(server, token: agent, ["brief", "--id", "1"]).stdout
+        #expect(brief.contains("no person was told (waiting)"), "\(brief)")
+      }
+    }
+  }
+}

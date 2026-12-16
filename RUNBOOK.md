@@ -111,6 +111,8 @@ TELEGRAM_CHAT_IDS=<the chats to tell, apart by commas>
   What begins to need a person from then is told each in a message of its own.
   A chat that refused that first message (`telegram: sent` with `refused`: its id is wrong, or the bot was not opened in
   it), or that is added later, is not sent it again: read `needs` then.
+- A chat taken out of `TELEGRAM_CHAT_IDS` is sent nothing from the restart on: what still waited for it is dropped. Findings
+  that no chat took, and that wait for no other chat, are then told to the chats now set in one message that counts them.
 - *Unchecked from here*: the box's Caddyfile forwards crashcart.example.com to 127.0.0.1:9003.
 - Optional: `BLOB_DIR` (default blobs/ beside the database; elsewhere it needs `ReadWritePaths=` in the unit),
   `LISTEN_ADDR` (default 127.0.0.1:9003), `LOG_LEVEL` (the libraries' records: trace, debug, info, notice, warning,
@@ -333,10 +335,14 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
-- `told` (`finding`, `project`, `reason`), `told together` (`findings`: those left untold while Telegram was off, told in one
-  message that counts them), `untold` (the same, of a reason no chat was told of as Telegram is off),
+- `told` (`finding`, `project`, `reason`), `told together` (`findings`: those left untold before, told in one
+  message that counts them), `untold` (the same, of a reason no chat was told of as Telegram is off, or
+  as no chat took the message before those it still waited for were taken out of the settings),
   `telegram: on`, `telegram: sent` delivered, `telegram: passed` (a
-  notification deleted unsent, its reason having passed), `telegram: dropped` (one deleted unsent as Telegram is off).
+  notification deleted unsent, its reason having passed), `telegram: dropped` (one deleted unsent as Telegram is off),
+  `telegram: dropped for chats taken out` (`count`, `chats`: those deleted unsent as TELEGRAM_CHAT_IDS no longer names
+  their chats; a reason no chat took and that waits for no chat still set is then `untold`, and told together to the
+  chats now set).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
 - `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`: serve saw `crashcart-admin binary`
   change the declarations (within a second; one made while serve is stopped has systemd-run's line alone).
@@ -415,9 +421,9 @@ SELECT id, project_id, subject, state, escalation, datetime(opened_at/1000000,'u
 SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_log ORDER BY id;
 ```
 
-8. Whether a person was told (an `untold` entry of query 7's log says Telegram was off, and a `told` one after it that
-   the message counting such findings told it; `sent_at` is set for a chat's
-   refusal too; `telegram: sent` says which):
+8. Whether a person was told (an `untold` entry of query 7's log says that no chat took it, as Telegram was off or the
+   chats it waited for were taken out of the settings, and a `told` one after it that the message counting such findings
+   told it; `sent_at` is set for a chat's refusal too; `telegram: sent` says which):
 
 ```sql
 SELECT finding_id, reason, chat, datetime(due_at/1000000,'unixepoch'), datetime(sent_at/1000000,'unixepoch')
