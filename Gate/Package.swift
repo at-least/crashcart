@@ -24,7 +24,7 @@ let package = Package(
     // the release that parses the Swift of the toolchain the gate runs (6.4)
     .package(url: "https://github.com/swiftlang/swift-syntax.git", exact: "604.0.0"),
     // writes both sides of the SDKs' API from one schema
-    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.21.0"),
+    .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.22.0"),
     // what a gate is made of: its parts and steps, the programs they start by posix_spawn, the shared detekt check
     .package(url: "https://github.com/at-least/OneGate.git", exact: "0.26.0"),
   ],

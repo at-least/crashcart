@@ -31,7 +31,7 @@ actor OldFormatRefusals {
 }
 
 /// The route of sdk/swift/Schema/v1's one method, which the SDKs send every batch with: the path OneRPC gives it.
-let sendBatchPath = "/" + API.pathPrefix + "SendBatch"
+let sendBatchPath = "/" + API.SendBatch.path
 
 extension Routes {
   /// The route an installed build of an SDK before `SendBatch` still sends to. Such an SDK drops a batch on 400 alone

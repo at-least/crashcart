@@ -19,9 +19,4 @@ func root() -> URL {
     .deletingLastPathComponent().appendingPathComponent("sdk/swift")
 }
 
-do {
-  try write(config(), root: root())
-} catch {
-  print(error)
-  exit(1)
-}
+generateMain([config()], root: root())

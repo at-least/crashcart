@@ -1317,7 +1317,7 @@ What the server or an SDK needs is taken in this order:
       side by side. CI and agents take new keys and tokens, apps send only `SendBatch` from their next build, and
       their release steps send `version=` and `build=` as two parameters.
     - Before the first app build that sends `SendBatch` goes to review, the API is frozen, since that build stays
-      installed for years: GenerateAPI calls OneRPC's `release`, as a step of `gate generate` that tagging the SDK runs, and the
+      installed for years: `GenerateAPI release` is a step that tagging the SDK runs, and the
       API.released.txt it writes into sdk/swift/Schema/v1 is committed; and
       `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes, as `generate` then refuses every field added to a released
       method, a `T?` too. From then on a new kind of report is a case more of `Report`, its server deployed before the

@@ -75,7 +75,7 @@ func sendBatch(_ server: Server, key: String, _ body: Data, gzipped: Bool = fals
     headers.append((name: "Content-Encoding", value: "gzip"))
   }
   return try await server.send(
-    .post, "/\(API.pathPrefix)SendBatch", headers: headers, body: gzipped ? try gzip(body) : body)
+    .post, "/" + API.SendBatch.path, headers: headers, body: gzipped ? try gzip(body) : body)
 }
 
 /// A tool's answer as the API writes it.
