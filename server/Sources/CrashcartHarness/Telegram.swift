@@ -7,9 +7,12 @@ import Synchronization
   import Darwin
 #endif
 
-/// Telegram's settings of a harness server: the three variables serve reads, naming a fake.
+/// Telegram's settings of a harness server: the three variables serve reads, naming a fake, or `off`.
 public struct TelegramSettings: Sendable {
   public var environment: [String]
+
+  /// Neither the token nor the chats: serve runs without Telegram.
+  public static let off = TelegramSettings(environment: [])
 }
 
 /// One call the fake Bot API took.

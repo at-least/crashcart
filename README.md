@@ -16,9 +16,9 @@ one for a crash that kept happening to installs all week and that no release
 introduced. An agent reads the finding, fixes the code and names the fix
 commit. crashcart closes the finding only after a release brings that commit
 and the problem stays away. A person is told only what no agent can act on,
-over Telegram; there is no page to open: a person asks an agent, which calls
-the `attention` tool for the findings that wait on them, the server's notices
-and the week's dismissals.
+over Telegram where it is set up; there is no page to open: a person asks an
+agent, which calls the `attention` tool for the findings that wait on them, the
+server's notices and the week's dismissals.
 
 The code is at github.com/at-least/crashcart, under the MIT License.
 

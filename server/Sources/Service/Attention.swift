@@ -52,8 +52,8 @@ public struct Attention: Equatable, Sendable {
 
 extension Service {
   /// What the attention tool answers, each list of findings at most `limit`; `chats` are those Telegram is set to
-  /// tell, the only ones whose refusal is a person's to mend.
-  public func attention(chats: [Int64], limit: Int, now: Timestamp) async throws(QueryRefusal)
+  /// tell, the only ones whose refusal is a person's to mend, or nil while it is off.
+  public func attention(chats: [Int64]?, limit: Int, now: Timestamp) async throws(QueryRefusal)
     -> Attention
   {
     try await query { tx in
@@ -79,7 +79,9 @@ extension Service {
             state: candidate.finding.state, reasons: reasons(candidate, now: now))
         }, needsCount: needs.count,
         notices: standingNotices(
-          refusingChats: try tx.refusingChats().filter(chats.contains),
+          telegram: try chats.map { chats in
+            .on(refusingChats: try tx.refusingChats().filter(chats.contains))
+          } ?? .off,
           backlog: Backlog(
             waiting: try tx.waitingReports(), oldestWaitingAt: try tx.oldestWaitingReport(),
             failed: try tx.failedReports()), projects: projects, now: now),

@@ -99,7 +99,8 @@ enum FindingEvidence: Codable {           // what opened it
 }
 enum FindingLogEntry: Codable {
   case opened(Evidence), openedOngoing(Ongoing), note(String), moved(FindingState), escalated(String),
-    recurred(Evidence, deploy: DeployID), told(PersonReason, unsettled: [UnsettledFix])
+    recurred(Evidence, deploy: DeployID), told(PersonReason, unsettled: [UnsettledFix]),
+    untold(PersonReason, unsettled: [UnsettledFix])
 }
 enum PersonReason: String, Codable, CaseIterable { case escalated, waiting, staleFix }
 ```
@@ -432,7 +433,8 @@ that a reader decoding the answer would print as the character), and Telegram's 
     `waiting`, `staleFix` (with `unsettled`, `unsettledFixWords`' sentence), each with `since_ms`, when its occasion
     began.
   - `notices`: what no finding holds, so no agent has it as work, decided from values by `standingNotices` (the
-    `Findings` target) and each worded in its `detail`: `chatRefuses` (a chat Telegram refuses, of those
+    `Findings` target) and each worded in its `detail`: `telegramOff` (serve runs without
+    Telegram's settings, so no finding reaches a person who asked nothing), `chatRefuses` (a chat Telegram refuses, of those
     `TELEGRAM_CHAT_IDS` still names: its last refusal is newer than its last delivery), `reportsWaiting` (reports
     waiting over 10 minutes, `backlogStaleAfter`), `reportsFailed` (reports whose read failed), `unsymbolicated` (a
     project's unsymbolicated errors of the last week, with the files they lacked, once they are as many as open an
@@ -448,9 +450,15 @@ that a reader decoding the answer would print as the character), and Telegram's 
   as it reads a brief's fences.
 - A `HEAD` of any path is answered as its `GET` without the body, so an uptime probe that sends one reads the
   status a GET would and writes no `api: refused` line.
-- **Telegram** is required: `serve` refuses to start without `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_IDS` (neither, or
-  one without the other), as with no page it is what reaches a person who asked nothing. It sends
-  three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
+- **Telegram** is what reaches a person who asked nothing, as there is no page. It is on with `TELEGRAM_BOT_TOKEN` and
+  `TELEGRAM_CHAT_IDS`; one without the other, or a value that cannot be read, stops `serve`, so a mistake is never
+  taken for off. With neither, `serve` runs without it: the `telegram: off` line at start and the attention tool's
+  notice `telegramOff` say so, and the person pass logs each reason due as `untold(reason)` in place of `told`, which
+  ends the occasion as `told` does, and queues nothing. So no unsent message piles up, and Telegram turned on later
+  tells what begins to stand from then, never at once every finding that has waited for months; those stay in the
+  attention tool's `needs`. A notification left unsent when Telegram went off is deleted (`telegram: dropped`), as an outage's
+  messages would else be sent months later, and its reason, if it still stands, logged as `untold` unless another chat
+  took it. It sends three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
   verified or reopened it, and none that registered the commit still watching). The attention tool's `needs` and Telegram read one list of reasons, so they never disagree. A person is told once
   an occasion of a reason (an escalation, a time the finding became open, a fix declared): the person pass logs
   `told(reason)` on the finding, which holds the once, and queues one notification a chat. A
@@ -489,7 +497,7 @@ cannot be written, that is a directory, a file the user cannot write, no databas
 deletes one file there, so a batch never meets it first as a 500); a
 `LISTEN_ADDR` that is not `<host>:<port>` split at its last colon (an IPv6 host stands in brackets), whose port is
 past 65535, where another process listens or whose host is none of the machine's (HTTP hands the entry a
-`ListenFailure`, so NIO's errors stay in HTTP); Telegram's settings left out (5.4); a `PUBLIC_URL` that is no http or https URL with a host. It reads `DATABASE_PATH`, `BLOB_DIR`, `CLOCK_OFFSET_SECONDS` (the acceptance tests' lever on time: every
+`ListenFailure`, so NIO's errors stay in HTTP); one of Telegram's two settings without the other, chat ids that are no whole numbers, or a `TELEGRAM_API_URL` that is neither https nor http to 127.0.0.1, with Telegram off too (5.4); a `PUBLIC_URL` that is no http or https URL with a host. It reads `DATABASE_PATH`, `BLOB_DIR`, `CLOCK_OFFSET_SECONDS` (the acceptance tests' lever on time: every
 crashcart process reads its clock that many seconds ahead, so a restart is a later hour or day; never set on the box), `CLOCK_FROZEN` (`1` holds every reading of a process's clock at its first, so a test's burst falls in one second
 however slow the machine; never set on the box), `WORKER_OFF` (`1` runs serve without its symbolication worker, so
 what it stores waits for the next start whatever the machine's speed; never set on the box),
@@ -505,13 +513,13 @@ with), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_IDS` (whole numbers apart by commas)
 `WATCHDOG=1` after each tick's passes, which `WatchdogSec` waits for). `/health` answers `ok` with the backlog (reports waiting, and failed reads), and 503 with the reason in the journal when the
 database does not answer: it reads the backlog in a write transaction that writes nothing, since a reader's snapshot
 answers beside a writer that fails, and ingest needs the writer; so it waits while a long write holds the writer. Each refusal and decision is one JSON journal line (`ingest: refused` with the `project` once its key named one, `ingest: old format refused`, `api: refused` with the `token`'s name once it was read and the `project` the request named,
-`verdict`, `ongoing`, `sweep`, `told`, `telegram: sent`, `telegram: passed`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
+`verdict`, `ongoing`, `sweep`, `told`, `untold`, `telegram: sent`, `telegram: passed`, `telegram: dropped`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
 (UTC to the millisecond, `2026-12-11T07:27:18.123Z`, so the lines of one second keep their order), `level` and `msg`;
 a line the journal does not take (a full disk, a reader gone) is dropped, and serve ignores SIGPIPE, so no write of
 a line ends the server: the server's own lines are typed events written by `journal(_:)`, each a `JournalEvent` whose type
 says its level, so none is written without one: `error` for a failure of the server's or of what it depends on (a
 500, a pass the database stopped, a read that failed, a notification Telegram did not answer), `warning` for what a
-person should look at (a chat's refusal, `serve: test levers set` at a start with a test's lever set), `notice` for a
+person should look at (a chat's refusal, `serve: test levers set` at a start with a test's lever set, `telegram: off` at one without Telegram's settings), `notice` for a
 refusal a client or a person caused (a 4xx), `info` for what was stored or decided; a stop cancels
 the passes and writes no failure. The libraries'
 (Hummingbird's, NIO's) swift-log records go through Journal's LogHandler, bootstrapped at the entry, as JSON lines
@@ -768,7 +776,7 @@ rounds of 6.4 are told by.
   was registered after its verdict, which judged no fix. Its words say which: each decided deploy whose release
   registered the commit is an `UnsettledFix` (the deploy, and `unsymbolicated`, `tooFewSessions` or `decidedBefore`),
   computed by `unsettledFix` from what `judgeFix` read and worded once by `unsettledFixWords`, which the attention tool, Telegram,
-  the brief's Next and the `told` entry (holding them as they stood when a person was told) all show, naming the
+  the brief's Next and the `told` and `untold` entries (holding them as they stood then) all show, naming the
   setup item's brief where a missing symbol file is the cause; whether the commit was merged and released is asked
   only where no deploy's release holds it.
 - A verdict's regression meets the newest finding of its subject (of a group, whatever its rule, so a group has one
@@ -1276,7 +1284,11 @@ What the server or an SDK needs is taken in this order:
     plain JSON; the iOS e2e app (e2e/ios) and its release step are made. Depends on 7, 16. Tests: `swift test` in
     sdk/swift, the real sender to a harness server, the iOS e2e of section 8.
 19. **The person's reading.** The `attention` tool (its three lists filled by `Service`, its notices decided by
-    `standingNotices`), no page, and Telegram required of `serve`. Depends on 15. Tests:
+    `standingNotices`), no page, and `serve` without Telegram's settings. Depends on 15. Tests:
+    `serveStartsWithoutTelegramsSettingsAndSaysSoInOneLine`, `telegramOffIsANoticeOfTheAttentionToolUntilItIsSet`,
+    `whatNeedsAPersonWhileTelegramIsOffIsInNeedsAndIsNotSentOnceItIsOn`,
+    `aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatTookIt`,
+    `aMessageDroppedForAReasonThatPassedEndsNoLaterOccasionOfIt`,
     `theAttentionToolAndTelegramReadOneList`, `aDismissalIsListedWithItsReasonForAWeek`,
     `aChatTelegramRefusesIsOneNotice`, `aProjectThatNeverSentAndOneWithNoDeployAreNotices`,
     `theAttentionToolTakesAnAgentTokenAndNoArgument`, `noPageIsServed`, `aHeadIsAnsweredAsItsGetWithoutTheBody`,

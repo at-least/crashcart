@@ -179,7 +179,8 @@ struct Crashcart: AsyncParsableCommand {
 
       The admin commands read DATABASE_PATH, BLOB_DIR (default: blobs beside the database), LISTEN_ADDR (serve; \
       default 127.0.0.1:9003), PUBLIC_URL (what apps and CI reach crashcart at), and TELEGRAM_BOT_TOKEN and \
-      TELEGRAM_CHAT_IDS (serve; the bot and the chats that tell a person of a finding no agent can act on).
+      TELEGRAM_CHAT_IDS (serve; the bot and the chats that tell a person of a finding no agent can act on; both left \
+      out, serve runs without Telegram).
       """,
     subcommands: [
       Init.self, Serve.self, ProjectCommand.self, KeyCommand.self, TokenCommand.self,

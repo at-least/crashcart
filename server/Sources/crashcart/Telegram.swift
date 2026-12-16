@@ -139,31 +139,13 @@ func cutToUTF16(_ text: String) -> String {
   return kept + "…"
 }
 
-/// Tells a person of each reason due, then sends each notification due through Telegram.
-func tell(_ service: Service, telegram: Telegram) async {
+/// Tells a person of each reason due through Telegram, or, while it is off (nil), logs each as untold.
+func personPass(_ service: Service, telegram: Telegram?) async {
   do {
-    for told in try await service.personPass(chats: telegram.chats, now: now()) {
-      journal(ToldLine(finding: told.finding.rawValue, project: told.project, reason: told.reason))
-    }
-    let claimed = try await service.claimNotifications(now: now())
-    for notification in claimed.passed {
-      journal(
-        TelegramPassed(
-          notification: notification.id, chat: notification.chat,
-          finding: notification.finding.rawValue,
-          reason: notification.reason))
-    }
-    for notification in claimed.send {
-      let (delivery, cause) = await telegram.send(telegramText(notification), to: notification.chat)
-      try await service.record(delivery, of: notification, now: now())
-      journal(
-        TelegramSent(
-          notification: notification.id, chat: notification.chat, delivery: delivery,
-          error: cause))
-      // Telegram is down or slow: the rest wait for their claim to end rather than hold the tick
-      if delivery == .failed {
-        return
-      }
+    if let telegram {
+      try await tell(service, telegram: telegram)
+    } else {
+      try await leaveUntold(service)
     }
   } catch is CancellationError {
     return
@@ -172,11 +154,62 @@ func tell(_ service: Service, telegram: Telegram) async {
   }
 }
 
+/// Tells a person of each reason due, then sends each notification due through Telegram.
+private func tell(_ service: Service, telegram: Telegram) async throws {
+  for told in try await service.tellDue(chats: telegram.chats, now: now()) {
+    journal(ToldLine(finding: told.finding.rawValue, project: told.project, reason: told.reason))
+  }
+  let claimed = try await service.claimNotifications(now: now())
+  for notification in claimed.passed {
+    journal(
+      TelegramPassed(
+        notification: notification.id, chat: notification.chat,
+        finding: notification.finding.rawValue,
+        reason: notification.reason))
+  }
+  for notification in claimed.send {
+    let (delivery, cause) = await telegram.send(telegramText(notification), to: notification.chat)
+    try await service.record(delivery, of: notification, now: now())
+    journal(
+      TelegramSent(
+        notification: notification.id, chat: notification.chat, delivery: delivery,
+        error: cause))
+    // Telegram is down or slow: the rest wait for their claim to end rather than hold the tick
+    if delivery == .failed {
+      return
+    }
+  }
+}
+
+/// Logs each reason due as untold, and deletes each notification left unsent from a time Telegram was on.
+private func leaveUntold(_ service: Service) async throws {
+  let left = try await service.leaveDueUntold(now: now())
+  for notification in left.dropped {
+    journal(
+      TelegramDropped(
+        notification: notification.id, chat: notification.chat,
+        finding: notification.finding.rawValue, reason: notification.reason))
+  }
+  for untold in left.reasons {
+    journal(
+      UntoldLine(finding: untold.finding.rawValue, project: untold.project, reason: untold.reason))
+  }
+}
+
 struct TelegramOn: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "telegram: on"
   var bot: String
   var chats: Int
+}
+
+/// serve started with neither of Telegram's settings.
+struct TelegramOff: JournalEvent {
+  var level: JournalLevel { .warning }
+  var msg = "telegram: off"
+  var detail =
+    "no finding reaches a person through Telegram: crashcart attention lists what needs one. Give "
+    + "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS in serve's environment and restart it to turn Telegram on"
 }
 
 struct TelegramGetMeFailed: JournalEvent {
@@ -188,6 +221,15 @@ struct TelegramGetMeFailed: JournalEvent {
 struct ToldLine: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "told"
+  var finding: Int64
+  var project: String
+  var reason: PersonReason
+}
+
+/// No person is told of a reason, as Telegram is off: the attention tool's needs hold it while it stands.
+struct UntoldLine: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "untold"
   var finding: Int64
   var project: String
   var reason: PersonReason
@@ -212,6 +254,17 @@ struct TelegramSent: JournalEvent {
 struct TelegramPassed: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "telegram: passed"
+  var notification: Int64
+  var chat: Int64
+  var finding: Int64
+  var reason: PersonReason
+}
+
+/// A notification deleted unsent as Telegram is off: it was queued while Telegram was on, and neither delivered nor
+/// refused.
+struct TelegramDropped: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "telegram: dropped"
   var notification: Int64
   var chat: Int64
   var finding: Int64

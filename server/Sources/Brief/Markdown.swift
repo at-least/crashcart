@@ -411,6 +411,10 @@ func noteText(_ line: LoggedEntry, project: String) -> String {
   case .told(let reason, let unsettled):
     return head + "a person was told (\(reason.rawValue))."
       + (reason == .staleFix ? " \(unsettledFixWords(unsettled, project: project))" : "") + "\n"
+  case .untold(let reason, let unsettled):
+    return head
+      + "no person was told (\(reason.rawValue)): Telegram was off, or went off before a chat took the message."
+      + (reason == .staleFix ? " \(unsettledFixWords(unsettled, project: project))" : "") + "\n"
   }
 }
 

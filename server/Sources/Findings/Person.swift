@@ -14,23 +14,24 @@ public struct PersonFacts: Equatable, Sendable {
   public var escalation: Escalation?
   /// The deploys whose releases registered the commit of its fix, by id.
   public var fixDeploys: [FixDeploy]
-  /// When a person was told, oldest first.
-  public var told: [ToldAt]
+  /// The reasons a person was told of, or not told of as Telegram was off, oldest first.
+  public var logged: [LoggedReason]
 
   public init(
     state: FindingState, openSince: Timestamp, escalation: Escalation?, fixDeploys: [FixDeploy],
-    told: [ToldAt]
+    logged: [LoggedReason]
   ) {
     self.state = state
     self.openSince = openSince
     self.escalation = escalation
     self.fixDeploys = fixDeploys
-    self.told = told
+    self.logged = logged
   }
 }
 
-/// A person was told of `reason` at `at`.
-public struct ToldAt: Equatable, Sendable {
+/// The finding's log says at `at` that a person was told of `reason`, or was not as Telegram was off: either ends the
+/// occasion, so a reason is told once and Telegram turned on sends no old message.
+public struct LoggedReason: Equatable, Sendable {
   public var reason: PersonReason
   public var at: Timestamp
 
@@ -96,9 +97,9 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
   }
 }
 
-/// The standing reasons no person was told of since their occasion began.
+/// The standing reasons the log does not hold, as told or as untold, since their occasion began.
 public func reasonsToTell(_ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
   standingReasons(facts, now: now).filter { standing in
-    !facts.told.contains { $0.reason == standing.reason && $0.at >= standing.since }
+    !facts.logged.contains { $0.reason == standing.reason && $0.at >= standing.since }
   }.map(\.reason)
 }

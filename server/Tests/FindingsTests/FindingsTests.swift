@@ -117,10 +117,11 @@ let hourMicros: Int64 = 3_600_000_000
 
 func facts(
   _ state: FindingState, openSince: Timestamp = now, escalation: Escalation? = nil,
-  fixDeploys: [FixDeploy] = [], told: [ToldAt] = []
+  fixDeploys: [FixDeploy] = [], logged: [LoggedReason] = []
 ) -> PersonFacts {
   PersonFacts(
-    state: state, openSince: openSince, escalation: escalation, fixDeploys: fixDeploys, told: told)
+    state: state, openSince: openSince, escalation: escalation, fixDeploys: fixDeploys,
+    logged: logged)
 }
 
 func hours(_ count: Int64) -> Timestamp {
@@ -131,11 +132,13 @@ func hours(_ count: Int64) -> Timestamp {
   #expect(reasonsToTell(facts(.open), now: hours(24)) == [])
   #expect(reasonsToTell(facts(.open), now: hours(25)) == [.waiting])
   #expect(
-    reasonsToTell(facts(.open, told: [ToldAt(.waiting, at: hours(25))]), now: hours(30)) == [])
+    reasonsToTell(facts(.open, logged: [LoggedReason(.waiting, at: hours(25))]), now: hours(30))
+      == [])
   // reopened later, it waits again
   #expect(
     reasonsToTell(
-      facts(.open, openSince: hours(40), told: [ToldAt(.waiting, at: hours(25))]), now: hours(65))
+      facts(.open, openSince: hours(40), logged: [LoggedReason(.waiting, at: hours(25))]),
+      now: hours(65))
       == [.waiting])
 }
 
@@ -145,12 +148,14 @@ func hours(_ count: Int64) -> Timestamp {
   #expect(reasonsToTell(facts(.open, escalation: asked), now: hours(30)) == [.escalated])
   #expect(
     reasonsToTell(
-      facts(.open, escalation: asked, told: [ToldAt(.escalated, at: hours(1))]), now: hours(30))
+      facts(.open, escalation: asked, logged: [LoggedReason(.escalated, at: hours(1))]),
+      now: hours(30))
       == [])
   let again = Escalation(reason: "still?", at: hours(50))
   #expect(
     reasonsToTell(
-      facts(.open, escalation: again, told: [ToldAt(.escalated, at: hours(1))]), now: hours(50))
+      facts(.open, escalation: again, logged: [LoggedReason(.escalated, at: hours(1))]),
+      now: hours(50))
       == [.escalated])
   let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
   #expect(reasonsToTell(facts(dismissed, escalation: asked), now: hours(30)) == [])

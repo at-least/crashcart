@@ -101,7 +101,7 @@ struct AttentionJSON: Encodable {
   }
 
   struct NoticeJSON: Encodable {
-    /// chatRefuses, reportsWaiting, reportsFailed, unsymbolicated, noSignal, staleSignal or noDeploy.
+    /// telegramOff, chatRefuses, reportsWaiting, reportsFailed, unsymbolicated, noSignal, staleSignal or noDeploy.
     var notice: String
     var project: String?
     var chat: Int64?
@@ -120,6 +120,12 @@ struct AttentionJSON: Encodable {
 
     init(_ notice: Notice) {
       switch notice {
+      case .telegramOff:
+        self.notice = "telegramOff"
+        detail =
+          "crashcart runs without Telegram, so no finding reaches a person who does not ask here. Set "
+          + "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS for crashcart serve and restart it: it then tells what begins "
+          + "to need a person from that start, and what needs one already stays in needs alone."
       case .chatRefuses(let chat):
         self.notice = "chatRefuses"
         self.chat = chat

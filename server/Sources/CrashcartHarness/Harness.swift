@@ -42,7 +42,8 @@ public struct Server: Sendable {
   public let folder: URL
   /// Seconds every crashcart process of this server reads the clock ahead: the tests' lever on time.
   public let clockOffsetSeconds: Int64
-  /// Telegram's settings, which serve needs: the test's own, or a fake's that answers every chat 200.
+  /// Telegram's settings: those the test gives (a fake's, or `off`), else those of a fake this server starts, which
+  /// answers every chat 200.
   let telegram: TelegramSettings
 
   /// The environment of every crashcart process the harness runs for this server.
@@ -152,7 +153,7 @@ public func withServer<T>(
 /// The chat a harness server's own fake Telegram is told to tell.
 let harnessChat: Int64 = 1
 
-/// The same, telling the fake Telegram of the test's that `telegram` names.
+/// The same, telling the fake Telegram of the test's that `telegram` names, or none where it is `off`.
 public func withServer<T>(
   in folder: URL, clockOffsetSeconds: Int64 = 0, environment: [String] = [],
   telegram: TelegramSettings, _ body: (Server) async throws -> T

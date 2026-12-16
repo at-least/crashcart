@@ -10,8 +10,8 @@ public struct PersonCandidate: Sendable {
   public var openSince: Timestamp
   /// The deploys whose releases registered its fix's commit, by id.
   public var fixDeploys: [FixDeploy]
-  /// When a person was told, by reason, oldest first.
-  public var told: [(reason: PersonReason, at: Timestamp)]
+  /// When the log says a person was told, or was not as Telegram was off, by reason, oldest first.
+  public var logged: [(reason: PersonReason, at: Timestamp)]
 }
 
 /// A notification due to a chat, with what its text says.
@@ -48,20 +48,20 @@ extension ReadTx {
       if case .fixed(let commit, _, _) = finding.state {
         fixDeploys = try deploys(holding: commit, project: finding.projectID)
       }
-      let told = try db.rows(
+      let logged = try db.rows(
         """
         SELECT at, entry FROM finding_log WHERE finding_id = \(finding.id.rawValue)
-        AND json_extract(entry, '$.told') IS NOT NULL ORDER BY id
+        AND (json_extract(entry, '$.told') IS NOT NULL OR json_extract(entry, '$.untold') IS NOT NULL) ORDER BY id
         """
-      ).compactMap { told -> (reason: PersonReason, at: Timestamp)? in
-        guard case .told(let reason, _) = try told.json("entry") as FindingLogEntry else {
-          return nil
+      ).compactMap { row -> (reason: PersonReason, at: Timestamp)? in
+        switch try row.json("entry") as FindingLogEntry {
+        case .told(let reason, _), .untold(let reason, _): (reason, try row.raw("at"))
+        case .opened, .openedOngoing, .note, .moved, .escalated, .recurred: nil
         }
-        return (reason, try told.raw("at"))
       }
       return PersonCandidate(
         finding: finding, project: try row["slug"], openSince: try row.raw("open_since"),
-        fixDeploys: fixDeploys, told: told)
+        fixDeploys: fixDeploys, logged: logged)
     }
   }
 }
@@ -72,6 +72,23 @@ extension ReadTx {
     try db.value(
       """
       SELECT EXISTS (SELECT 1 FROM notifications WHERE sent_at IS NULL AND due_at <= \(now.rawValue))
+      """) ?? false
+  }
+
+  /// Every notification neither delivered nor refused, due or claimed, by id.
+  public func unsentNotifications() throws -> [DueNotification] {
+    try dueNotifications(now: Timestamp(rawValue: .max), limit: .max)
+  }
+
+  /// Whether a chat took a notification of `reason` since the finding's log last said a person was told of it. A
+  /// refusal ends a notification too, so a chat's last delivery says whether it took it.
+  public func wasDelivered(_ reason: PersonReason, of finding: FindingID) throws -> Bool {
+    try db.value(
+      """
+      SELECT EXISTS (SELECT 1 FROM notifications JOIN chats ON chats.chat = notifications.chat
+      WHERE finding_id = \(finding.rawValue) AND reason = \(reason.rawValue) AND sent_at >= (
+      SELECT MAX(at) FROM finding_log WHERE finding_id = \(finding.rawValue)
+      AND json_extract(entry, '$.told._0') = \(reason.rawValue)) AND last_delivered_at >= sent_at)
       """) ?? false
   }
 
@@ -115,6 +132,13 @@ extension WriteTx {
     }
   }
 
+  /// Logs that no person is told of `reason`, as Telegram is off.
+  public func leaveUntold(
+    _ reason: PersonReason, unsettled: [UnsettledFix], of finding: FindingID, at now: Timestamp
+  ) throws {
+    try log(.untold(reason, unsettled: unsettled), on: finding, by: "crashcart", at: now)
+  }
+
   /// Claims a notification: it is not due again before `until`, so a send that ends with no word is sent again then,
   /// at least once.
   public func claim(_ notification: Int64, until: Timestamp) throws {
@@ -124,7 +148,7 @@ extension WriteTx {
       """)
   }
 
-  /// Deletes a notification whose reason passed before it was sent.
+  /// Deletes a notification that is not to be sent: its reason passed, or Telegram is off.
   public func deleteNotification(_ notification: Int64) throws {
     try db.execute("DELETE FROM notifications WHERE id = \(notification)")
   }

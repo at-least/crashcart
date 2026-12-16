@@ -14,14 +14,16 @@ private func sending(_ slug: String, secondsAgo: Int64 = 60, hasDeploy: Bool = t
 
 @Test func aProjectThatSendsAndWasDeployedHasNoNotice() {
   #expect(
-    standingNotices(refusingChats: [], backlog: quiet, projects: [sending("shop")], now: now)
+    standingNotices(
+      telegram: .on(refusingChats: []), backlog: quiet, projects: [sending("shop")], now: now
+    )
       == [])
 }
 
 @Test func reportsWaitingLessThanTenMinutesAreNoBacklog() {
   func notices(minutes: Int64) -> [Notice] {
     standingNotices(
-      refusingChats: [],
+      telegram: .on(refusingChats: []),
       backlog: Backlog(
         waiting: 3, oldestWaitingAt: now.adding(-minutes * 60_000_000), failed: 0),
       projects: [], now: now)
@@ -34,7 +36,8 @@ private func sending(_ slug: String, secondsAgo: Int64 = 60, hasDeploy: Bool = t
 @Test func aSignalIsStaleFromADayOld() {
   func notices(secondsAgo: Int64) -> [Notice] {
     standingNotices(
-      refusingChats: [], backlog: quiet, projects: [sending("shop", secondsAgo: secondsAgo)],
+      telegram: .on(refusingChats: []), backlog: quiet,
+      projects: [sending("shop", secondsAgo: secondsAgo)],
       now: now)
   }
   #expect(notices(secondsAgo: 24 * 3_600 - 1) == [])
@@ -49,7 +52,8 @@ private func sending(_ slug: String, secondsAgo: Int64 = 60, hasDeploy: Bool = t
   func notices(errors: Int) -> [Notice] {
     var shop = sending("shop")
     shop.unsymbolicatedWeek = Unsymbolicated(errors: errors, missing: [library])
-    return standingNotices(refusingChats: [], backlog: quiet, projects: [shop], now: now)
+    return standingNotices(
+      telegram: .on(refusingChats: []), backlog: quiet, projects: [shop], now: now)
   }
   #expect(notices(errors: ongoingMinEvents - 1) == [])
   #expect(
@@ -62,13 +66,15 @@ private func sending(_ slug: String, secondsAgo: Int64 = 60, hasDeploy: Bool = t
 @Test func theNoticesStandInOneOrderTheServersFirstThenEachProjects() {
   let never = ProjectFacts(
     slug: "new", lastBatchAt: nil, hasDeploy: false, unsymbolicatedWeek: .none)
-  #expect(
-    standingNotices(
-      refusingChats: [7, 42], backlog: Backlog(waiting: 0, oldestWaitingAt: nil, failed: 2),
-      // a project nothing arrived for has no deploy either, and one notice says so
-      projects: [never, sending("shop", hasDeploy: false)], now: now)
-      == [
-        .chatRefuses(7), .chatRefuses(42), .reportsFailed(2), .noSignal(project: "new"),
-        .noDeploy(project: "shop"),
-      ])
+  let cases: [(telegram: TelegramState, notices: [Notice])] = [
+    (.on(refusingChats: [7, 42]), [.chatRefuses(7), .chatRefuses(42)]), (.off, [.telegramOff]),
+  ]
+  for (telegram, first) in cases {
+    #expect(
+      standingNotices(
+        telegram: telegram, backlog: Backlog(waiting: 0, oldestWaitingAt: nil, failed: 2),
+        // a project nothing arrived for has no deploy either, and one notice says so
+        projects: [never, sending("shop", hasDeploy: false)], now: now)
+        == first + [.reportsFailed(2), .noSignal(project: "new"), .noDeploy(project: "shop")])
+  }
 }

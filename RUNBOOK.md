@@ -18,7 +18,7 @@ Caddy :443 ─► crashcart 127.0.0.1:9003 ─┬─► SQLite /var/lib/crashcar
 ```
 
 - crashcart serves no page. A person is told over Telegram (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS in
-  crashcart.env, which serve does not start without), and asks an agent the rest: `crashcart attention`.
+  crashcart.env; with neither nobody is told), and asks an agent the rest: `crashcart attention`.
 
 ## Install
 
@@ -102,8 +102,13 @@ TELEGRAM_CHAT_IDS=<the chats to tell, apart by commas>
 ```
 
 - `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_IDS` are how a person is told of a finding no agent can act on: serve does
-  not start without both, and stops at a token Telegram refuses. A chat's id is a whole number, a group's negative;
+  not start with one alone, and stops at a token Telegram refuses. A chat's id is a whole number, a group's negative;
   the bot must have been opened in each chat, or Telegram refuses the chat (`crashcart attention` then names it).
+- Both left out or empty, serve runs without Telegram: it writes `telegram: off` (warning) at start, and `crashcart attention`
+  has the notice `telegramOff` until they are given. What needs a person is in `crashcart attention`'s `needs` as
+  always, and someone has to ask for it. Once they are given and serve is restarted, Telegram tells what begins to
+  need a person from then; what began while it was off, or waited unsent when it went off, is sent by no message, so
+  read `needs` once at that time.
 - *Unchecked from here*: the box's Caddyfile forwards crashcart.example.com to 127.0.0.1:9003.
 - Optional: `BLOB_DIR` (default blobs/ beside the database; elsewhere it needs `ReadWritePaths=` in the unit),
   `LISTEN_ADDR` (default 127.0.0.1:9003), `LOG_LEVEL` (the libraries' records: trace, debug, info, notice, warning,
@@ -302,6 +307,8 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
 - `telegram: sent` with `"delivery":"refused"` (`chat`, `error`): the chat blocked or removed the bot;
   `crashcart attention` names the chat until a later message to it is delivered. Add the bot back or take the chat out of
   TELEGRAM_CHAT_IDS.
+- `telegram: off` (`detail`): serve started with neither of Telegram's settings (Install step 4), so nobody is told
+  through it.
 - `serve: test levers set` (`levers`): crashcart.env holds a setting only tests give; remove it.
 
 **notice**: a client or a person was refused.
@@ -324,8 +331,9 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
-- `told` (`finding`, `project`, `reason`), `telegram: on`, `telegram: sent` delivered, `telegram: passed` (a
-  notification deleted unsent, its reason having passed).
+- `told` (`finding`, `project`, `reason`), `untold` (the same, of a reason no chat was told of as Telegram is off),
+  `telegram: on`, `telegram: sent` delivered, `telegram: passed` (a
+  notification deleted unsent, its reason having passed), `telegram: dropped` (one deleted unsent as Telegram is off).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
 - `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`: serve saw `crashcart-admin binary`
   change the declarations (within a second; one made while serve is stopped has systemd-run's line alone).
@@ -404,7 +412,8 @@ SELECT id, project_id, subject, state, escalation, datetime(opened_at/1000000,'u
 SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_log ORDER BY id;
 ```
 
-8. Whether a person was told (`sent_at` is set for a chat's refusal too; `telegram: sent` says which):
+8. Whether a person was told (an `untold` entry of query 7's log says Telegram was off; `sent_at` is set for a chat's
+   refusal too; `telegram: sent` says which):
 
 ```sql
 SELECT finding_id, reason, chat, datetime(due_at/1000000,'unixepoch'), datetime(sent_at/1000000,'unixepoch')
@@ -476,4 +485,4 @@ counts).
 ## Agents' schedule
 
 None runs: no machine starts an agent on crashcart's findings by itself, so a finding is read when a person asks an
-agent to, and one nobody took is told on Telegram 25 hours after it opened (`waiting`).
+agent to, and one nobody took is told on Telegram, where it is set, 25 hours after it opened (`waiting`).

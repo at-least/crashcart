@@ -8,10 +8,10 @@ public import Service
 
 /// Serves the API on `host`:`port` (0 for any free port) until SIGTERM or SIGINT, saying the bound port in the
 /// journal once it listens, and calling `listening` then; `reportsStored` is called after a batch stores a report, and
-/// `clock` says the time; `chats` are those Telegram is set to tell. An address it cannot listen on throws
-/// `ListenFailure`.
+/// `clock` says the time; `chats` are those Telegram is set to tell, or nil while it is off. An address it cannot listen
+/// on throws `ListenFailure`.
 public func serve(
-  _ service: Service, host: String, port: Int, version: String, chats: [Int64],
+  _ service: Service, host: String, port: Int, version: String, chats: [Int64]?,
   clock: @escaping @Sendable () -> Timestamp, reportsStored: @escaping @Sendable () -> Void,
   listening: @escaping @Sendable () -> Void
 ) async throws {

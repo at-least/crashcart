@@ -187,15 +187,21 @@ extension Settings {
     return (String(host), port)
   }
 
-  /// Telegram, which serve needs: it is what reaches a person who asked nothing.
-  func requireTelegram() throws -> Telegram {
+  /// Telegram, which reaches a person who asked nothing, or nil where neither its token nor its chats are given:
+  /// serve then runs with it off. One without the other, or a value that cannot be read, is refused, so a mistake is
+  /// never taken for off.
+  func telegramIfSet() throws -> Telegram? {
+    // the token is in the URL: plain http only to this machine, where the tests' fake answers
+    guard let api = URL(string: telegramAPI),
+      api.scheme == "https"
+        || (api.scheme == "http" && api.host == "127.0.0.1")
+    else {
+      throw Mistake(
+        words: "TELEGRAM_API_URL is \(telegramAPI), not an https URL (http only to 127.0.0.1)")
+    }
     switch (telegramBotToken, telegramChatIDs) {
     case (nil, nil):
-      throw Mistake(
-        words:
-          "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS are required: Telegram is how crashcart tells a person of a "
-          + "finding no agent can act on (the token BotFather printed, and the chats' ids apart by commas)"
-      )
+      return nil
     case (let token?, let ids?):
       let chats = ids.split(separator: ",", omittingEmptySubsequences: false).map {
         $0.trimmingCharacters(in: .whitespaces)
@@ -206,14 +212,6 @@ extension Settings {
           words:
             "TELEGRAM_CHAT_IDS is \(ids), not chat ids (whole numbers, a group's negative) apart by commas"
         )
-      }
-      // the token is in the URL: plain http only to this machine, where the tests' fake answers
-      guard let api = URL(string: telegramAPI),
-        api.scheme == "https"
-          || (api.scheme == "http" && api.host == "127.0.0.1")
-      else {
-        throw Mistake(
-          words: "TELEGRAM_API_URL is \(telegramAPI), not an https URL (http only to 127.0.0.1)")
       }
       return Telegram(token: token, api: api, chats: Array(Set(parsed)).sorted())
     case (nil, _?):
@@ -365,14 +363,18 @@ struct Serve: AsyncParsableCommand {
     if !settings.testLevers.isEmpty {
       journal(TestLeversSet(levers: settings.testLevers))
     }
-    let telegram = try settings.requireTelegram()
-    try await telegram.checkToken()
+    let telegram = try settings.telegramIfSet()
+    if let telegram {
+      try await telegram.checkToken()
+    } else {
+      journal(TelegramOff())
+    }
     let notifier = settings.notifySocket.map(SystemdNotifier.init)
     let (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     try await withThrowingTaskGroup { group in
       group.addTask {
         try await HTTP.serve(
-          service, host: host, port: port, version: version, chats: telegram.chats, clock: now,
+          service, host: host, port: port, version: version, chats: telegram?.chats, clock: now,
           reportsStored: { wake.yield() },
           listening: {
             if notifier?.send("READY=1") == false {
@@ -421,7 +423,7 @@ func words(_ failure: ListenFailure, listenAddress: String) -> Mistake {
 /// the worker woken for a failed read come due; then the watchdog is fed. What is due is read from the domain rows,
 /// so a start's pass is the ordinary one and nothing is recovered separately.
 func runPasses(
-  _ service: Service, telegram: Telegram, notifier: SystemdNotifier?,
+  _ service: Service, telegram: Telegram?, notifier: SystemdNotifier?,
   wake: AsyncStream<Void>.Continuation
 ) async throws {
   var nextDaily = now()
@@ -434,7 +436,7 @@ func runPasses(
       nextDaily = now().adding(isDone ? 86_400_000_000 : 3_600_000_000)
     }
     await watched(.verify, { await verify(service) })
-    await watched(.person, { await tell(service, telegram: telegram) })
+    await watched(.person, { await personPass(service, telegram: telegram) })
     declared = await journalDeclarations(service, since: declared)
     wake.yield()
     if notifier?.send("WATCHDOG=1") == false {

@@ -85,6 +85,9 @@ public enum FindingLogEntry: Equatable, Sendable, Codable {
   /// A person was told, once for each occasion of the reason; of a stale fix, with the deploys that held its commit
   /// and settled nothing, as they stood then.
   case told(PersonReason, unsettled: [UnsettledFix])
+  /// No person was told of an occasion of the reason, as Telegram was off when it came due, or went off before a chat
+  /// took the message; the same of a stale fix. It is not told later either, so Telegram turned on sends no old message.
+  case untold(PersonReason, unsettled: [UnsettledFix])
 }
 
 /// A deploy whose release registered a fix's commit, as the fix's person reason reads it.
