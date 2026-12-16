@@ -5,8 +5,8 @@ import android.os.Bundle;
 import crashcart.sdk.Crashcart;
 
 // Launched by the test: `-e crashcart <url>` and `-e key <ingest key>` always,
-// `-e crash jvm|native` to die. A launch without crash sends Android's
-// records of the launches that died.
+// `-e crash jvm|native` to die. A launch without crash logs an error and sends
+// Android's records of the launches that died.
 public final class MainActivity extends Activity {
     static {
         System.loadLibrary("crasher");
@@ -21,6 +21,8 @@ public final class MainActivity extends Activity {
         String crash = getIntent().getStringExtra("crash");
         if ("jvm".equals(crash)) {
             CartLoader.load(null);
+        } else if (crash == null) {
+            CartSaver.save(null);
         } else if ("native".equals(crash)) {
             // The activity manager starts the process of a top activity that died unresumed
             // again, with this intent, when it hears of the death before debuggerd's report of

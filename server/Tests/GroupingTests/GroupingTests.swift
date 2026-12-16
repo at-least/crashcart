@@ -218,3 +218,61 @@ func unnamed(_ binary: String, _ naming: (DebugID) -> Naming, function: String? 
     #expect(!isBinaryName(bad), "\(bad)")
   }
 }
+
+func swiftSite(_ fileID: String, _ function: String, line: Int) -> Frame {
+  .source(SourceFrame(fileID: fileID, function: function, line: line))
+}
+
+/// Its message carries ids and the device's language, and a line moves with every edit above it: neither splits it.
+@Test func aLoggedErrorIsGroupedByItsSiteAloneAndEndsNoSession() throws {
+  let a = crash(
+    "error", "order 41 failed", [swiftSite("Shop/Checkout.swift", "pay(for:)", line: 12)],
+    outcome: .loggedError)
+  let b = crash(
+    "error", "commande 97 échouée", [swiftSite("Shop/Checkout.swift", "pay(for:)", line: 30)],
+    outcome: .loggedError)
+  let elsewhere = crash(
+    "error", "order 41 failed", [swiftSite("Shop/Cart.swift", "pay(for:)", line: 12)],
+    outcome: .loggedError)
+  let fatal = crash(
+    "fatal", "order 41 failed", [swiftSite("Shop/Checkout.swift", "pay(for:)", line: 12)],
+    outcome: .loggedError)
+  let key = try #require(groupKey(of: a, appBinaries: ["Shop"]))
+  #expect(groupKey(of: b, appBinaries: ["Shop"])?.fingerprint == key.fingerprint)
+  #expect(groupKey(of: elsewhere, appBinaries: ["Shop"])?.fingerprint != key.fingerprint)
+  #expect(groupKey(of: fatal, appBinaries: ["Shop"])?.fingerprint != key.fingerprint)
+  #expect(key.title == "Shop/Checkout.swift pay(for:): order 41 failed")
+  #expect(key.outcome == .loggedError)
+  #expect(!Outcome.loggedError.crashesItsSession)
+}
+
+@Test func aLoggedErrorsJVMSiteIsGroupedByItsRetracedFramesAndLacksItsMapping() {
+  let mapping = DebugID(kind: .r8Mapping, id: "abc")
+  let unread = crash(
+    "error", "x",
+    [
+      .java(
+        JavaFrame(className: "a.b", method: "c", file: nil, line: 3, naming: .noSymbolFile(mapping))
+      )
+    ],
+    outcome: .loggedError)
+  #expect(
+    grouped(unread, appBinaries: [], symbolless: []) == .unsymbolicated(missing: [mapping]))
+  let read = crash(
+    "error", "x", [java("shop.Checkout", "pay", line: 3), java("shop.Logs", "error", line: 9)],
+    outcome: .loggedError)
+  #expect(groupKey(of: read, appBinaries: [])?.title == "shop.Checkout.pay: x")
+}
+
+/// R8 may inline the Kotlin SDK's `log` into the app's call, which the device's stack then holds no frame of the SDK
+/// for: the retrace names the SDK's frame first, and the site is past it, the same group as one sent without it.
+@Test func aLoggedErrorsSiteIsPastTheKotlinSDKsFrames() {
+  let caller = [java("shop.Checkout", "pay", line: 3), java("shop.Main", "run", line: 9)]
+  let inlined = crash(
+    "error", "x", [java("crashcart.sdk.Crashcart", "log", line: 190)] + caller,
+    outcome: .loggedError)
+  let sent = crash("error", "x", caller, outcome: .loggedError)
+  let key = groupKey(of: inlined, appBinaries: [])
+  #expect(key?.title == "shop.Checkout.pay: x")
+  #expect(key == groupKey(of: sent, appBinaries: []))
+}

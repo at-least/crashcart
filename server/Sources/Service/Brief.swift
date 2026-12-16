@@ -149,7 +149,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
   }
   let crashesByGroup =
     try deploy.map {
-      try tx.groupsOfRelease($0.release, limit: briefListLimit).map {
+      try tx.crashGroupsOfRelease($0.release, limit: briefListLimit).map {
         GroupLine(id: $0.id, title: $0.title, events: $0.events)
       }
     } ?? []

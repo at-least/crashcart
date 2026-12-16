@@ -28,6 +28,7 @@ extension Service {
           UntrackedCandidate(
             week: Untracked(
               group: $0.group, events: $0.events, installs: $0.installs, from: weekFrom, to: now),
+            isLoggedError: $0.outcome == .loggedError,
             isJudgedByAWatchingDeploy: $0.isJudgedByAWatchingDeploy)
         }
         let toOpen = untrackedToOpen(

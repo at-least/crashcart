@@ -5,6 +5,7 @@ package crashcart.sdk
 import crashcart.sdk.api.AndroidExit
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
+import crashcart.sdk.api.LoggedError
 import crashcart.sdk.api.OneRPCJson
 import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
@@ -132,14 +133,22 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     }
 
     /**
-     * Writes a batch of [logs], [exits] and the launch's start under this launch, named for the
-     * time it was sealed, its count in this launch, the lines, exit records and starts it holds,
-     * which [trim] orders and counts by, and its id; a batch past [maxBatchBytes] is never written,
-     * as crashcart would never take it. Returns whether it was written.
+     * Seals an error the app logged in a batch of its own, as an exit record is; one past the cap
+     * is never written, and counted for [takeTooLarge].
+     */
+    fun seal(logged: LoggedError) {
+        writeBatch(reports = listOf(Report.loggedError(logged)))
+    }
+
+    /**
+     * Writes a batch of [logs], [reports] and the launch's start under this launch, named for the
+     * time it was sealed, its count in this launch, the lines, reports and starts it holds, which
+     * [trim] orders and counts by, and its id; a batch past [maxBatchBytes] is never written, as
+     * crashcart would never take it. Returns whether it was written.
      */
     private fun writeBatch(
         logs: List<Log> = emptyList(),
-        exits: List<AndroidExit> = emptyList(),
+        reports: List<Report> = emptyList(),
         launchStart: Boolean = false,
         under: Launch? = launch,
     ): Boolean {
@@ -151,7 +160,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 launch = sealing,
                 launchStart = launchStart,
                 logs = logs,
-                reports = exits.map { Report.androidExit(it) },
+                reports = reports,
             )
         val body = OneRPCJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
@@ -161,7 +170,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         // the count orders two batches sealed within one millisecond
         sealedCount++
         val held =
-            Dropped(lines = logs.size, exits = exits.size, starts = if (launchStart) 1 else 0)
+            Dropped(lines = logs.size, payloads = reports.size, starts = if (launchStart) 1 else 0)
         writeAtomically(
             File(
                 dir,
@@ -171,7 +180,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                         System.currentTimeMillis(),
                         sealedCount,
                         held.lines,
-                        held.exits,
+                        held.payloads,
                         held.starts,
                         id,
                     ),
@@ -196,7 +205,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val queued = queuedExits()
         val fresh = exits.filter { ExitKey.of(it) !in queued }.sortedBy { atMsOf(it) }
         for (exit in fresh) {
-            writeBatch(exits = listOf(exit))
+            writeBatch(reports = listOf(Report.androidExit(exit)))
         }
         if (fresh.isNotEmpty()) {
             writeAtomically(
@@ -229,9 +238,9 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         decodeOrNull(serializer<SendBatch.Input>(), batch.readText())
 
     /** What batches held that were deleted unsent, by kind. */
-    data class Dropped(val lines: Int = 0, val exits: Int = 0, val starts: Int = 0) {
+    data class Dropped(val lines: Int = 0, val payloads: Int = 0, val starts: Int = 0) {
         operator fun plus(other: Dropped) =
-            Dropped(lines + other.lines, exits + other.exits, starts + other.starts)
+            Dropped(lines + other.lines, payloads + other.payloads, starts + other.starts)
 
         fun isEmpty() = this == Dropped()
     }
@@ -259,7 +268,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val all = batches()
         var total = all.sumOf { it.length() }
         val (lines, others) =
-            all.partition { heldBy(it).let { held -> held.exits + held.starts == 0 } }
+            all.partition { heldBy(it).let { held -> held.payloads + held.starts == 0 } }
         for (batch in lines + others) {
             if (total <= maxBatchBytes) break
             total -= batch.length()
@@ -275,7 +284,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         if (parts.size != NAME_PARTS) return Dropped()
         return Dropped(
             lines = parts[2].toIntOrNull() ?: 0,
-            exits = parts[3].toIntOrNull() ?: 0,
+            payloads = parts[3].toIntOrNull() ?: 0,
             starts = parts[4].toIntOrNull() ?: 0,
         )
     }

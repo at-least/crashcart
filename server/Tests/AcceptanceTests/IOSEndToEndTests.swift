@@ -70,6 +70,13 @@
       try await waitForTheWorker(server)
       let counted = try await sessions(server, token: agent, "ios")
       #expect(counted == (1, 0), "a Release build's launch is production's")
+      // the error it logged is a group of its site, and crashed no session
+      let groups = try await ask(server, token: agent, ["groups", "--project", "ios"]).rows
+      #expect(
+        groups.map(\.untrustedTitle) == [
+          "CrashcartE2E/E2EApp.swift init(): e2e cart.load_fail reason=offline"
+        ], "\(groups)")
+      #expect(groups.map(\.outcome) == ["loggedError"])
       let gaps = try await work(server, token: agent)
       #expect(gaps.isEmpty, "the release step left no setup gap: \(gaps)")
     }

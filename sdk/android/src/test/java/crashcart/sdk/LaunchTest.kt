@@ -93,7 +93,7 @@ class LaunchTest {
         val handler =
             CrashHandler({ _, e -> passedOn = e }) { _, e ->
                 r.keepCrash(4711, e)
-                r.log(Severity.FATAL, "crash", e)
+                r.log(Severity.FATAL, "crash", e, null)
             }
         val thrown = runCatching { handler.uncaughtException(Thread.currentThread(), crash) }
         assertTrue("the crash reached the handler before", passedOn === crash)

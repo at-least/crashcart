@@ -102,8 +102,9 @@
       let token = try await createToken(server, "daily-agent")
       let device = try Device(server, key: key, version: "1.4.0", build: "212", platform: probe)
       device.recorder.start()
-      device.recorder.log(.warn, "cart.load_fail reason=offline")
-      device.recorder.log(.info, "a / slash and ü")
+      let site = API.SwiftSite(fileID: "Shop/Cart.swift", function: "load()", line: 3)
+      device.recorder.log(.warn, "cart.load_fail reason=offline", site: site)
+      device.recorder.log(.info, "a / slash and ü", site: site)
       try await device.sendAll()
       let run = try await server.run(
         ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])

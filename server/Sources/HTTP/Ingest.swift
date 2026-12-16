@@ -200,6 +200,9 @@ extension APIError {
         .invalid, parameter, "\(parameter) is not base64: the exit record's trace stream")
     case .notInt32(let parameter, let value):
       self = .parameter(.invalid, parameter, "\(parameter) is \(value), past Android's 32 bits")
+    case .notAnError(let parameter, let severity):
+      self = .parameter(
+        .invalid, parameter, "\(parameter) is \(severity): a logged error is error or fatal")
     }
   }
 }

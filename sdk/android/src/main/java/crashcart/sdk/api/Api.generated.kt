@@ -404,6 +404,46 @@ internal data class MetricKitDiagnostic(
     @SerialName("payloadJSON") public val payloadJSON: String,
 )
 
+/** `#fileID`, `#function` and `#line` at the call of `Crashcart.log`, which a wrapper of the app's forwards. */
+@Serializable
+internal data class SwiftSite(
+    @SerialName("fileID") public val fileID: String,
+    @SerialName("function") public val function: String,
+    @SerialName("line") @Serializable(with = OneRPCLongSerializer::class) public val line: Long,
+)
+
+/** A `StackTraceElement`: its file is nil where Java gives none, its line nil where it is not known. */
+@Serializable
+internal data class JVMFrame(
+    @SerialName("className") public val className: String,
+    @SerialName("method") public val method: String,
+    @SerialName("file") public val file: String? = null,
+    @SerialName("line") @Serializable(with = OneRPCLongSerializer::class) public val line: Long? = null,
+)
+
+/**
+ * The stack of the call of `Crashcart.log`, innermost first, past the SDK's own frames: at most 8, so a wrapper of the
+ * app's and a caller R8 outlined or synthesized still leave the app's own frame in it. Under R8 the class and the
+ * method are obfuscated and the file is `r8-map-id-<id>`.
+ */
+@Serializable
+internal data class JVMSite(
+    @SerialName("frames") public val frames: List<JVMFrame>,
+)
+
+/**
+ * An error the app logged through the SDK at `error` or `fatal`: sent once a launch for each site, so a loop that logs
+ * one error a hundred times is one report. The line itself is among the batch's `logs` too.
+ */
+@Serializable
+internal data class LoggedError(
+    @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant,
+    /** `error` or `fatal`: the server refuses another. */
+    @SerialName("severity") public val severity: LogSeverity,
+    @SerialName("message") public val message: String,
+    @SerialName("site") public val site: LogSite,
+)
+
 /** The parameter the error is about. */
 @Serializable
 internal data class ErrorSource(
@@ -514,12 +554,69 @@ internal sealed interface Platform {
     }
 }
 
-/** What the platform kept of a process's end, or of a hang. */
+/** Where in the app's code the error was logged. */
+@Serializable(with = LogSite.OneRPCCases::class)
+internal sealed interface LogSite {
+    public data class swift(public val value: SwiftSite) : LogSite
+
+    public data class jvm(public val value: JVMSite) : LogSite
+
+    /** An object of one key, its case's name; one with none of them or two is refused. */
+    public object OneRPCCases : KSerializer<LogSite> {
+        override val descriptor: SerialDescriptor =
+            buildClassSerialDescriptor("LogSite") {
+                element("swift", serializer<SwiftSite>().descriptor)
+                element("jvm", serializer<JVMSite>().descriptor)
+            }
+
+        override fun serialize(encoder: Encoder, value: LogSite) {
+            encoder.encodeStructure(descriptor) {
+                when (value) {
+                    is LogSite.swift -> encodeSerializableElement(descriptor, 0, serializer<SwiftSite>(), value.value)
+                    is LogSite.jvm -> encodeSerializableElement(descriptor, 1, serializer<JVMSite>(), value.value)
+                }
+            }
+        }
+
+        override fun deserialize(decoder: Decoder): LogSite =
+            decoder.decodeStructure(descriptor) {
+                var read: LogSite? = null
+                var first = CompositeDecoder.DECODE_DONE
+                var hasAnother = false
+                while (true) {
+                    val index = decodeElementIndex(descriptor)
+                    if (index == CompositeDecoder.DECODE_DONE) break
+                    if (read == null) {
+                        first = index
+                        read = decodeCase(index)
+                    } else {
+                        // a key written twice is read at its first, as Swift reads it
+                        decodeSerializableElement(descriptor, index, JsonElement.serializer())
+                        hasAnother = hasAnother || index != first
+                    }
+                }
+                read?.takeUnless { hasAnother } ?: decoder.literal { null }
+            }
+
+        private fun CompositeDecoder.decodeCase(index: Int): LogSite =
+            when (index) {
+                0 -> LogSite.swift(decodeSerializableElement(descriptor, 0, serializer<SwiftSite>()))
+                else -> LogSite.jvm(decodeSerializableElement(descriptor, 1, serializer<JVMSite>()))
+            }
+    }
+}
+
+/**
+ * What the platform kept of a process's end, or of a hang; or an error the app logged, the first time its launch
+ * logged one at that site.
+ */
 @Serializable(with = Report.OneRPCCases::class)
 internal sealed interface Report {
     public data class androidExit(public val value: AndroidExit) : Report
 
     public data class metricKitDiagnostic(public val value: MetricKitDiagnostic) : Report
+
+    public data class loggedError(public val value: LoggedError) : Report
 
     /** An object of one key, its case's name; one with none of them or two is refused. */
     public object OneRPCCases : KSerializer<Report> {
@@ -527,6 +624,7 @@ internal sealed interface Report {
             buildClassSerialDescriptor("Report") {
                 element("androidExit", serializer<AndroidExit>().descriptor)
                 element("metricKitDiagnostic", serializer<MetricKitDiagnostic>().descriptor)
+                element("loggedError", serializer<LoggedError>().descriptor)
             }
 
         override fun serialize(encoder: Encoder, value: Report) {
@@ -534,6 +632,7 @@ internal sealed interface Report {
                 when (value) {
                     is Report.androidExit -> encodeSerializableElement(descriptor, 0, serializer<AndroidExit>(), value.value)
                     is Report.metricKitDiagnostic -> encodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>(), value.value)
+                    is Report.loggedError -> encodeSerializableElement(descriptor, 2, serializer<LoggedError>(), value.value)
                 }
             }
         }
@@ -561,7 +660,8 @@ internal sealed interface Report {
         private fun CompositeDecoder.decodeCase(index: Int): Report =
             when (index) {
                 0 -> Report.androidExit(decodeSerializableElement(descriptor, 0, serializer<AndroidExit>()))
-                else -> Report.metricKitDiagnostic(decodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>()))
+                1 -> Report.metricKitDiagnostic(decodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>()))
+                else -> Report.loggedError(decodeSerializableElement(descriptor, 2, serializer<LoggedError>()))
             }
     }
 }

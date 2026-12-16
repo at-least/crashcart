@@ -21,6 +21,8 @@ public struct SentException: Equatable, Sendable {
 public enum SentFrame: Equatable, Sendable {
   case java(SentJavaFrame)
   case native(SentNativeFrame)
+  /// A Swift site of a logged error: its names are the source's.
+  case source(SourceFrame)
 }
 
 public struct SentJavaFrame: Equatable, Sendable {
@@ -43,7 +45,8 @@ public struct SentNativeFrame: Equatable, Sendable {
   public var function: String?
 }
 
-/// Reads a stored report's body: the exit record as ingest kept it, or the MetricKit payload as Apple wrote it.
+/// Reads a stored report's body: the exit record or the logged error as ingest kept it, or the MetricKit payload as
+/// Apple wrote it.
 public func read(_ kind: ReportKind, body: Data, budget: inout WorkBudget) throws(Unresolved)
   -> SentReport
 {
@@ -55,5 +58,14 @@ public func read(_ kind: ReportKind, body: Data, budget: inout WorkBudget) throw
     return try read(exit, budget: &budget)
   case .metricKitDiagnostic:
     return try readDiagnostic(body, budget: &budget)
+  case .loggedError:
+    guard let logged = try? JSONDecoder().decode(LoggedError.self, from: body) else {
+      throw .notALoggedError
+    }
+    do throws(TooMuchWork) {
+      return try read(logged, budget: &budget)
+    } catch {
+      throw .tooMuchWork
+    }
   }
 }

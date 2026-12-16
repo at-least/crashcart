@@ -145,7 +145,7 @@ extension Service {
     case .group(let key):
       let group = try tx.group(
         project: report.projectID, fingerprint: key.fingerprint, title: key.title,
-        release: report.releaseID)
+        outcome: key.outcome, release: report.releaseID)
       let counted = try tx.countError(report, in: group)
       keeps = keepsBody(
         reportsInRelease: counted.inRelease, installKept: kept.contains(report.installID),

@@ -46,8 +46,8 @@ import Testing
 /// An app does not fail over its logging: a line before `start` is dropped, and said once.
 @Test func aLogBeforeStartIsDroppedAndSaidOnce() {
   let said = Said()
-  Crashcart.log(.info, "op=app action=start", say: { said.append($0) })
-  Crashcart.log(.info, "op=app action=start", say: { said.append($0) })
+  Crashcart.log(.info, "op=app action=start", site: site, say: { said.append($0) })
+  Crashcart.log(.info, "op=app action=start", site: site, say: { said.append($0) })
   #expect(said.lines == ["crashcart dropped a line logged before Crashcart.start"])
 }
 

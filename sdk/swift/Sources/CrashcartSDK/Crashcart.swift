@@ -183,14 +183,25 @@ public enum Crashcart: Sendable {
     }
   }
 
-  public static func log(_ severity: Severity, _ message: String) {
-    log(severity, message, say: systemLog)
+  /// Records a line. An `error` or a `fatal` is also an error crashcart groups by where it was logged, `fileID` and
+  /// `function`, and judges as it does a crash: the first one a launch logs at a site is sent as a report of its own.
+  /// A logger of the app's own that calls this forwards its caller's `#fileID`, `#function` and `#line`, or every
+  /// error is grouped as the logger's.
+  public static func log(
+    _ severity: Severity, _ message: String, fileID: String = #fileID,
+    function: String = #function, line: Int = #line
+  ) {
+    log(
+      severity, message, site: API.SwiftSite(fileID: fileID, function: function, line: line),
+      say: systemLog)
   }
 
-  static func log(_ severity: Severity, _ message: String, say: (String) -> Void) {
+  static func log(
+    _ severity: Severity, _ message: String, site: API.SwiftSite, say: (String) -> Void
+  ) {
     let started = started.withLock({ $0 })
     if case .recording(let recorder) = started {
-      recorder.log(severity, message)
+      recorder.log(severity, message, site: site)
       return
     }
     let saidBefore = droppedLineSaid.withLock { said in

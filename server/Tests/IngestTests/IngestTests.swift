@@ -326,3 +326,51 @@ extension API.SendBatch.Input {
   #expect(installDigest(install, of: ReleaseID(rawValue: 7)) == 2_133_360_979_135_540_053)
   #expect(installDigest(install, of: ReleaseID(rawValue: 8)) != 2_133_360_979_135_540_053)
 }
+
+func loggedError(_ severity: API.LogSeverity = .error, site: API.LogSite) -> API.Report {
+  .loggedError(
+    API.LoggedError(
+      at: at(1_765_400_000_500), severity: severity, message: "order 41 failed", site: site))
+}
+
+@Test func aLoggedErrorIsAReportOfTheLaunchsReleaseWithItsSite() throws {
+  var batch = androidBatch()
+  batch.reports = [
+    loggedError(
+      site: .jvm(
+        API.JVMSite(frames: [
+          API.JVMFrame(className: "a.b", method: "c", file: "r8-map-id-d4", line: 3),
+          API.JVMFrame(className: "a.d", method: "e", file: nil, line: -2),
+        ])))
+  ]
+  let planned = try plan(batch)
+  #expect(planned.reports.map(\.kind) == [.loggedError])
+  #expect(planned.reports.map(\.release) == [planned.release])
+  let stored = try JSONDecoder().decode(LoggedError.self, from: planned.reports[0].body)
+  #expect(stored.atMilliseconds == 1_765_400_000_500)
+  #expect(stored.severity == .error)
+  // Java writes an unknown line as a negative number
+  #expect(
+    stored.site
+      == .jvm([
+        LoggedError.JVMFrame(className: "a.b", method: "c", file: "r8-map-id-d4", line: 3),
+        LoggedError.JVMFrame(className: "a.d", method: "e", file: nil, line: nil),
+      ]))
+}
+
+@Test func aLoggedErrorOfNoErrorsSeverityOrWithNoFrameIsRefused() {
+  var batch = iosBatch()
+  batch.reports = [
+    loggedError(
+      .warn, site: .swift(API.SwiftSite(fileID: "Shop/A.swift", function: "f()", line: 1)))
+  ]
+  #expect(
+    throws: IngestRefusal.notAnError(parameter: "reports[0].loggedError.severity", severity: "warn")
+  ) {
+    try plan(batch)
+  }
+  batch.reports = [loggedError(site: .jvm(API.JVMSite(frames: [])))]
+  #expect(throws: IngestRefusal.empty(parameter: "reports[0].loggedError.site.jvm.frames")) {
+    try plan(batch)
+  }
+}

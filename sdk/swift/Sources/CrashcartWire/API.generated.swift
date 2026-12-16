@@ -188,6 +188,102 @@ public enum API: Sendable {
     }
   }
 
+  /// `#fileID`, `#function` and `#line` at the call of `Crashcart.log`, which a wrapper of the app's forwards.
+  public struct SwiftSite: Codable, Hashable, Sendable {
+    public var fileID: String
+    public var function: String
+    public var line: Int
+
+    public init(
+      fileID: String,
+      function: String,
+      line: Int
+    ) {
+      self.fileID = fileID
+      self.function = function
+      self.line = line
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case fileID = "fileID"
+      case function = "function"
+      case line = "line"
+    }
+  }
+
+  /// A `StackTraceElement`: its file is nil where Java gives none, its line nil where it is not known.
+  public struct JVMFrame: Codable, Hashable, Sendable {
+    public var className: String
+    public var method: String
+    public var file: String?
+    public var line: Int?
+
+    public init(
+      className: String,
+      method: String,
+      file: String? = nil,
+      line: Int? = nil
+    ) {
+      self.className = className
+      self.method = method
+      self.file = file
+      self.line = line
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case className = "className"
+      case method = "method"
+      case file = "file"
+      case line = "line"
+    }
+  }
+
+  /// The stack of the call of `Crashcart.log`, innermost first, past the SDK's own frames: at most 8, so a wrapper of the
+  /// app's and a caller R8 outlined or synthesized still leave the app's own frame in it. Under R8 the class and the
+  /// method are obfuscated and the file is `r8-map-id-<id>`.
+  public struct JVMSite: Codable, Hashable, Sendable {
+    public var frames: [JVMFrame]
+
+    public init(
+      frames: [JVMFrame]
+    ) {
+      self.frames = frames
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case frames = "frames"
+    }
+  }
+
+  /// An error the app logged through the SDK at `error` or `fatal`: sent once a launch for each site, so a loop that logs
+  /// one error a hundred times is one report. The line itself is among the batch's `logs` too.
+  public struct LoggedError: Codable, Hashable, Sendable {
+    public var at: Foundation.Date
+    /// `error` or `fatal`: the server refuses another.
+    public var severity: LogSeverity
+    public var message: String
+    public var site: LogSite
+
+    public init(
+      at: Foundation.Date,
+      severity: LogSeverity,
+      message: String,
+      site: LogSite
+    ) {
+      self.at = at
+      self.severity = severity
+      self.message = message
+      self.site = site
+    }
+
+    enum CodingKeys: String, CodingKey {
+      case at = "at"
+      case severity = "severity"
+      case message = "message"
+      case site = "site"
+    }
+  }
+
   /// The parameter the error is about.
   public struct ErrorSource: Codable, Hashable, Sendable {
     public var parameter: String
@@ -305,10 +401,18 @@ public enum API: Sendable {
     case android(AndroidBuild)
   }
 
-  /// What the platform kept of a process's end, or of a hang.
+  /// Where in the app's code the error was logged.
+  public enum LogSite: Codable, Hashable, Sendable {
+    case swift(SwiftSite)
+    case jvm(JVMSite)
+  }
+
+  /// What the platform kept of a process's end, or of a hang; or an error the app logged, the first time its launch
+  /// logged one at that site.
   public enum Report: Codable, Hashable, Sendable {
     case androidExit(AndroidExit)
     case metricKitDiagnostic(MetricKitDiagnostic)
+    case loggedError(LoggedError)
   }
 
   public enum SendBatch: Sendable {
@@ -424,6 +528,24 @@ extension API.AndroidExit {
   }
 }
 
+extension API.LoggedError {
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    self.at = try c.time(forKey: .at)
+    self.severity = try c.decode(API.LogSeverity.self, forKey: .severity)
+    self.message = try c.decode(String.self, forKey: .message)
+    self.site = try c.decode(API.LogSite.self, forKey: .site)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(time: self.at, forKey: .at)
+    try c.encode(self.severity, forKey: .severity)
+    try c.encode(self.message, forKey: .message)
+    try c.encode(self.site, forKey: .site)
+  }
+}
+
 /// An object of one key, its case's name; one with none of them or two is refused.
 extension API.Platform {
   private enum CodingKeys: String, CodingKey {
@@ -452,10 +574,38 @@ extension API.Platform {
 }
 
 /// An object of one key, its case's name; one with none of them or two is refused.
+extension API.LogSite {
+  private enum CodingKeys: String, CodingKey {
+    case swift = "swift"
+    case jvm = "jvm"
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    guard let key = c.allKeys.first, c.allKeys.count == 1 else {
+      throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "not one case of LogSite"))
+    }
+    switch key {
+    case .swift: self = .swift(try c.decode(API.SwiftSite.self, forKey: .swift))
+    case .jvm: self = .jvm(try c.decode(API.JVMSite.self, forKey: .jvm))
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    switch self {
+    case .swift(let value): try c.encode(value, forKey: .swift)
+    case .jvm(let value): try c.encode(value, forKey: .jvm)
+    }
+  }
+}
+
+/// An object of one key, its case's name; one with none of them or two is refused.
 extension API.Report {
   private enum CodingKeys: String, CodingKey {
     case androidExit = "androidExit"
     case metricKitDiagnostic = "metricKitDiagnostic"
+    case loggedError = "loggedError"
   }
 
   public init(from decoder: any Decoder) throws {
@@ -466,6 +616,7 @@ extension API.Report {
     switch key {
     case .androidExit: self = .androidExit(try c.decode(API.AndroidExit.self, forKey: .androidExit))
     case .metricKitDiagnostic: self = .metricKitDiagnostic(try c.decode(API.MetricKitDiagnostic.self, forKey: .metricKitDiagnostic))
+    case .loggedError: self = .loggedError(try c.decode(API.LoggedError.self, forKey: .loggedError))
     }
   }
 
@@ -474,6 +625,7 @@ extension API.Report {
     switch self {
     case .androidExit(let value): try c.encode(value, forKey: .androidExit)
     case .metricKitDiagnostic(let value): try c.encode(value, forKey: .metricKitDiagnostic)
+    case .loggedError(let value): try c.encode(value, forKey: .loggedError)
     }
   }
 }

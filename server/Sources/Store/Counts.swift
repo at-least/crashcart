@@ -34,13 +34,13 @@ public struct CountedError: Sendable {
 
 extension WriteTx {
   /// The group of the fingerprint, adding it with `release` as the release of its first production report.
-  public func group(project: ProjectID, fingerprint: String, title: String, release: ReleaseID)
-    throws -> GroupID
-  {
+  public func group(
+    project: ProjectID, fingerprint: String, title: String, outcome: Outcome, release: ReleaseID
+  ) throws -> GroupID {
     try db.execute(
       """
-      INSERT INTO groups (project_id, fingerprint, title, first_release_id)
-      VALUES (\(project.rawValue), \(fingerprint), \(title), \(release.rawValue))
+      INSERT INTO groups (project_id, fingerprint, title, outcome, first_release_id)
+      VALUES (\(project.rawValue), \(fingerprint), \(title), \(outcome.rawValue), \(release.rawValue))
       ON CONFLICT DO NOTHING
       """)
     guard

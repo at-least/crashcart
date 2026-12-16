@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Process
 import crashcart.sdk.api.AndroidBuild
 import crashcart.sdk.api.Environment
+import crashcart.sdk.api.JVMFrame
+import crashcart.sdk.api.JVMSite
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.LogSeverity
 import crashcart.sdk.api.Platform
@@ -116,7 +118,7 @@ public object Crashcart {
             CrashHandler(Thread.getDefaultUncaughtExceptionHandler()) { thread, e ->
                 // without exit records (before Android 11) nothing would read the kept stack
                 if (exitRecords) r.keepCrash(Process.myPid().toLong(), e)
-                r.log(Severity.FATAL, "crashcart.crash thread=${thread.name}", e)
+                r.log(Severity.FATAL, "crashcart.crash thread=${thread.name}", e, null)
                 r.drain(CRASH_DRAIN_MS)
             },
         )
@@ -176,6 +178,10 @@ public object Crashcart {
      * Records [message] at [severity], to be sent in a batch. Before [start] the line is dropped,
      * and the first such line is said once on System.err: a line logged too early does not fail the
      * app.
+     *
+     * An `ERROR` or a `FATAL` is also an error crashcart groups by where it was logged, the
+     * caller's stack, and judges as it does a crash: the first one a launch logs at a site is sent
+     * as a report of its own. Only these two take the stack, which costs a Throwable.
      */
     public fun log(severity: Severity, message: String) {
         val r = recorder
@@ -195,10 +201,43 @@ public object Crashcart {
             }
             return
         }
-        r.log(severity, message, null)
+        val site =
+            if (severity == Severity.ERROR || severity == Severity.FATAL) {
+                callerSite(Throwable().stackTrace)
+            } else {
+                null
+            }
+        r.log(severity, message, null, site)
     }
 
     private val droppedBeforeStart = AtomicBoolean(false)
+
+    /**
+     * Where the app logged an error: [stack], taken in [log], past this SDK's frames, innermost
+     * first, at most [MAX_SITE_FRAMES] as the API takes. The SDK's frames are known by this class's
+     * name at run time, which R8 may have renamed; the frames are sent as they ran, and crashcart
+     * retraces them with the release's mapping. A wrapper of the app's own is a frame of the site,
+     * so the frames go past it to its caller.
+     */
+    internal fun callerSite(stack: Array<StackTraceElement>): JVMSite {
+        val sdk = Crashcart::class.java.name
+        return JVMSite(
+            frames =
+                stack
+                    .dropWhile { it.className == sdk }
+                    .take(MAX_SITE_FRAMES)
+                    .map {
+                        JVMFrame(
+                            className = it.className,
+                            method = it.methodName,
+                            file = it.fileName,
+                            line = it.lineNumber.takeIf { line -> line >= 0 }?.toLong(),
+                        )
+                    },
+        )
+    }
+
+    private const val MAX_SITE_FRAMES = 8
 
     /**
      * [start]'s disk work, apart from it so that a test runs it without a Context. [launch] is
@@ -225,6 +264,7 @@ public object Crashcart {
             r.log(
                 Severity.WARN,
                 "crashcart.install status=unreadable_id action=new_install",
+                null,
                 null,
             )
         }

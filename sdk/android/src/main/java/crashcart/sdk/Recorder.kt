@@ -4,8 +4,12 @@ package crashcart.sdk
 
 import crashcart.sdk.Crashcart.Severity
 import crashcart.sdk.api.AndroidExit
+import crashcart.sdk.api.JVMFrame
+import crashcart.sdk.api.JVMSite
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
+import crashcart.sdk.api.LogSite
+import crashcart.sdk.api.LoggedError
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ScheduledExecutorService
@@ -32,6 +36,9 @@ internal class Recorder(
     private var failures = 0
     private var nextSendAtMs = 0L
     private var stopped = false
+
+    /** The sites the launch reported a logged error of, by their frames. */
+    private val reportedSites = HashSet<List<JVMFrame>>()
 
     val installId: String
         get() = launch.installID
@@ -164,9 +171,29 @@ internal class Recorder(
 
     private fun crashFile(pid: Long) = crashFile(dir, pid)
 
-    fun log(severity: Severity, message: String, throwable: Throwable?) {
+    /**
+     * Appends the line. With a [site] (the app's `error` or `fatal`), the launch's first line at
+     * that site is also sealed as a logged error of its own, so a loop that logs one error a
+     * hundred times sends one report.
+     */
+    fun log(severity: Severity, message: String, throwable: Throwable?, site: JVMSite?) {
         val at = now()
-        executor.execute { run { append(severity, message, throwable, at) } }
+        executor.execute {
+            run {
+                append(severity, message, throwable, at)
+                if (site != null && reportedSites.add(site.frames)) {
+                    val logged =
+                        LoggedError(
+                            at = Instant.fromEpochMilliseconds(at),
+                            severity = severity.wire,
+                            message = cut(message, MAX_MESSAGE_CHARS),
+                            site = LogSite.jvm(site),
+                        )
+                    // one past the cap is said at the next send, as a batch of lines is
+                    queue.seal(logged)
+                }
+            }
+        }
     }
 
     /**
@@ -232,7 +259,7 @@ internal class Recorder(
             append(
                 Severity.WARN,
                 "crashcart.queue status=full dropped_lines=${dropped.lines} " +
-                    "dropped_payloads=${dropped.exits} dropped_starts=${dropped.starts}",
+                    "dropped_payloads=${dropped.payloads} dropped_starts=${dropped.starts}",
                 null,
                 now(),
             )

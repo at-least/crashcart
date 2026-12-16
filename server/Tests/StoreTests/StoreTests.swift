@@ -56,6 +56,7 @@ let textColumns: [String: String] = [
   "group_shares.dimension": "a share's dimension, a raw value",
   "group_shares.value": "what the client sent for that dimension (an OS version, a device model)",
   "groups.fingerprint": "a hash of the client's frames",
+  "groups.outcome": "Outcome's raw value",
   "groups.title": "the client's exception and frame, as it wrote them",
   "ingest_keys.key": "a key the server made, which apps send",
   "kept_installs.install_id": "the SDK's install id",
@@ -308,8 +309,11 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let counted = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    let group = try tx.group(project: project, fingerprint: "f", title: "t", release: release)
-    #expect(try tx.group(project: project, fingerprint: "f", title: "t", release: release) == group)
+    let group = try tx.group(
+      project: project, fingerprint: "f", title: "t", outcome: .crash, release: release)
+    #expect(
+      try tx.group(
+        project: project, fingerprint: "f", title: "t", outcome: .crash, release: release) == group)
     return try (0...installsPerHour).map { index in
       let report = WaitingReport(
         id: ReportID(rawValue: Int64(index + 1)), projectID: project, releaseID: release,
@@ -588,7 +592,8 @@ final class QueryEnd: Sendable {
     _ = try tx.insertProject(slug: "a")
     let first = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
     let second = try tx.release(project: project, version: "2", build: "2", debugIDs: [])
-    let group = try tx.group(project: project, fingerprint: "f", title: "t", release: first)
+    let group = try tx.group(
+      project: project, fingerprint: "f", title: "t", outcome: .crash, release: first)
     try tx.db.execute(
       """
       INSERT INTO error_minutes (group_id, release_id, minute, count)
@@ -626,4 +631,27 @@ final class QueryEnd: Sendable {
     return (dismissed: try tx.read.dismissedFindings(since: time(10)).map(\.0.id), ids: ids)
   }
   #expect(read.dismissed == [read.ids[1], read.ids[0]])
+}
+
+/// A crash rate's brief lists the release's crash and hang groups: a logged error ends no session, and an app that
+/// logs many would push the crashes out of the list.
+@Test func aCrashRateBriefListsCrashesAlone() async throws {
+  let (store, _) = try await makeStore()
+  let listed = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    let outcomes: [Outcome] = [.loggedError, .crash, .hang]
+    for (index, outcome) in outcomes.enumerated() {
+      let group = try tx.group(
+        project: project, fingerprint: "f\(index)", title: outcome.rawValue, outcome: outcome,
+        release: release)
+      let report = WaitingReport(
+        id: ReportID(rawValue: Int64(index + 1)), projectID: project, releaseID: release,
+        installID: "i", receivedAt: now, kind: .androidExit, blobKey: "r\(index)", launch: launch,
+        attempts: 0)
+      _ = try tx.countError(report, in: group)
+    }
+    return try tx.read.crashGroupsOfRelease(release, limit: 10).map(\.title)
+  }
+  #expect(listed == ["crash", "hang"])
 }

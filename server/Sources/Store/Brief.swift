@@ -143,12 +143,14 @@ extension ReadTx {
       """)
   }
 
-  /// The groups with events in `release`, most first, at most `limit`.
-  public func groupsOfRelease(_ release: ReleaseID, limit: Int) throws -> [BriefGroup] {
+  /// The crash and hang groups with events in `release`, most first, at most `limit`: a crash rate's brief lists them,
+  /// and a logged error ends no session.
+  public func crashGroupsOfRelease(_ release: ReleaseID, limit: Int) throws -> [BriefGroup] {
     try briefGroups(
       """
       SELECT groups.id, groups.title, group_releases.events FROM group_releases
       JOIN groups ON groups.id = group_releases.group_id WHERE group_releases.release_id = \(release.rawValue)
+      AND groups.outcome IN ('crash', 'hang')
       ORDER BY group_releases.events DESC, groups.id LIMIT \(limit)
       """)
   }

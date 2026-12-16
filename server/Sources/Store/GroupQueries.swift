@@ -5,6 +5,8 @@ import OneDB
 public struct GroupCount: Equatable, Sendable {
   public var id: GroupID
   public var title: String
+  /// A crash, a hang or a logged error.
+  public var outcome: Outcome
   public var events: Int
   public var firstMinute: Int64
   public var lastMinute: Int64
@@ -13,7 +15,8 @@ public struct GroupCount: Equatable, Sendable {
 extension GroupCount {
   init(row: SQLiteRow) throws {
     self.init(
-      id: try row.raw("id"), title: try row["title"], events: try row["events"],
+      id: try row.raw("id"), title: try row["title"], outcome: try row.raw("outcome"),
+      events: try row["events"],
       firstMinute: try row["first_minute"], lastMinute: try row["last_minute"])
   }
 }
@@ -46,7 +49,7 @@ extension ReadTx {
   {
     try db.rows(
       """
-      SELECT groups.id, groups.title, SUM(error_minutes.count) AS events,
+      SELECT groups.id, groups.title, groups.outcome, SUM(error_minutes.count) AS events,
       MIN(error_minutes.minute) AS first_minute, MAX(error_minutes.minute) AS last_minute
       FROM error_minutes JOIN groups ON groups.id = error_minutes.group_id
       WHERE groups.project_id = \(project.rawValue) AND error_minutes.minute BETWEEN \(fromMinute) AND \(toMinute)
@@ -121,7 +124,7 @@ extension ReadTx {
   }
 
   /// The project's errors that joined no group, received in [from, to] with an id below `beforeID`, newest first,
-  /// at most `limit`: each counted launch's crash or hang the worker read, with what it read and the launch's own
+  /// at most `limit`: each counted launch's crash, hang or logged error the worker read, with what it read and the launch's own
   /// binaries, which say the files it lacked.
   public func ungroupedErrors(
     project: ProjectID, from: Timestamp, to: Timestamp, beforeID: ReportID?, limit: Int
@@ -132,7 +135,7 @@ extension ReadTx {
       reports.install_id, reports.blob_key IS NOT NULL AS body_kept, reports.symbolication,
       reports.launch FROM reports JOIN releases ON releases.id = reports.release_id
       WHERE reports.project_id = \(project.rawValue) AND reports.group_id IS NULL
-      AND json_extract(reports.symbolication, '$.done._0.outcome') IN ('crash', 'hang')
+      AND json_extract(reports.symbolication, '$.done._0.outcome') IN ('crash', 'hang', 'loggedError')
       AND json_extract(reports.launch, '$.counts')
       AND reports.received_at BETWEEN \(from.rawValue) AND \(to.rawValue)
       AND (\(beforeID?.rawValue) IS NULL OR reports.id < \(beforeID?.rawValue))

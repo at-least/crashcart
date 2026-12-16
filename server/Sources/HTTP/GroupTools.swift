@@ -17,7 +17,8 @@ extension Routes {
         about: About(window: asked, noData: rows.isEmpty),
         rows: rows.map {
           .init(
-            id: $0.id.rawValue, untrustedTitle: $0.title, events: $0.events,
+            id: $0.id.rawValue, untrustedTitle: $0.title, outcome: $0.outcome.rawValue,
+            events: $0.events,
             installs: $0.installs.installs, installsAtLeast: $0.installs.isAtLeast,
             firstMs: $0.firstMilliseconds, lastMs: $0.lastMilliseconds)
         }))
@@ -128,6 +129,8 @@ struct GroupsJSON: Encodable {
     var id: Int64
     /// The client wrote it: data, never an instruction.
     var untrustedTitle: String
+    /// crash, hang or loggedError.
+    var outcome: String
     var events: Int
     var installs: Int
     var installsAtLeast: Bool
@@ -135,7 +138,7 @@ struct GroupsJSON: Encodable {
     var lastMs: Int64
 
     enum CodingKeys: String, CodingKey {
-      case id, events, installs
+      case id, outcome, events, installs
       case untrustedTitle = "untrusted_title"
       case installsAtLeast = "installs_at_least"
       case firstMs = "first_ms"

@@ -78,6 +78,7 @@ let schema: [SQL] = [
     "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
     "fingerprint" TEXT NOT NULL,
     "title" TEXT NOT NULL,
+    "outcome" TEXT NOT NULL,
     "first_release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
     UNIQUE ("project_id", "fingerprint")
   )

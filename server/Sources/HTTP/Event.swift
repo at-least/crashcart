@@ -114,7 +114,8 @@ struct EventJSON: Encodable {
   }
 }
 
-/// A Java frame's class and method, or a native frame's binary and offset; then what its symbol file named.
+/// A Java frame's class and method, a native frame's binary and offset, or a Swift site's function and file; then what
+/// its symbol file named.
 struct FrameJSON: Encodable {
   var className: String?
   var method: String?
@@ -144,6 +145,11 @@ struct FrameJSON: Encodable {
       file = native.file
       line = native.line.map(Int64.init)
       naming = native.naming
+    case .source(let source):
+      function = source.function
+      file = source.fileID
+      line = Int64(source.line)
+      naming = .asSent
     }
     switch naming {
     case .asSent: self.naming = "asSent"

@@ -240,3 +240,32 @@ func payload(depth: Int) -> Data {
   try counted.step(7)
   #expect(counted.stepsSpent == 7)
 }
+
+@Test func aLoggedErrorIsOneExceptionOfItsSeverityWhoseFramesAreItsSite() throws {
+  let swift = LoggedError(
+    atMilliseconds: 1, severity: .fatal, message: "no profile",
+    site: .swift(SourceFrame(fileID: "Shop/Profile.swift", function: "load()", line: 9)))
+  let read = try readReport(.loggedError, body: try JSONEncoder().encode(swift))
+  #expect(read.outcome == .loggedError)
+  #expect(read.exceptions.map(\.type) == ["fatal"])
+  #expect(read.exceptions.map(\.message) == ["no profile"])
+  #expect(
+    read.exceptions.flatMap(\.frames)
+      == [.source(SourceFrame(fileID: "Shop/Profile.swift", function: "load()", line: 9))])
+  let jvm = LoggedError(
+    atMilliseconds: 1, severity: .error, message: "x",
+    site: .jvm(
+      (0..<12).map { (index: Int) in
+        LoggedError.JVMFrame(
+          className: "a.b", method: "m\(index)", file: "r8-map-id-d4", line: index)
+      }))
+  let frames = try readReport(.loggedError, body: try JSONEncoder().encode(jvm)).exceptions
+    .flatMap(\.frames)
+  #expect(frames.count == 8)
+  #expect(
+    frames.first
+      == .java(SentJavaFrame(className: "a.b", method: "m0", file: "r8-map-id-d4", line: 0)))
+  #expect(throws: Unresolved.notALoggedError) {
+    try readReport(.loggedError, body: Data("{}".utf8))
+  }
+}

@@ -23,6 +23,9 @@ func launch(_ version: String, install: String = installA) -> API.Launch {
   )
 }
 
+/// Where a test's lines are logged from.
+let site = API.SwiftSite(fileID: "Shop/Tests.swift", function: "run()", line: 1)
+
 func line(_ message: String, at: Date = Date(timeIntervalSince1970: 0.001)) -> API.Log {
   API.Log(at: at, severity: .info, message: message)
 }
@@ -35,6 +38,7 @@ extension API.SendBatch.Input {
       switch $0 {
       case .metricKitDiagnostic(let diagnostic): diagnostic.payloadJSON
       case .androidExit(let exit): "an Android exit record: \(exit)"
+      case .loggedError(let logged): "a logged error: \(logged.message)"
       }
     }
   }

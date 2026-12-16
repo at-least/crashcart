@@ -17,6 +17,7 @@ struct Rows: Decodable {
   struct Row: Decodable, Equatable {
     var id: Int64?
     var untrustedTitle: String?
+    var outcome: String?
     var events: Int?
     var installs: Int?
     var sessions: Int?
@@ -24,7 +25,7 @@ struct Rows: Decodable {
     var bodyKept: Bool?
 
     enum CodingKeys: String, CodingKey {
-      case id, events, installs, sessions, crashed
+      case id, outcome, events, installs, sessions, crashed
       case untrustedTitle = "untrusted_title"
       case bodyKept = "body_kept"
     }

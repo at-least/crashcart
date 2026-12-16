@@ -65,11 +65,12 @@ func deploys(_ server: Server, token: String, _ project: String = "shop") async 
 /// 429.
 func sendRelease(
   _ server: Server, key: String, version: String, start: Bool = false, logs: [API.Log] = [],
-  exits: [API.AndroidExit] = [], diagnostics: [String] = [], install: UUID
+  exits: [API.AndroidExit] = [], diagnostics: [String] = [], logged: [API.LoggedError] = [],
+  install: UUID
 ) async throws {
   let batch = try makeBatch(
-    start: start, logs: logs, exits: exits, diagnostics: diagnostics, install: install,
-    version: version, build: version)
+    start: start, logs: logs, exits: exits, diagnostics: diagnostics, logged: logged,
+    install: install, version: version, build: version)
   var response = try await sendBatch(server, key: key, batch)
   if response.status == 429 {
     try server.clock.advance(seconds: 1)
@@ -81,24 +82,26 @@ func sendRelease(
 }
 
 /// `count` sessions of the release from four installs, which deploys it at the third; the exit records, then the
-/// diagnostics, ride in the launches after those three, one a launch, so each arrives in the deploy's window (one sent
+/// diagnostics, then the logged errors, ride in the launches after those three, one a launch, so each arrives in the deploy's window (one sent
 /// before the deploy's minute is outside it), or from the first when there are too few launches for that. The first two
 /// sessions count in the deploy's window only in its minute, which the server's clock, standing still, stays in.
 func launches(
   _ server: Server, key: String, version: String, count: Int, exits: [API.AndroidExit] = [],
-  diagnostics: [String] = []
+  diagnostics: [String] = [], logged: [API.LoggedError] = []
 ) async throws {
   let installs = (0..<4).map { _ in UUID() }
-  let reports: [(exits: [API.AndroidExit], diagnostics: [String])] =
-    exits.map { ([$0], []) } + diagnostics.map { ([], [$0]) }
+  typealias Ride = (exits: [API.AndroidExit], diagnostics: [String], logged: [API.LoggedError])
+  let reports: [Ride] =
+    exits.map { ([$0], [], []) } + diagnostics.map { ([], [$0], []) }
+    + logged.map { ([], [], [$0]) }
   let first = max(0, min(liveInstallsInTests, count - reports.count))
   for index in 0..<count {
     let rides = index >= first && index - first < reports.count
-    let report: (exits: [API.AndroidExit], diagnostics: [String]) =
-      rides ? reports[index - first] : ([], [])
+    let report: Ride = rides ? reports[index - first] : ([], [], [])
     try await sendRelease(
       server, key: key, version: version, start: true, exits: report.exits,
-      diagnostics: report.diagnostics, install: installs[index % installs.count])
+      diagnostics: report.diagnostics, logged: report.logged,
+      install: installs[index % installs.count])
   }
   try await waitForTheWorker(server)
 }

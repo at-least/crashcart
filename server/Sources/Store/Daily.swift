@@ -7,6 +7,8 @@ public struct GroupWeek: Equatable, Sendable {
   public var group: GroupID
   public var events: Int
   public var installs: GroupInstalls
+  /// A crash, a hang or a logged error.
+  public var outcome: Outcome
   /// It has events in a release whose deploy, no baseline, is still watching.
   public var isJudgedByAWatchingDeploy: Bool
 }
@@ -26,7 +28,7 @@ extension ReadTx {
   {
     try db.rows(
       """
-      SELECT groups.id, (SELECT SUM(count) FROM error_minutes WHERE group_id = groups.id
+      SELECT groups.id, groups.outcome, (SELECT SUM(count) FROM error_minutes WHERE group_id = groups.id
       AND minute BETWEEN \(fromMinute) AND \(toMinute)) AS events,
       EXISTS (SELECT 1 FROM error_minutes JOIN deploys ON deploys.release_id = error_minutes.release_id
       WHERE error_minutes.group_id = groups.id AND deploys.previous_id IS NOT NULL
@@ -44,7 +46,7 @@ extension ReadTx {
         installs: try groupInstalls(
           try row.raw("id"), fromHour: fromMinute.floorDivided(by: 60),
           toHour: toMinute.floorDivided(by: 60)),
-        isJudgedByAWatchingDeploy: try row["judged"])
+        outcome: try row.raw("outcome"), isJudgedByAWatchingDeploy: try row["judged"])
     }
   }
 

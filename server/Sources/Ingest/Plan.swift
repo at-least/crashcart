@@ -67,6 +67,8 @@ public enum IngestRefusal: Error, Equatable, Sendable {
   case notBase64(parameter: String)
   /// A number the platform keeps in 32 bits (Android's reason, status, importance and pid) past them.
   case notInt32(parameter: String, value: Int)
+  /// A logged error of a severity that is no error's.
+  case notAnError(parameter: String, severity: String)
 }
 
 public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPlan {
@@ -108,6 +110,13 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
       reports.append(planExit(kept(stored), installID: installID, launchRelease: release))
     case .metricKitDiagnostic(let diagnostic):
       reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
+    case .loggedError(let logged):
+      let parameter = "reports[\(index)].loggedError"
+      reports.append(
+        PlannedReport(
+          kind: .loggedError, release: release,
+          dedupeKey: "logged:\(installID):\(batch.batchID.lowercased()):\(index)",
+          body: encoded(try stored(logged, parameter: parameter))))
     }
   }
   let ordered = lines.enumerated().sorted {
@@ -172,6 +181,45 @@ private func stored(_ exit: API.AndroidExit, parameter: String) throws(IngestRef
     atMilliseconds: try milliseconds(exit.at, parameter: "\(parameter).at"),
     description: exit.description, processName: exit.processName, pid: try int32(exit.pid, "pid"),
     trace: trace, javaStackTrace: exit.javaStackTrace)
+}
+
+/// The logged error as the server keeps it, `parameter` naming it in the batch.
+private func stored(_ logged: API.LoggedError, parameter: String) throws(IngestRefusal)
+  -> LoggedError
+{
+  guard let severity = Severity(rawValue: logged.severity.rawValue),
+    severity == .error || severity == .fatal
+  else {
+    throw .notAnError(parameter: "\(parameter).severity", severity: logged.severity.rawValue)
+  }
+  let site: LoggedError.Site
+  switch logged.site {
+  case .swift(let swift):
+    site = .swift(SourceFrame(fileID: swift.fileID, function: swift.function, line: swift.line))
+  case .jvm(let jvm):
+    guard !jvm.frames.isEmpty else {
+      throw .empty(parameter: "\(parameter).site.jvm.frames")
+    }
+    // Java writes an unknown line as a negative number
+    site = .jvm(
+      jvm.frames.map {
+        LoggedError.JVMFrame(
+          className: $0.className, method: $0.method, file: $0.file,
+          line: $0.line.flatMap { $0 >= 0 ? $0 : nil })
+      })
+  }
+  return LoggedError(
+    atMilliseconds: try milliseconds(logged.at, parameter: "\(parameter).at"),
+    severity: severity, message: logged.message, site: site)
+}
+
+/// A body the server keeps: plain values, which always encode.
+private func encoded(_ value: some Encodable) -> Data {
+  do {
+    return try OneRPCWire.encoder.encode(value)
+  } catch {
+    preconditionFailure("a kept body always encodes, its fields plain values: \(error)")
+  }
 }
 
 private func planExit(_ exit: AndroidExit, installID: String, launchRelease: ReleaseName)

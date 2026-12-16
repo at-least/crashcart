@@ -72,10 +72,50 @@ enum LogSeverity: String {
   case info, warn, error, fatal
 }
 
-/// What the platform kept of a process's end, or of a hang.
+/// What the platform kept of a process's end, or of a hang; or an error the app logged, the first time its launch
+/// logged one at that site.
 enum Report {
   case androidExit(AndroidExit)
   case metricKitDiagnostic(MetricKitDiagnostic)
+  case loggedError(LoggedError)
+}
+
+/// An error the app logged through the SDK at `error` or `fatal`: sent once a launch for each site, so a loop that logs
+/// one error a hundred times is one report. The line itself is among the batch's `logs` too.
+struct LoggedError {
+  var at: Date
+  /// `error` or `fatal`: the server refuses another.
+  var severity: LogSeverity
+  var message: String
+  var site: LogSite
+}
+
+/// Where in the app's code the error was logged.
+enum LogSite {
+  case swift(SwiftSite)
+  case jvm(JVMSite)
+}
+
+/// `#fileID`, `#function` and `#line` at the call of `Crashcart.log`, which a wrapper of the app's forwards.
+struct SwiftSite {
+  var fileID: String
+  var function: String
+  var line: Int
+}
+
+/// The stack of the call of `Crashcart.log`, innermost first, past the SDK's own frames: at most 8, so a wrapper of the
+/// app's and a caller R8 outlined or synthesized still leave the app's own frame in it. Under R8 the class and the
+/// method are obfuscated and the file is `r8-map-id-<id>`.
+struct JVMSite {
+  var frames: [JVMFrame]
+}
+
+/// A `StackTraceElement`: its file is nil where Java gives none, its line nil where it is not known.
+struct JVMFrame {
+  var className: String
+  var method: String
+  var file: String?
+  var line: Int?
 }
 
 /// An `ApplicationExitInfo` record, with the Java stack the SDK kept for its pid.

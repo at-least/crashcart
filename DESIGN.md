@@ -25,7 +25,16 @@ An agent configuring an app follows this; `crashcart-admin project create` print
   second spelling is a release nothing reports.
 - The release step registers the release with the commits the build holds, its own first: the commit is what reported
   data cannot carry, and fixes are matched by it. A shallow checkout leaves the range unknown.
-- An error the app caught is a line at ERROR, read with `logs`, and opens no finding.
+- An error the app caught and cannot recover from is logged at `error` (or `fatal`): a request that failed for good,
+  a purchase or a save that did not go through, a response it could not decode. crashcart groups it by where it was
+  logged and judges it as a crash, so an agent gets a finding of it; a condition the app handles as designed (the
+  user offline, a cancel) is `warn` or `info`, a line alone, or it opens findings no fix can close. The message names
+  what failed and why, never an id or the user's data: the title quotes its first line, and the group is the site's
+  whatever the message.
+- A logger of the app's own that calls `Crashcart.log` makes every error its own site unless it passes the caller's
+  site on. In Swift it takes `fileID: String = #fileID, function: String = #function, line: Int = #line` and forwards
+  the three to `Crashcart.log`. In Kotlin the site is the caller's stack, the logger's frame first, so nothing is
+  forwarded: the logger and its caller are both frames of the site.
 - crashcart takes the platform's report as correct and runs nothing beside it, and it reaches as far back as the
   platform's own reporting: a collector of its own for an older system is not one a project this size keeps stable.
 

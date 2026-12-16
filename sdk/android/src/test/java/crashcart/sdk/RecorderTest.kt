@@ -4,8 +4,11 @@ package crashcart.sdk
 
 import crashcart.sdk.Crashcart.Severity
 import crashcart.sdk.api.AndroidExit
+import crashcart.sdk.api.JVMFrame
+import crashcart.sdk.api.JVMSite
 import crashcart.sdk.api.Log
 import crashcart.sdk.api.LogSeverity
+import crashcart.sdk.api.LogSite
 import crashcart.sdk.api.OneRPCJson
 import crashcart.sdk.api.SendBatch
 import java.io.ByteArrayOutputStream
@@ -62,7 +65,7 @@ class RecorderTest {
     /** What was sent of the launches' lines: every launch's first batch, its start, left out. */
     private fun lineBatches() = sent.filter { it.logs.isNotEmpty() }
 
-    private fun info(message: String) = recorder.log(Severity.INFO, message, null)
+    private fun info(message: String) = recorder.log(Severity.INFO, message, null, null)
 
     private val systemErr = System.err
     private val err = ByteArrayOutputStream()
@@ -88,6 +91,7 @@ class RecorderTest {
             Severity.WARN,
             "op=http status=fail path=/v3",
             IllegalStateException("offline"),
+            null,
         )
         recorder.tickNow()
         val batch = lineBatches().single()
@@ -106,6 +110,28 @@ class RecorderTest {
         )
         recorder.tickNow()
         assertEquals("a stored batch is deleted", 2, sent.size)
+    }
+
+    /**
+     * A line with a site is also a logged error, sent once a launch for each site in a batch of its
+     * own; every call is a line too.
+     */
+    @Test
+    fun aSiteLoggedManyTimesInOneLaunchIsOneEvent() {
+        recorder.start()
+        val pay = JVMSite(listOf(JVMFrame("shop.Checkout", "pay", "Checkout.kt", 12)))
+        val load = JVMSite(listOf(JVMFrame("shop.Checkout", "load", "Checkout.kt", 30)))
+        repeat(3) { recorder.log(Severity.ERROR, "order $it failed", null, pay) }
+        recorder.log(Severity.FATAL, "no profile", null, load)
+        recorder.log(Severity.WARN, "slow", null, null)
+        recorder.tickNow()
+        val logged = sent.flatMap { it.loggedErrors }
+        assertEquals(listOf("order 0 failed", "no profile"), logged.map { it.message })
+        assertEquals(listOf(LogSeverity.error, LogSeverity.fatal), logged.map { it.severity })
+        assertEquals(listOf(LogSite.jvm(pay), LogSite.jvm(load)), logged.map { it.site })
+        val ownBatches = sent.filter { it.loggedErrors.isNotEmpty() }
+        assertEquals(listOf(1, 1), ownBatches.map { it.reports.size + it.logs.size })
+        assertEquals(5, sent.flatMap { it.logs }.size)
     }
 
     /**
@@ -232,7 +258,7 @@ class RecorderTest {
         val launch = { id: String -> launchOf("219", installID = id) }
         val broken = Crashcart.open(file, launch, { error("sent") }, { nowMs }, executor)
         UUID.fromString(broken.installId)
-        broken.log(Severity.INFO, "op=nav to=login", null)
+        broken.log(Severity.INFO, "op=nav to=login", null, null)
         broken.tickNow()
         assertEquals(1, errLines().size)
         assertTrue(
@@ -518,7 +544,7 @@ class RecorderTest {
             }
         val scheduling = launch("219", executor)
         scheduling.start()
-        scheduling.log(Severity.INFO, "op=app action=start", null)
+        scheduling.log(Severity.INFO, "op=app action=start", null, null)
         val tick = scheduled.single()
         assertEquals(listOf(30L, 30L), listOf(tick.initialDelay, tick.delay))
         assertEquals(TimeUnit.SECONDS, tick.unit)

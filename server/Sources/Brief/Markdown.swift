@@ -333,6 +333,9 @@ func frameText(_ frame: Frame) -> String {
       "\(native.binary) +0x\(String(native.offset, radix: 16))"
       + (native.function.map { " " + $0 } ?? "") + place(native.file, native.line.map(Int64.init))
     naming = native.naming
+  case .source(let source):
+    text = "at \(source.function)" + place(source.fileID, Int64(source.line))
+    naming = .asSent
   }
   let note: String =
     switch naming {

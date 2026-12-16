@@ -6,7 +6,7 @@ public let liveInstalls = 3
 public let batchesPerProjectPerSecond = 200
 
 public enum ReportKind: String, Sendable, Codable, CaseIterable {
-  case androidExit, metricKitDiagnostic
+  case androidExit, metricKitDiagnostic, loggedError
 }
 
 /// What a symbol file is, told by the id inside it.
@@ -145,9 +145,9 @@ public struct Evidence: Equatable, Sendable, Codable {
   }
 }
 
-/// A release's unsymbolicated errors in a window: each is a crash or a hang whose own frames a symbol file of the
-/// release would name, read while that file was missing or unreadable, so it made no group: a window that holds one
-/// shows neither that the release is clean nor that a fix worked.
+/// A release's unsymbolicated errors in a window: each is a crash, a hang or a logged error whose own frames a symbol
+/// file of the release would name, read while that file was missing or unreadable, so it made no group: a window that
+/// holds one shows neither that the release is clean nor that a fix worked.
 public struct Unsymbolicated: Equatable, Sendable, Codable {
   public var errors: Int
   /// The symbol files they lacked when they were read, sorted.

@@ -60,9 +60,26 @@ final class Recorder: Sendable {
     queue.async { self.run { _ in throw diskFailure } }
   }
 
-  func log(_ severity: Crashcart.Severity, _ message: String) {
+  /// Appends the line; an `error` or a `fatal` the launch logs for the first time at `site` is also sealed as a
+  /// logged error of its own, so a loop that logs one error a hundred times sends one report.
+  func log(_ severity: Crashcart.Severity, _ message: String, site: API.SwiftSite) {
     let at = now()
-    queue.async { self.run { try $0.append(severity, message, at: at) } }
+    queue.async {
+      self.run {
+        try $0.append(severity, message, at: at)
+        guard severity == .error || severity == .fatal,
+          $0.reportedSites.insert(site).inserted
+        else { return }
+        let logged = API.LoggedError(
+          at: at, severity: severity.wire, message: message, site: .swift(site))
+        if !(try $0.items.seal(.loggedError(logged))) {
+          try $0.append(
+            .warn,
+            "crashcart.queue status=too_large "
+              + "dropped_logged_error_message_bytes=\(message.utf8.count)", at: $0.now())
+        }
+      }
+    }
   }
 
   /// Queues each MetricKit diagnostic payload, as Apple wrote it, as a batch of its own (a hang's call stack tree
@@ -74,7 +91,8 @@ final class Recorder: Sendable {
         for payload in diagnostics
         where
           !(try $0.items.seal(
-            API.MetricKitDiagnostic(payloadJSON: String(decoding: payload, as: UTF8.self))))
+            .metricKitDiagnostic(
+              API.MetricKitDiagnostic(payloadJSON: String(decoding: payload, as: UTF8.self)))))
         {
           try $0.append(
             .warn, "crashcart.queue status=too_large dropped_payload_bytes=\(payload.count)",
@@ -118,6 +136,8 @@ private struct Recording {
   var failures = 0
   var nextSendAt = Date.distantPast
   var stopped = false
+  /// The sites the launch reported a logged error of.
+  var reportedSites: Set<API.SwiftSite> = []
 
   /// Does the work unless a failure stopped the launch's recording, which the work's own failure does.
   mutating func run(_ work: (inout Recording) throws -> Void) {

@@ -53,7 +53,8 @@ func log(_ milliseconds: Int64, _ severity: API.LogSeverity, _ message: String) 
 /// A batch as an SDK sends it: the launch's first when `start`.
 func makeBatch(
   start: Bool = false, logs: [API.Log] = [], exits: [API.AndroidExit] = [],
-  diagnostics: [String] = [], install: UUID = UUID(), batchID: UUID = UUID(),
+  diagnostics: [String] = [], logged: [API.LoggedError] = [], install: UUID = UUID(),
+  batchID: UUID = UUID(),
   environment: API.Environment = .production, platform: API.Platform = .android(r8MapID: nil),
   version: String = "1.4.0", build: String = "212"
 ) throws -> Data {
@@ -64,7 +65,8 @@ func makeBatch(
     API.SendBatch.Input(
       batchID: batchID.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
       reports: exits.map { .androidExit($0) }
-        + diagnostics.map { .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: $0)) }))
+        + diagnostics.map { .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: $0)) }
+        + logged.map { .loggedError($0) }))
 }
 
 func sendBatch(_ server: Server, key: String, _ body: Data, gzipped: Bool = false) async throws

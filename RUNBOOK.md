@@ -216,7 +216,7 @@ cp /opt/crashcart/bin/crashcart /root/crashcart-$v.bin
   keeps writing; the CLI's `.backup` starts over each time another connection writes, which ingest does all the time.
 - Going back needs no copy of blobs/: a body is written under a new key and never changed, so a file the restored
   database does not name is swept with its day.
-- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 10, stage 21): until then an
+- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 10, stage 22): until then an
   upgrade that changes it starts on a new database: the old file moved away, then `crashcart-admin init`. After the
   switch the first schema change brings version 2 and the step that upgrades a database to it, not written yet. A
   binary refuses a database of a version it does not know, so going back needs both the database copy and the old

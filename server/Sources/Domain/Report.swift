@@ -32,6 +32,8 @@ public enum Unresolved: String, Error, Equatable, Sendable, Codable, CaseIterabl
   case notAMetricKitPayload
   /// The body is not an android_exit item this build reads.
   case notAnExitRecord
+  /// The body is not a logged error this build reads.
+  case notALoggedError
   /// The body's file is gone: nothing can read the report again.
   case bodyMissing
   /// Reading the body, or naming its frames with its symbol files, took more work than a report of its size needs.
@@ -66,6 +68,8 @@ public enum Outcome: String, Equatable, Sendable, Codable, CaseIterable {
   /// A death that failed nobody: the app left, the user stopped it, Android reclaimed a process nobody saw; or a
   /// diagnostic that is no crash.
   case other
+  /// An error the app logged at `error` or `fatal`: an error, grouped by where it was logged, that ends no session.
+  case loggedError
 }
 
 extension Outcome {
@@ -73,7 +77,15 @@ extension Outcome {
   public var crashesItsSession: Bool {
     switch self {
     case .crash, .hang, .visibleKill: true
-    case .other: false
+    case .other, .loggedError: false
+    }
+  }
+
+  /// A crash, a hang or a logged error is an error: it joins a group.
+  public var isError: Bool {
+    switch self {
+    case .crash, .hang, .loggedError: true
+    case .visibleKill, .other: false
     }
   }
 }
@@ -113,12 +125,30 @@ public struct Thrown: Equatable, Sendable, Codable {
 public enum Frame: Equatable, Sendable, Codable {
   case java(JavaFrame)
   case native(NativeFrame)
+  /// Where Swift code of the app's logged an error: its names are the source's, and no symbol file is needed.
+  case source(SourceFrame)
 
   public var naming: Naming {
     switch self {
     case .java(let java): java.naming
     case .native(let native): native.naming
+    case .source: .asSent
     }
+  }
+}
+
+/// `#fileID`, `#function` and `#line` where the app's Swift code called `Crashcart.log`.
+public struct SourceFrame: Equatable, Sendable, Codable {
+  /// The module and the file: `Shop/Checkout.swift`.
+  public var fileID: String
+  /// The function as Swift names it, without its type: `pay(for:)`.
+  public var function: String
+  public var line: Int
+
+  public init(fileID: String, function: String, line: Int) {
+    self.fileID = fileID
+    self.function = function
+    self.line = line
   }
 }
 

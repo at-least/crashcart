@@ -12,6 +12,7 @@ public func debugIDs(of report: SentReport, isAppOwn: (_ binary: String) -> Bool
       switch frame {
       case .java(let java): java.file.flatMap(MapID.init(sourceFile:)).map(r8)
       case .native(let native): isAppOwn(native.binary) ? native.debugID : nil
+      case .source: nil
       }
     }
   ).sorted()
@@ -49,11 +50,15 @@ public func symbolicate(
         guard frames.count < maxFramesPerException else {
           break
         }
-        guard case .native(let native) = frame else {
+        switch frame {
+        case .java:
           continue
+        case .source(let source):
+          frames.append(.source(source))
+        case .native(let native):
+          frames += try named(native, files: &parsed, budget: &budget).prefix(
+            maxFramesPerException - frames.count)
         }
-        frames += try named(native, files: &parsed, budget: &budget).prefix(
-          maxFramesPerException - frames.count)
       }
       exceptions.append(Thrown(type: exception.type, message: exception.message, frames: frames))
     }

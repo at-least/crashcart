@@ -72,9 +72,10 @@
 
   /// A release build of the e2e app, as an app ships one (the SDK, R8, an NDK library), run on the emulator: its
   /// release step uploads the mapping and the library and registers the release; it crashes in Java and in native code
-  /// and is launched again, which sends Android's records of the two deaths. With a baseline deploy before it and two
-  /// other installs, its release deploys, and the look an hour later opens a new_error of each crash, whose brief names
-  /// the frames the mapping retraced and the library's DWARF named; the project has no setup gap.
+  /// and is launched again, which logs an error and sends Android's records of the two deaths. With a baseline deploy
+  /// before it and two other installs, its release deploys, and the look an hour later opens a new_error of each crash
+  /// and of the logged error, whose briefs name the frames the mapping retraced and the library's DWARF named; the
+  /// project has no setup gap.
   @Test(.enabled(if: androidHome != nil, "ANDROID_HOME names no Android SDK"))
   func anAndroidAppsCrashesAreBriefedWithTheirFrames() async throws {
     guard let androidHome else { return }
@@ -142,10 +143,10 @@
             try launch(["--es", "crash", crash])
             try await waitForTheCrash(adb: adb, serial: serial, crashes)
           }
-          // this launch reads the two deaths from Android and sends them at once
+          // this launch logs an error, and reads the two deaths from Android and sends them at once
           try launch()
           do {
-            try await waitForGroups(server, token: agent, 2)
+            try await waitForGroups(server, token: agent, 3)
           } catch let error as HarnessError {
             throw HarnessError(
               description:
@@ -166,7 +167,7 @@
           let findings = rows.filter { $0.kind == "finding" }
           let rules = findings.map { $0.rule ?? "" }
           #expect(gaps.isEmpty, "a setup gap is left: \(rows)")
-          #expect(rules == ["newError", "newError"], "\(rows)")
+          #expect(rules == ["newError", "newError", "newError"], "\(rows)")
           var briefs = ""
           for finding in findings {
             briefs += try await brief(server, token: agent, finding.id)
@@ -177,6 +178,12 @@
           // the native frame named by the library's DWARF
           #expect(briefs.contains("write_through_null"), "\(briefs)")
           #expect(briefs.contains("crasher.c:"), "\(briefs)")
+          // the logged error's site, which R8 renamed, retraced by the same mapping: past the SDK's own frames
+          #expect(
+            briefs.contains(
+              "app.crashcart.e2e.CartSaver.save: e2e cart.save_fail reason=offline"), "\(briefs)")
+          #expect(
+            briefs.contains("app.crashcart.e2e.CartSaver.save (CartSaver.java:10)"), "\(briefs)")
         }
       }
     }

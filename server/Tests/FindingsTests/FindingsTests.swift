@@ -210,18 +210,41 @@ func week(_ group: Int64, events: Int, installs: Int) -> Untracked {
 @Test func untrackedGroupsOpenMostEventsFirstThreeAtATime() {
   let candidates = [
     // one event of one install is enough
-    UntrackedCandidate(week: week(1, events: 1, installs: 1), isJudgedByAWatchingDeploy: false),
-    UntrackedCandidate(week: week(2, events: 0, installs: 0), isJudgedByAWatchingDeploy: false),
-    UntrackedCandidate(week: week(3, events: 50, installs: 5), isJudgedByAWatchingDeploy: true),
-    UntrackedCandidate(week: week(4, events: 10, installs: 5), isJudgedByAWatchingDeploy: false),
-    UntrackedCandidate(week: week(5, events: 10, installs: 2), isJudgedByAWatchingDeploy: false),
-    UntrackedCandidate(week: week(6, events: 11, installs: 1), isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(
+      week: week(1, events: 1, installs: 1), isLoggedError: false, isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(
+      week: week(2, events: 0, installs: 0), isLoggedError: false, isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(
+      week: week(3, events: 50, installs: 5), isLoggedError: false, isJudgedByAWatchingDeploy: true),
+    UntrackedCandidate(
+      week: week(4, events: 10, installs: 5), isLoggedError: false, isJudgedByAWatchingDeploy: false
+    ),
+    UntrackedCandidate(
+      week: week(5, events: 10, installs: 2), isLoggedError: false, isJudgedByAWatchingDeploy: false
+    ),
+    UntrackedCandidate(
+      week: week(6, events: 11, installs: 1), isLoggedError: false, isJudgedByAWatchingDeploy: false
+    ),
   ]
   #expect(untrackedToOpen(candidates, openUntracked: 0).map(\.group.rawValue) == [6, 4, 5])
   #expect(untrackedToOpen(candidates, openUntracked: 2).map(\.group.rawValue) == [6])
   #expect(untrackedToOpen(candidates, openUntracked: 3).isEmpty)
   #expect(
     untrackedToOpen(Array(candidates.prefix(2)), openUntracked: 0).map(\.group.rawValue) == [1])
+}
+
+@Test func theDailyRuleOpensCrashesBeforeLoggedErrors() {
+  let candidates = [
+    UntrackedCandidate(
+      week: week(1, events: 500, installs: 9), isLoggedError: true, isJudgedByAWatchingDeploy: false
+    ),
+    UntrackedCandidate(
+      week: week(2, events: 2, installs: 1), isLoggedError: false, isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(
+      week: week(3, events: 40, installs: 3), isLoggedError: true, isJudgedByAWatchingDeploy: false),
+  ]
+  #expect(untrackedToOpen(candidates, openUntracked: 0).map(\.group.rawValue) == [2, 1, 3])
+  #expect(untrackedToOpen(candidates, openUntracked: 2).map(\.group.rawValue) == [2])
 }
 
 @Test func aRegressionMeetsTheNewestFindingOfItsSubject() {

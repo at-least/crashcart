@@ -10,7 +10,9 @@ repository.
 ## 1. What crashcart is for
 
 iOS and Android apps tell crashcart what happened in production. They send their platform's own crash, hang and exit
-reports through crashcart's SDK, with the app's log lines. CI registers each release with its commits and uploads its
+reports through crashcart's SDK, with the app's log lines; an error the app logs (a failed request, a purchase that did
+not go through: most bugs end no process) is sent too, with where it was logged, and is grouped and judged as a crash
+is. CI registers each release with its commits and uploads its
 symbol files. A release becomes a **deploy** when enough production installs report it, and crashcart then compares
 it with the releases before. Whatever got worse becomes a **finding**: a new or returning crash, a higher error or
 crash rate. A crash that no finding names yet, an older one included, becomes a finding too, a few at a time, by the
@@ -67,8 +69,9 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | install | one copy of an app on one device, a random UUID the SDK keeps; never an account |
 | launch | one start of the app's process with the SDK started in it; a **session** is a launch |
 | line | one log line an install wrote through the SDK |
-| report | one platform report: an Android exit record or a MetricKit diagnostic, stored as the platform wrote it |
-| error | a report that is a crash or a hang; a kill is a report, not an error, and a crashed session when the user could see the process (6.2) |
+| report | one platform report (an Android exit record or a MetricKit diagnostic, stored as the platform wrote it), or a logged error |
+| logged error | a line the app logged at `error` or `fatal`, sent as a report of its own with its **site**, where it was logged: Swift's `#fileID`, `#function` and `#line`, or the JVM's stack past the SDK; sent once a launch for each site |
+| error | a report that is a crash, a hang or a logged error; a kill is a report, not an error, and a crashed session when the user could see the process (6.2); a logged error crashes no session |
 | group | the errors with one fingerprint in a project |
 | unsymbolicated error | an error read while a symbol file its deciding frames need was missing or unreadable: it joins no group and is counted for its release (6.2) |
 | deploy | a release whose `production` launches came from `LiveInstalls` installs, its testers' included, with its commit range |
@@ -142,17 +145,20 @@ the switch, so version 1 is edited in place until then. Every command closes the
 - `reports(id, project_id, release_id, install_id, received_at, kind, dedupe_key UNIQUE, blob_key NULL,
   symbolication JSON, next_try_at NULL, group_id NULL, launch JSON)`. `launch` is what the launch that sent it said of where it ran
   (whether it counts, its OS version and device model, the app's binaries on iOS: those the report's own release
-  recorded, else the sending launch's `platform.ios.appBinaries`), which grouping and the counts read beside the body. `kind` is `androidExit` or `metricKitDiagnostic`. `dedupe_key` is (install,
-  pid, timestamp) for an exit record and the payload's hash for a diagnostic. `symbolication` is `waiting`,
+  recorded, else the sending launch's `platform.ios.appBinaries`), which grouping and the counts read beside the body. `kind` is `androidExit`, `metricKitDiagnostic` or `loggedError`. `dedupe_key` is (install,
+  pid, timestamp) for an exit record, the payload's hash for a diagnostic, and (install, batch, its place in the
+  batch) for a logged error, whose body is the server's own JSON of it. `symbolication` is `waiting`,
   `done(Resolved)` (the worker read the report: its outcome, and its error's exceptions with their frames, each
   frame saying what its symbol file named), `raw(Unresolved)` (the body is no report the server reads, or its file is
   gone) or `failed(FailedRead)` (a file it needs could not be read: which, the attempts, and when it is read again,
   which `next_try_at` repeats, written with it, so the queue's query reads a plain index and parses no JSON); the table is the
   symbolication queue.
-- `groups(id, project_id, fingerprint, title, first_release_id, UNIQUE(project_id, fingerprint))`, `first_release_id`
-  the release of its first production report, which new_error reads: the fingerprint is the SHA-256 of
-  the outcome and each exception's type with its innermost 5 deciding frames (function names, or the binary's file
-  name and offset where none names one; no lines); the title the first exception and its message's first line.
+- `groups(id, project_id, fingerprint, title, outcome, first_release_id, UNIQUE(project_id, fingerprint))`,
+  `first_release_id` the release of its first production report, which new_error reads: the fingerprint is the
+  SHA-256 of the outcome and each exception's type with its innermost 5 deciding frames (function names, or the
+  binary's file name and offset where none names one; no lines); the title the first exception (a logged error's
+  site) and its message's first line; `outcome` its errors' (crash, hang, loggedError), which crash_rate's brief and
+  the daily pass's order read.
 - Counts, written in the transaction that stores what they count: `session_minutes(project, release, minute,
   sessions, crashed)`, `error_minutes(group, release, minute, count)`, `group_releases(group, release, events)`,
   `unsymbolicated_minutes(release, minute, missing JSON, count)` (the unsymbolicated errors, by the sorted symbol
@@ -187,7 +193,8 @@ sweep deletes a day as one directory, which also takes a body nothing names.
 ### 5.1 The SDK and its API
 
 The SDK's surface is the same on both platforms: `Crashcart.start(url, key)` (Android also takes `context`), first
-thing at launch, and `Crashcart.log(severity, message)` with four severities: info, warn, error, fatal. It brings
+thing at launch, and `Crashcart.log(severity, message)` with four severities: info, warn, error, fatal. An `error` or
+a `fatal` is also a logged error (below). It brings
 no dependency that pulls further libraries into an app, since it serves other apps too (a Connect client once brought
 okhttp, moshi, coroutines, ktor-http and kotlin-reflect into one); the one allowed is Kotlin's own serialization
 (kotlinx-serialization-json, which depends only on the Kotlin standard library, and its compiler plugin at the app's
@@ -217,7 +224,7 @@ it (one line or one MetricKit payload past the limit) is never written, and a `w
 A trim on either platform deletes log batches before starts and crash reports, oldest first within each, and says
 what it deleted in one `warn` line of the same words on both, so one query reads both platforms' trims:
 `crashcart.queue status=full dropped_lines=N dropped_payloads=M dropped_starts=K`, a payload being a MetricKit
-payload on iOS and an exit record on Android. A `warn` line also says the lines a previous launch left unreadable (a
+payload on iOS, an exit record on Android, and a logged error on both. A `warn` line also says the lines a previous launch left unreadable (a
 last line cut by a kill, a launch file it cannot decode). An iOS executable linked without an LC_UUID ends the app at `start`, as an Info.plist without
 a version or a build does: no dSYM could be found for its frames.
 
@@ -236,9 +243,10 @@ a version or a build does: no dSYM could be found for its frames.
 - **The batch.** `batchID` and the launch's `installID` are lowercase UUIDs; `launch` holds `version` and `build` (two
   fields), `environment`, `osVersion`, `deviceModel`, and `platform`, which is `ios` or `android` with what that
   platform's builds alone have; `logs` is the lines, and `reports` what the platform kept of a process's end or a hang,
-  each an `androidExit` or a `metricKitDiagnostic`. Ingest (`Ingest.plan`) refuses with 400 a batch whose ids are no
-  UUIDs, an empty `version` or `build` (no release is named ""), an exit record's `traceBase64` that
-  is no base64 or a number of its past Android's 32 bits, each naming its field's path; it skips a line of a severity
+  each an `androidExit` or a `metricKitDiagnostic`, or a `loggedError`. Ingest (`Ingest.plan`) refuses with 400 a
+  batch whose ids are no UUIDs, an empty `version` or `build` (no release is named ""), an exit record's `traceBase64`
+  that is no base64 or a number of its past Android's 32 bits, a logged error of a severity other than `error` or
+  `fatal` or whose JVM site holds no frame, each naming its field's path; it skips a line of a severity
   it does not know, counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key it does
   not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a refusal. A
   batch without a field sdk/swift/Schema/v1 does not write `T?`, or of a platform or a report of no known kind, is a 400
@@ -257,6 +265,13 @@ a version or a build does: no dSYM could be found for its frames.
   resumed and its death reached the activity manager before debuggerd's report of the crash did (API 34: `Start proc
   … for top-activity` a few milliseconds after `has died`, with no `Force finishing activity` between), so an app
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
+- **A logged error** is `at`, `severity`, `message` and `site`: `swift` (`fileID`, `function`, `line`) or `jvm`
+  (`frames`, innermost first, at most 8, each `className`, `method`, `file?`, `line?`). Each SDK sends one a launch
+  for each site, the first `error` or `fatal` logged there, in a batch of its own; the line itself is a line as any
+  other. Swift's `log` takes `#fileID`, `#function` and `#line` as default arguments, which a logger of the app's own
+  forwards (DESIGN.md); Kotlin's takes `Throwable().stackTrace` at `ERROR` and `FATAL` alone, past the frames of the
+  SDK's class by its name at run time (R8 may rename it), so a logger of the app's own is a frame of the site. The SDK's
+  own lines (the crash handler's `fatal`, the `crashcart.*` lines) send none.
 - `platform.android.r8MapID` is left out for a build R8 did not process.
 - A time is OneRPC's, `Date` in Swift and `Instant` in Kotlin, the milliseconds since the epoch on the wire (`at`).
   A time outside the years OneRPC takes is its 400, which names the field in `source` too, so the SDK drops the batch.
@@ -369,7 +384,8 @@ that a reader decoding the answer would print as the character).
   64 KiB (`maxBriefBytes`), the same bytes for the same data (no time relative to now, no locale). Its sections:
   Verdict (the look's or the daily pass's numbers), Suspect commits (the deploy's range), Group (title, first
   release, events by release), Related groups (others first seen in its first release), Earlier findings (of its
-  group or the crash rate), Crashes by group (the deployed release's), What its events ran on, Samples (the group's
+  group or the crash rate), Crashes by group (the deployed release's crash and hang groups: a logged error ends no
+  session, and an app that logs many would push its crashes out of the list), What its events ran on, Samples (the group's
   first read report and its two newest, each with its install's last 15 lines in the 10 minutes before the report
   arrived: a report's own time is the client's, and only an exit record has one), Missing (the release step's gaps of
   the releases it names, and what was cut), Notes (the log), Next. The brief tool answers it as the body
@@ -385,7 +401,8 @@ that a reader decoding the answer would print as the character).
   error is in no group, so no query lists it, and the brief is where whoever fills the gap finds the bodies 6.3 keeps
   (no `events` parameter for them: the brief knows which they are). Each rule's golden file is server/testdata/brief/<rule>.md, rewritten
   by `RECORD_BRIEFS=1` on BriefTests.
-- **Six queries** with typed, closed parameters: `projects`, `groups`, `timeline` (a group's events, or a project's
+- **Six queries** with typed, closed parameters: `projects`, `groups` (each with its `outcome`: `crash`, `hang` or
+  `loggedError`), `timeline` (a group's events, or a project's
   sessions and crashed sessions, by hour), `events` (a group's reports, newest first, each with whether its body is
   kept; or with `--unsymbolicated` in place of `--group` the project's unsymbolicated errors, each with the files it
   lacked as it was read, so whoever fills a gap finds their bodies), `deploys`, `logs` (`--install` reads one install's lines). A query exists only where the brief
@@ -538,6 +555,9 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   `raw`, and so is one whose reading costs more than its budget (`tooMuchWork`, hazard 10). A failure
   of the database ends the pass (`worker: stopped`), and the report stays due.
 - A MetricKit payload's first crash diagnostic is read: no payload holding two, or a hang diagnostic, has been seen.
+- A logged error is read as one exception: its type is its severity, its message the app's, its frames its site, a
+  Swift site one frame that needs no symbol file and a JVM site's frames retraced as a Java stack's (a missing
+  mapping leaves it unsymbolicated, as a crash's).
 - A symbol file is parsed once for a report, with no cache between reports (measured under a second for a real 87 MB
   mapping; a synthesized 75 MB one of long members takes 3.3 s in release). An obfuscated JVM
   stack is retraced by the map id its frames carry as their file name; an address in a Mach-O or ELF symbol file is
@@ -584,8 +604,13 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   crash the next build's launch sends, whose list may differ, joins the group of those its own build sent; the
   sending launch's `platform.ios.appBinaries` for a release no launch of which was seen); an Android crash by the Java stack or
   the tombstone's crashing thread (its frames in the app's own libraries, under `/data/app/`, when it has any); an ANR
-  by its dump's main thread. A kill opens no group. An error the app caught is a line at ERROR, read with `logs`, and
-  opens no finding. A report of a launch that does not count (any environment but `production`) is
+  by its dump's main thread; a logged error by its site alone: a Swift site by `fileID` and `function` (no line, so an
+  edit above it keeps the group), a JVM site by its frames as a crash's are, past the Kotlin SDK's own (a retrace names
+  `crashcart.sdk` first where R8 inlined the SDK's `log` into its caller). A logged error's message is in its title,
+  `<site>: <message's first line>`, never in its fingerprint: it carries ids, addresses and the device's language,
+  which would make one bug many groups. A group's `outcome` (crash, hang, loggedError) is its errors'; it is in the
+  fingerprint, so a crash and a logged error at one site are two groups. A kill opens no group. A report of a launch
+  that does not count (any environment but `production`) is
   symbolicated, and its row says what it was; it joins no group, is counted nowhere, and its body is deleted.
 - The worker's transaction for one report sets its symbolication, its group, the counts, the debug ids of the app's
   own its frames named (a gap where no symbol file answers one), and whether its body is kept. The counts' minute and
@@ -593,7 +618,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - A session is crashed in the minute its report arrives, of the release the report names (an exit record's planted
   release, a diagnostic's own version and build; a diagnostic's times name no time zone): on Android an exit record that
   is a crash, an ANR, or a kill for memory or resources of a process the user could see (`importance`); on iOS a crash
-  diagnostic. A crash is reported by the next launch, so the crashed count trails the sessions by a launch.
+  diagnostic. A crash is reported by the next launch, so the crashed count trails the sessions by a launch. A logged
+  error crashes no session, and is not in crash_rate.
 
 ### 6.3 Keeping
 
@@ -672,7 +698,9 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - `rose(count, expected)`: count ≥ 5, count ≥ 2 × expected, and the Poisson tail P(X ≥ count | expected) < 0.001.
 - The rules, each opening a finding at a look, never at ingest: new_error and error_returned at the first look that
   sees them (above), error_rate and crash_rate at the verdict (a rate opened on its first event would carry a count
-  of 1, and a fix is judged against the window's counts):
+  of 1, and a fix is judged against the window's counts). A group's rules read a logged error's group as a crash's:
+  a logged error is new, returns, rises, verifies a fix and is untracked by the same counts; only crash_rate, of
+  crashed sessions, never sees it:
   - `new_error`: a group whose first production report is in this release. A group's first report is its first
     grouped one, so the first release after a symbol file arrives reads as new for a crash older than it: the rule
     still opens the finding (a new crash must not be hidden), and the brief says what is known. Where releases
@@ -733,8 +761,9 @@ swept with the rest at 30 days, and a release keeps its first three installs.
   commits as suspects, and would open a second finding of the group; a baseline's verdict opens nothing, so its
   watching holds nothing back). No age, install or event count is waited for: an existing crash is an agent's work as
   much as a new one, and an agent that finds one install's bad day dismisses it. A project has at most 3 open
-  (`untrackedPerProject`), the most events of the week first: a backlog opens a few, and the next wait until those
-  are fixed or dismissed. Deploy rules compare a release with the one before, so a crash older than both, a
+  (`untrackedPerProject`), crash and hang groups before logged errors' (an app that logs many would otherwise hold its
+  crashes back), then the most events of the week first: a backlog opens a few, and the next wait until those are
+  fixed or dismissed. Deploy rules compare a release with the one before, so a crash older than both, a
   baseline's, or one a release's users first meet after its verdict is invisible to them; this rule is why.
 - An unsymbolicated error has no group, so `untracked` never sees it, and no agent can produce a file the release step
   lacks: a project's unsymbolicated errors of the last week are a notice of the attention tool from the first, naming
@@ -926,8 +955,9 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   parallel on one machine, and two runs on the one emulator read each other's crashes): it builds the e2e app's release
   with the SDK, runs `release.sh` (mapping, native libraries, registration with the APK's version and build) against a
   harness server, deploys that release by the emulator's install beside two of the test's after a baseline, crashes
-  Java and native code, relaunches, and asserts through the CLI, an hour later by the clock lever, that each crash's
-  new_error brief names the retraced and symbolicated frames and that the project has no setup gap. Its three launches
+  Java and native code, relaunches, which logs an error from a class R8 renamed, and asserts through the CLI, an hour
+  later by the clock lever, that each crash's and the logged error's new_error brief names the retraced and
+  symbolicated frames, the logged error's past the SDK's own, and that the project has no setup gap. Its three launches
   are three sessions: the e2e app finishes its activity before it crashes in native code, so Android starts no
   process of its own after the crash (5.1; without it one native crash in ten to twenty was followed by a fourth
   launch, and a tenth session when that process lived to write its start), and the test launches again only once
@@ -939,7 +969,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   `theIOSAppsReleaseStepAndLaunchReachTheServer` generates the e2e app (e2e/ios/project.yml, by xcodegen, into an
   ignored project), builds it with the SDK from the root Package.swift, runs its release step (e2e/ios/release.sh: the
   dSYM's DWARF uploaded, the release registered) against a harness server on the Mac, installs it on the
-  simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back and no setup gap. The gate's
+  simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back, the error it logged as a group of its
+  `#fileID` and `#function` that crashed no session, and no setup gap. The gate's
   `tests-on-macos` step makes that simulator for the run and deletes it after (OneGate's `withSimulator`); run by hand with none, the test fails
   with the command that gives it one;
   the recorded iPhone payload goes through the SDK's subscriber path in `aMetricKitCrashSentByTheSwiftSDKIsBriefedWithItsFrames`.
@@ -1224,7 +1255,17 @@ What the server or an SDK needs is taken in this order:
     `aFixtureThatNamesAnAccountIsRefused`, `aBuildFileThatNamesSentryIsRefused`, `aDecisionTargetRunsNoProgram`,
     `aDecisionTargetCallsNoService`, `theServerTakesOnlyThePackagesItsBuildOrderLists`; and the repository as it
     is passes each when the gate runs.
-21. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-20.
+21. **Logged errors.** An error the app logs is a report with its site, grouped and judged as a crash is (5.1, 6.2),
+    before the API is frozen, as a field added after it is refused. `Report.loggedError` in the schema; ingest's
+    `loggedError` reports; a group's `outcome`; the Swift SDK's `log` with `#fileID`, `#function` and `#line`, the
+    Kotlin SDK's with the caller's stack past its own; each sends a site once a launch. Depends on 17, 18, 20. Tests:
+    `anErrorTheAppLogsIsAGroupAndOpensNewError`, `aCrashRateBriefListsCrashesAlone`,
+    `theDailyRuleOpensCrashesBeforeLoggedErrors`, `aLoggedErrorIsGroupedByItsSiteAloneAndEndsNoSession`,
+    `aLoggedErrorsJVMSiteIsGroupedByItsRetracedFramesAndLacksItsMapping`, `aLoggedErrorsSiteIsPastTheKotlinSDKsFrames`,
+    `aLoggedErrorIsAReportOfTheLaunchsReleaseWithItsSite`, `aLoggedErrorOfNoErrorsSeverityOrWithNoFrameIsRefused`,
+    `aLoggedErrorIsOneExceptionOfItsSeverityWhoseFramesAreItsSite`, `aSiteLoggedManyTimesInOneLaunchIsOneEvent` (both
+    SDKs), `anErrorsSiteIsTheCallersStackPastTheSDK`; the two end-to-end tests of section 8.
+22. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-21.
     - Before it: what told the Go server by a check-in that a scheduled job had run, a database's dump first, is told
       by something else, since a backup that silently stops is the one loss nobody would notice once check-ins go.
     - The server starts on an empty database, by RUNBOOK.md's steps, on the owner's word to deploy; the two never run
@@ -1243,5 +1284,5 @@ What the server or an SDK needs is taken in this order:
     - A week after it: Android's sessions (launches) are compared per release against its exit records, which every
       process death leaves. Their difference should be the processes still alive or not yet reported; a larger one
       goes to the owner before an Android crash_rate finding is acted on.
-22. **Thirty days after the switch.** Depends on 21. `tool-calls` is read; a tool no agent called is removed, its answer
+23. **Thirty days after the switch.** Depends on 22. `tool-calls` is read; a tool no agent called is removed, its answer
     moved into the brief where a brief needs it.

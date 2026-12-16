@@ -11,7 +11,9 @@ express is code, and comments hold only what code cannot express.
 
 After each release of an iOS or Android app, crashcart compares it with the
 releases before and opens a finding for whatever got worse: a new crash, a
-crash that came back, a higher error or crash rate. Once a day it also opens
+crash that came back, a higher error or crash rate. An error the app logs (a
+failed request, a purchase that did not go through) is grouped by where it was
+logged and judged as a crash is, as most bugs end no process. Once a day it also opens
 one, a few at a time, for a crash that no finding names yet, an older one
 included, so an app just connected gives an agent work from its first day. An agent reads the finding, fixes the code and names the fix
 commit. crashcart closes the finding only after a release brings that commit
@@ -25,7 +27,8 @@ The code is at github.com/at-least/crashcart, under the MIT License.
 
 Apps carry crashcart's own SDK (`sdk/android`, `sdk/swift`), which sends the
 platform's own reports of a crash, a hang or a kill (Android's exit records,
-iOS's MetricKit) and the app's log lines. No SDK, service or wire format of
+iOS's MetricKit), the app's log lines, and each error it logs with where it was
+logged. No SDK, service or wire format of
 Sentry's is used; the open-source code crashcart's symbolication is ported
 from is listed in THIRD_PARTY_NOTICES.md.
 

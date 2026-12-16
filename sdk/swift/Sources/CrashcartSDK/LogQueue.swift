@@ -97,9 +97,9 @@ final class LogQueue {
     _ = try write(start: true)
   }
 
-  /// Seals a MetricKit payload in a batch of its own, and answers whether it fit the cap.
-  func seal(_ diagnostic: API.MetricKitDiagnostic) throws -> Bool {
-    try write(diagnostics: [diagnostic])
+  /// Seals a MetricKit payload, or an error the app logged, in a batch of its own, and answers whether it fit the cap.
+  func seal(_ report: API.Report) throws -> Bool {
+    try write(reports: [report])
   }
 
   /// The batches waiting to be sent, oldest first.
@@ -156,17 +156,17 @@ final class LogQueue {
   /// its count in this launch (two sealed within one millisecond), so `batches()` is oldest first, then the lines,
   /// payloads and starts it holds, which `trim` orders and counts by, and its id.
   private func write(
-    logs: [API.Log] = [], diagnostics: [API.MetricKitDiagnostic] = [], start: Bool = false
+    logs: [API.Log] = [], reports: [API.Report] = [], start: Bool = false
   ) throws -> Bool {
     guard let launch else { preconditionFailure("LogQueue.write before open") }
     let id = UUID()
     let body = try encoder.encode(
       API.SendBatch.Input(
         batchID: id.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
-        reports: diagnostics.map { .metricKitDiagnostic($0) }))
+        reports: reports))
     guard body.count <= cap else { return false }
     sealedCount += 1
-    let held = Dropped(lines: logs.count, payloads: diagnostics.count, starts: start ? 1 : 0)
+    let held = Dropped(lines: logs.count, payloads: reports.count, starts: start ? 1 : 0)
     let name =
       "\(zeroPadded(Int64(Date().timeIntervalSince1970 * 1000), to: 13))-\(zeroPadded(sealedCount, to: 4))-"
       + "\(held.lines)-\(held.payloads)-\(held.starts)-\(id.uuidString.lowercased()).batch"

@@ -8,6 +8,7 @@ import crashcart.sdk.api.Environment
 import crashcart.sdk.api.Launch
 import crashcart.sdk.api.Log
 import crashcart.sdk.api.LogSeverity
+import crashcart.sdk.api.LoggedError
 import crashcart.sdk.api.Platform
 import crashcart.sdk.api.Report
 import crashcart.sdk.api.SendBatch
@@ -72,9 +73,13 @@ internal fun batchOf(
         reports = exits.map { Report.androidExit(it) },
     )
 
-/** The exit records a batch holds, which is all this SDK reports. */
+/** The exit records a batch holds. */
 internal val SendBatch.Input.exits: List<AndroidExit>
-    get() = reports.map { (it as Report.androidExit).value }
+    get() = reports.filterIsInstance<Report.androidExit>().map { it.value }
+
+/** The errors the app logged that a batch holds. */
+internal val SendBatch.Input.loggedErrors: List<LoggedError>
+    get() = reports.filterIsInstance<Report.loggedError>().map { it.value }
 
 internal fun lineOf(message: String) =
     Log(at = Instant.fromEpochMilliseconds(1), severity = LogSeverity.info, message = message)

@@ -33,8 +33,8 @@ private struct Recording {
   let recording = Recording()
   let recorder = try recording.recorder()
   recorder.start()
-  recorder.log(.info, "player.select ok")
-  recorder.log(.warn, "indexer.pull_fail reason=offline")
+  recorder.log(.info, "player.select ok", site: site)
+  recorder.log(.warn, "indexer.pull_fail reason=offline", site: site)
   recorder.tickNow()
   let sent = recording.sender.sent
   #expect(sent.map(\.launchStart) == [true, false])
@@ -62,6 +62,29 @@ private struct Recording {
   #expect(Set(sent.map(\.batchID)).count == 2, "each batch its own id")
 }
 
+/// An error or a fatal is also a logged error, sent once a launch for each site (file, function and line) in a batch
+/// of its own; an info or a warn is a line alone.
+@Test func aSiteLoggedManyTimesInOneLaunchIsOneEvent() throws {
+  let recording = Recording()
+  let recorder = try recording.recorder()
+  recorder.start()
+  let pay = API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: 12)
+  let load = API.SwiftSite(fileID: "Shop/Checkout.swift", function: "load()", line: 30)
+  for n in 0..<3 {
+    recorder.log(.error, "order \(n) failed", site: pay)
+  }
+  recorder.log(.fatal, "no profile", site: load)
+  recorder.log(.warn, "slow", site: load)
+  recorder.tickNow()
+  let reports = recording.sender.sent.flatMap(\.reports).compactMap { report -> API.LoggedError? in
+    if case .loggedError(let logged) = report { logged } else { nil }
+  }
+  #expect(reports.map(\.message) == ["order 0 failed", "no profile"])
+  #expect(reports.map(\.severity) == [.error, .fatal])
+  #expect(reports.map(\.site) == [.swift(pay), .swift(load)])
+  #expect(recording.sender.sent.flatMap(\.messages).count == 5, "every call is a line too")
+}
+
 /// A payload past the limit is never queued; a line says how large it was.
 @Test func aPayloadPastTheLimitIsDroppedAndSaid() throws {
   let recording = Recording()
@@ -82,7 +105,7 @@ private struct Recording {
   let recorder = try recording.recorder()
   recorder.start()
   for n in 0...1000 {
-    recorder.log(.info, "line \(n)")
+    recorder.log(.info, "line \(n)", site: site)
   }
   recorder.tickNow()
   let sent = recording.sender.sent.dropFirst()
@@ -120,7 +143,7 @@ private struct Recording {
   recorder.start()
   let padding = String(repeating: "x", count: (1 << 20) - 1000)
   for n in 1...6 {
-    recorder.log(.info, "line \(n) \(padding)")
+    recorder.log(.info, "line \(n) \(padding)", site: site)
     recorder.tickNow()
   }
   #expect(recording.sender.sent.count == 1, "only the first tick is outside the backoff")
@@ -189,7 +212,7 @@ private struct Recording {
   recording.clock.now += 61
   recorder.tickNow()
   #expect(recording.said.lines.count == 1)
-  recorder.log(.info, "nav home")
+  recorder.log(.info, "nav home", site: site)
   recording.sender.answer = .later("http 502")
   recorder.tickNow()
   #expect(recording.said.lines.last == "crashcart could not send, will retry: http 502")
@@ -201,7 +224,7 @@ private struct Recording {
   let recording = Recording()
   let recorder = try recording.recorder()
   recorder.start()
-  recorder.log(.info, "nav login")
+  recorder.log(.info, "nav login", site: site)
   recorder.settle()
   recording.sender.answer = .refused(
     "logs[0].at is past what a timestamp holds")
@@ -242,7 +265,7 @@ private struct Recording {
   let recording = Recording()
   let broken = try recording.recorder(dir: file)
   broken.start()
-  broken.log(.info, "nav login")
+  broken.log(.info, "nav login", site: site)
   broken.tickNow()
   #expect(recording.sender.sent.isEmpty)
   #expect(recording.said.lines.count == 1)
@@ -258,7 +281,7 @@ private struct Recording {
   let recording = Recording()
   let started = recording.open(file, version: "2.2")
   #expect(UUID(uuidString: started.installID) != nil)
-  started.log(.info, "nav login")
+  started.log(.info, "nav login", site: site)
   started.tickNow()
   #expect(recording.sender.sent.isEmpty)
   #expect(recording.said.lines.count == 1)
@@ -269,7 +292,7 @@ private struct Recording {
   let dir = try temporaryDirectory().appending(path: "crashcart")
   let recording = Recording()
   let first = recording.open(dir, version: "2.1")
-  first.log(.info, "nav login")
+  first.log(.info, "nav login", site: site)
   first.tickNow()
   let second = recording.open(dir, version: "2.2")
   second.tickNow()
@@ -329,7 +352,7 @@ private struct Recording {
   recorder.start()
   try #require(arrived.wait(timeout: .now() + 10) == .success, "the start's batch was not sent")
   for message in ["nav login", "nav home"] {
-    recorder.log(.info, message)
+    recorder.log(.info, message, site: site)
     try #require(arrived.wait(timeout: .now() + 10) == .success, "no tick sent \(message)")
   }
   #expect(recording.sender.sent.map(\.messages) == [[], ["nav login"], ["nav home"]])

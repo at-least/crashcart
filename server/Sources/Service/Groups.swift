@@ -6,6 +6,8 @@ public struct GroupRow: Equatable, Sendable {
   public var id: GroupID
   /// The client's exception and message.
   public var title: String
+  /// A crash, a hang or a logged error.
+  public var outcome: Outcome
   public var events: Int
   public var installs: GroupInstalls
   public var firstMilliseconds: Int64
@@ -61,7 +63,7 @@ extension Service {
         project: project, fromMinute: window.keptFrom.minute, toMinute: window.to.minute
       ).map { count in
         GroupRow(
-          id: count.id, title: count.title, events: count.events,
+          id: count.id, title: count.title, outcome: count.outcome, events: count.events,
           installs: try tx.groupInstalls(
             count.id, fromHour: window.keptFrom.hour, toHour: window.to.hour),
           firstMilliseconds: count.firstMinute * 60_000, lastMilliseconds: count.lastMinute * 60_000

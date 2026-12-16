@@ -1,5 +1,6 @@
 package crashcart.sdk
 
+import crashcart.sdk.api.JVMFrame
 import crashcart.sdk.api.SendBatch
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -95,6 +96,22 @@ class CrashcartTest {
             System.setErr(err)
         }
         assertEquals("crashcart dropped a line logged before Crashcart.start\n", said.toString())
+    }
+
+    /**
+     * The site is the stack past the SDK's frames, which a renamed class is known by too: an app's
+     * logger is a frame of it, its caller the next, at most eight, and an unknown line is none.
+     */
+    @Test
+    fun anErrorsSiteIsTheCallersStackPastTheSDK() {
+        val sdk = StackTraceElement(Crashcart::class.java.name, "log", "Crashcart.kt", 190)
+        val logger = StackTraceElement("shop.Log", "e", "Log.kt", 9)
+        val caller = StackTraceElement("shop.Checkout", "pay", null, -1)
+        val below = (1..10).map { StackTraceElement("shop.Main", "run$it", "Main.kt", it) }
+        val site = Crashcart.callerSite(arrayOf(sdk, logger, caller) + below)
+        assertEquals(8, site.frames.size)
+        assertEquals(JVMFrame("shop.Log", "e", "Log.kt", 9), site.frames[0])
+        assertEquals(JVMFrame("shop.Checkout", "pay", null, null), site.frames[1])
     }
 
     @Test
