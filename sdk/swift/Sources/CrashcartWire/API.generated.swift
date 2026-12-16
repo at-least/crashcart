@@ -687,14 +687,6 @@ public enum OneRPCWire: Sendable {
     return OneRPCMisfit(place: place(context.codingPath), problem: problem)
   }
 
-  // goes with 0.23.0
-  @available(
-    *, unavailable, message: "write whyUnread(error, of: body), the bytes that were not read"
-  )
-  public static func whyUnread(_ error: any Error) -> OneRPCMisfit {
-    fatalError("unavailable")
-  }
-
   /// Why a body is not read, by the decoder's error, which tells a body of no bytes as any that is no JSON.
   public static func whyUnread(_ error: any Error, of body: Data) -> OneRPCMisfit {
     guard !body.isEmpty else {
