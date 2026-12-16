@@ -98,6 +98,26 @@ actor Telegram {
 /// The most UTF-16 units of an agent's escalation a message quotes: Telegram takes 4,096 of a message.
 let maxQuotedReason = 1_000
 
+func telegramText(_ message: ClaimedMessage) -> String {
+  switch message {
+  case .oneReason(let notification): telegramText(notification)
+  // a finding left untold for two reasons is one
+  case .countOfLeftUntold(let notifications, _):
+    telegramText(countOfLeftUntold: Set(notifications.map(\.finding.rawValue)).sorted().count)
+  }
+}
+
+/// What a person reads once Telegram is on after a time off: how many findings wait since then, and where they are.
+func telegramText(countOfLeftUntold count: Int) -> String {
+  let (needs, them) =
+    count == 1
+    ? ("1 finding needs a person, for a reason", "it")
+    : ("\(count) findings need a person, each for a reason", "them")
+  return
+    "crashcart: \(needs) no message told when it came due. Read \(them) in the attention tool's needs:\n"
+    + "crashcart attention"
+}
+
 /// What a person reads: the finding, its project and subject, and why they are told.
 func telegramText(_ notification: DueNotification) -> String {
   let subject =
@@ -156,8 +176,13 @@ func personPass(_ service: Service, telegram: Telegram?) async {
 
 /// Tells a person of each reason due, then sends each notification due through Telegram.
 private func tell(_ service: Service, telegram: Telegram) async throws {
-  for told in try await service.tellDue(chats: telegram.chats, now: now()) {
-    journal(ToldLine(finding: told.finding.rawValue, project: told.project, reason: told.reason))
+  let told = try await service.tellDue(chats: telegram.chats, now: now())
+  if !told.counted.isEmpty {
+    journal(
+      ToldTogether(findings: Set(told.counted.map(\.finding.rawValue)).sorted()))
+  }
+  for one in told.alone {
+    journal(ToldLine(finding: one.finding.rawValue, project: one.project, reason: one.reason))
   }
   let claimed = try await service.claimNotifications(now: now())
   for notification in claimed.passed {
@@ -167,12 +192,12 @@ private func tell(_ service: Service, telegram: Telegram) async throws {
         finding: notification.finding.rawValue,
         reason: notification.reason))
   }
-  for notification in claimed.send {
-    let (delivery, cause) = await telegram.send(telegramText(notification), to: notification.chat)
-    try await service.record(delivery, of: notification, now: now())
+  for message in claimed.send {
+    let (delivery, cause) = await telegram.send(telegramText(message), to: message.chat)
+    try await service.record(delivery, of: message, now: now())
     journal(
       TelegramSent(
-        notification: notification.id, chat: notification.chat, delivery: delivery,
+        notifications: message.notifications.map(\.id), chat: message.chat, delivery: delivery,
         error: cause))
     // Telegram is down or slow: the rest wait for their claim to end rather than hold the tick
     if delivery == .failed {
@@ -226,6 +251,13 @@ struct ToldLine: JournalEvent {
   var reason: PersonReason
 }
 
+/// A person is told of the findings left untold while Telegram was off, in one message that counts them.
+struct ToldTogether: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "told together"
+  var findings: [Int64]
+}
+
 /// No person is told of a reason, as Telegram is off: the attention tool's needs hold it while it stands.
 struct UntoldLine: JournalEvent {
   var level: JournalLevel { .info }
@@ -244,7 +276,8 @@ struct TelegramSent: JournalEvent {
     }
   }
   var msg = "telegram: sent"
-  var notification: Int64
+  /// The notifications the message tells of: more than one in a count of findings left untold.
+  var notifications: [Int64]
   var chat: Int64
   var delivery: Delivery
   var error: String?

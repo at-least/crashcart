@@ -14,7 +14,7 @@ public struct PersonFacts: Equatable, Sendable {
   public var escalation: Escalation?
   /// The deploys whose releases registered the commit of its fix, by id.
   public var fixDeploys: [FixDeploy]
-  /// The reasons a person was told of, or not told of as Telegram was off, oldest first.
+  /// What the log says of each reason a person was told of, or was not as Telegram was off, oldest first.
   public var logged: [LoggedReason]
 
   public init(
@@ -29,14 +29,15 @@ public struct PersonFacts: Equatable, Sendable {
   }
 }
 
-/// The finding's log says at `at` that a person was told of `reason`, or was not as Telegram was off: either ends the
-/// occasion, so a reason is told once and Telegram turned on sends no old message.
+/// The finding's log says at `at` that a person was told of `reason`, or was not as Telegram was off (`isTold` false).
 public struct LoggedReason: Equatable, Sendable {
   public var reason: PersonReason
+  public var isTold: Bool
   public var at: Timestamp
 
-  public init(_ reason: PersonReason, at: Timestamp) {
+  public init(_ reason: PersonReason, isTold: Bool, at: Timestamp) {
     self.reason = reason
+    self.isTold = isTold
     self.at = at
   }
 }
@@ -97,9 +98,28 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
   }
 }
 
-/// The standing reasons the log does not hold, as told or as untold, since their occasion began.
-public func reasonsToTell(_ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
-  standingReasons(facts, now: now).filter { standing in
-    !facts.logged.contains { $0.reason == standing.reason && $0.at >= standing.since }
-  }.map(\.reason)
+/// What a person was told of a standing reason since its occasion began.
+public enum Telling: Equatable, Sendable {
+  /// Nothing, and the log does not say so yet: the reason is due.
+  case due
+  /// Nothing, as the log says: Telegram was off.
+  case leftUntold
+  /// Told in a message of its own.
+  case alone
+  /// Told after it was left untold, in the one message that counts the findings left so.
+  case counted
+}
+
+/// What the finding's log says a person was told of `standing`. A reason left untold is told later in no other way than
+/// the count, so an untold entry before the told one says which message told it.
+public func telling(of standing: StandingReason, _ facts: PersonFacts) -> Telling {
+  let logged = facts.logged.filter { $0.reason == standing.reason && $0.at >= standing.since }
+  guard let last = logged.last else { return .due }
+  guard last.isTold else { return .leftUntold }
+  return logged.contains { !$0.isTold } ? .counted : .alone
+}
+
+/// The standing reasons of which a person was told as `wanted` says.
+public func reasons(_ wanted: Telling, _ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
+  standingReasons(facts, now: now).filter { telling(of: $0, facts) == wanted }.map(\.reason)
 }

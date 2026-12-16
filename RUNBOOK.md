@@ -106,9 +106,11 @@ TELEGRAM_CHAT_IDS=<the chats to tell, apart by commas>
   the bot must have been opened in each chat, or Telegram refuses the chat (`crashcart attention` then names it).
 - Both left out or empty, serve runs without Telegram: it writes `telegram: off` (warning) at start, and `crashcart attention`
   has the notice `telegramOff` until they are given. What needs a person is in `crashcart attention`'s `needs` as
-  always, and someone has to ask for it. Once they are given and serve is restarted, Telegram tells what begins to
-  need a person from then; what began while it was off, or waited unsent when it went off, is sent by no message, so
-  read `needs` once at that time.
+  always, and someone has to ask for it. Once they are given and serve is restarted, one message to each chat says how many
+  findings came to need a person while it was off, or waited unsent when it went off, and still do; `needs` has them.
+  What begins to need a person from then is told each in a message of its own.
+  A chat that refused that first message (`telegram: sent` with `refused`: its id is wrong, or the bot was not opened in
+  it), or that is added later, is not sent it again: read `needs` then.
 - *Unchecked from here*: the box's Caddyfile forwards crashcart.example.com to 127.0.0.1:9003.
 - Optional: `BLOB_DIR` (default blobs/ beside the database; elsewhere it needs `ReadWritePaths=` in the unit),
   `LISTEN_ADDR` (default 127.0.0.1:9003), `LOG_LEVEL` (the libraries' records: trace, debug, info, notice, warning,
@@ -331,7 +333,8 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
-- `told` (`finding`, `project`, `reason`), `untold` (the same, of a reason no chat was told of as Telegram is off),
+- `told` (`finding`, `project`, `reason`), `told together` (`findings`: those left untold while Telegram was off, told in one
+  message that counts them), `untold` (the same, of a reason no chat was told of as Telegram is off),
   `telegram: on`, `telegram: sent` delivered, `telegram: passed` (a
   notification deleted unsent, its reason having passed), `telegram: dropped` (one deleted unsent as Telegram is off).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
@@ -412,7 +415,8 @@ SELECT id, project_id, subject, state, escalation, datetime(opened_at/1000000,'u
 SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_log ORDER BY id;
 ```
 
-8. Whether a person was told (an `untold` entry of query 7's log says Telegram was off; `sent_at` is set for a chat's
+8. Whether a person was told (an `untold` entry of query 7's log says Telegram was off, and a `told` one after it that
+   the message counting such findings told it; `sent_at` is set for a chat's
    refusal too; `telegram: sent` says which):
 
 ```sql

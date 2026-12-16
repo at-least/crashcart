@@ -454,15 +454,20 @@ that a reader decoding the answer would print as the character), and Telegram's 
   `TELEGRAM_CHAT_IDS`; one without the other, or a value that cannot be read, stops `serve`, so a mistake is never
   taken for off. With neither, `serve` runs without it: the `telegram: off` line at start and the attention tool's
   notice `telegramOff` say so, and the person pass logs each reason due as `untold(reason)` in place of `told`, which
-  ends the occasion as `told` does, and queues nothing. So no unsent message piles up, and Telegram turned on later
-  tells what begins to stand from then, never at once every finding that has waited for months; those stay in the
-  attention tool's `needs`. A notification left unsent when Telegram went off is deleted (`telegram: dropped`), as an outage's
+  queues nothing. So no unsent message piles up, and Telegram turned on later never tells at once, each in a message of
+  its own, of every finding that has waited for months: those stay in the attention tool's `needs`, and one message to
+  each chat says how many they are and that they are there (`telling`, the `Findings` target). It is queued as any other
+  is: the first person pass with Telegram on logs each reason left untold that still stands as `told` (`told together`),
+  which holds the once, and queues its notification to each chat; a chat's due notifications of such reasons are claimed
+  together, sent as one message that counts their findings as they stand at that send, and end together.
+  A reason left untold that does not stand at the start (a stale fix a deploy watches) is counted when it stands again.
+  What begins to stand from then is told on its own. A notification left unsent when Telegram went off is deleted (`telegram: dropped`), as an outage's
   messages would else be sent months later, and its reason, if it still stands, logged as `untold` unless another chat
   took it. It sends three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
   verified or reopened it, and none that registered the commit still watching). The attention tool's `needs` and Telegram read one list of reasons, so they never disagree. A person is told once
   an occasion of a reason (an escalation, a time the finding became open, a fix declared): the person pass logs
   `told(reason)` on the finding, which holds the once, and queues one notification a chat. A
-  notification is claimed in a transaction (due again a minute later, at most 5 a tick) and sent outside any, at least
+  notification is claimed in a transaction (due again a minute later, at most 5 messages a tick) and sent outside any, at least
   once; its reason is read again at the claim, and one that no longer stands (the finding moved: an escalation ended, a
   fix declared or deployed, a dismissal) is deleted unsent (`telegram: passed`), as a person told of a reason that has
   passed is asked to act on nothing; a 403 (the chat blocked or removed the bot) or a 400 (Telegram refuses the chat or the message) ends it as the
@@ -513,7 +518,7 @@ with), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_IDS` (whole numbers apart by commas)
 `WATCHDOG=1` after each tick's passes, which `WatchdogSec` waits for). `/health` answers `ok` with the backlog (reports waiting, and failed reads), and 503 with the reason in the journal when the
 database does not answer: it reads the backlog in a write transaction that writes nothing, since a reader's snapshot
 answers beside a writer that fails, and ingest needs the writer; so it waits while a long write holds the writer. Each refusal and decision is one JSON journal line (`ingest: refused` with the `project` once its key named one, `ingest: old format refused`, `api: refused` with the `token`'s name once it was read and the `project` the request named,
-`verdict`, `ongoing`, `sweep`, `told`, `untold`, `telegram: sent`, `telegram: passed`, `telegram: dropped`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
+`verdict`, `ongoing`, `sweep`, `told`, `told together`, `untold`, `telegram: sent`, `telegram: passed`, `telegram: dropped`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
 (UTC to the millisecond, `2026-12-11T07:27:18.123Z`, so the lines of one second keep their order), `level` and `msg`;
 a line the journal does not take (a full disk, a reader gone) is dropped, and serve ignores SIGPIPE, so no write of
 a line ends the server: the server's own lines are typed events written by `journal(_:)`, each a `JournalEvent` whose type
@@ -1286,7 +1291,12 @@ What the server or an SDK needs is taken in this order:
 19. **The person's reading.** The `attention` tool (its three lists filled by `Service`, its notices decided by
     `standingNotices`), no page, and `serve` without Telegram's settings. Depends on 15. Tests:
     `serveStartsWithoutTelegramsSettingsAndSaysSoInOneLine`, `telegramOffIsANoticeOfTheAttentionToolUntilItIsSet`,
-    `whatNeedsAPersonWhileTelegramIsOffIsInNeedsAndIsNotSentOnceItIsOn`,
+    `whatNeedsAPersonWhileTelegramIsOffIsInNeedsAndCountedInOneMessageOnceItIsOn`,
+    `whatWasLeftUntoldIsCountedOnceForEachChatWithoutTheFindingsResolvedMeanwhile`,
+    `aCountTelegramDidNotTakeIsSentAgainAndCountsAnew`, `aCountLeftUnsentWhenTelegramGoesOffIsSentOnceItIsOnAgain`,
+    `noCountIsSentWhereNothingLeftUntoldNeedsAPerson`, `aCountAChatRefusesIsNotSentAgain`,
+    `aFindingLeftUntoldForTwoReasonsIsCountedOnce`, `aReasonLeftUntoldThatStandsAgainLaterIsCountedThen`,
+    `aReasonLeftUntoldIsCountedOnceAndAgainOnlyWhenItIsLeftUntoldAgain`,
     `aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatTookIt`,
     `aMessageDroppedForAReasonThatPassedEndsNoLaterOccasionOfIt`,
     `theAttentionToolAndTelegramReadOneList`, `aDismissalIsListedWithItsReasonForAWeek`,

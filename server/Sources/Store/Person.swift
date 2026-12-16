@@ -11,7 +11,7 @@ public struct PersonCandidate: Sendable {
   /// The deploys whose releases registered its fix's commit, by id.
   public var fixDeploys: [FixDeploy]
   /// When the log says a person was told, or was not as Telegram was off, by reason, oldest first.
-  public var logged: [(reason: PersonReason, at: Timestamp)]
+  public var logged: [(reason: PersonReason, isTold: Bool, at: Timestamp)]
 }
 
 /// A notification due to a chat, with what its text says.
@@ -53,9 +53,10 @@ extension ReadTx {
         SELECT at, entry FROM finding_log WHERE finding_id = \(finding.id.rawValue)
         AND (json_extract(entry, '$.told') IS NOT NULL OR json_extract(entry, '$.untold') IS NOT NULL) ORDER BY id
         """
-      ).compactMap { row -> (reason: PersonReason, at: Timestamp)? in
+      ).compactMap { row -> (reason: PersonReason, isTold: Bool, at: Timestamp)? in
         switch try row.json("entry") as FindingLogEntry {
-        case .told(let reason, _), .untold(let reason, _): (reason, try row.raw("at"))
+        case .told(let reason, _): (reason, true, try row.raw("at"))
+        case .untold(let reason, _): (reason, false, try row.raw("at"))
         case .opened, .openedOngoing, .note, .moved, .escalated, .recurred: nil
         }
       }
@@ -77,7 +78,7 @@ extension ReadTx {
 
   /// Every notification neither delivered nor refused, due or claimed, by id.
   public func unsentNotifications() throws -> [DueNotification] {
-    try dueNotifications(now: Timestamp(rawValue: .max), limit: .max)
+    try dueNotifications(now: Timestamp(rawValue: .max))
   }
 
   /// Whether a chat took a notification of `reason` since the finding's log last said a person was told of it. A
@@ -92,8 +93,8 @@ extension ReadTx {
       """) ?? false
   }
 
-  /// The notifications due at `now`, at most `limit` by id.
-  public func dueNotifications(now: Timestamp, limit: Int) throws -> [DueNotification] {
+  /// The notifications due at `now`, by id.
+  public func dueNotifications(now: Timestamp) throws -> [DueNotification] {
     let rows = try db.rows(
       """
       SELECT notifications.id AS notification, notifications.chat, notifications.reason,
@@ -102,7 +103,6 @@ extension ReadTx {
       JOIN findings ON findings.id = notifications.finding_id
       JOIN projects ON projects.id = findings.project_id
       WHERE notifications.sent_at IS NULL AND notifications.due_at <= \(now.rawValue) ORDER BY notifications.id
-      LIMIT \(limit)
       """)
     return try rows.map { row in
       let finding = try StoredFinding(row: row)
@@ -153,27 +153,30 @@ extension WriteTx {
     try db.execute("DELETE FROM notifications WHERE id = \(notification)")
   }
 
-  /// The chat took the notification.
-  public func delivered(_ notification: Int64, chat: Int64, at now: Timestamp) throws {
-    try db.execute(
-      """
-      UPDATE notifications SET sent_at = \(now.rawValue) WHERE id = \(notification)
-      """)
+  /// The chat took the message that told it of `notifications`.
+  public func delivered(_ notifications: [Int64], chat: Int64, at now: Timestamp) throws {
+    try end(notifications, at: now)
     try db.execute(
       """
       UPDATE chats SET last_delivered_at = \(now.rawValue) WHERE chat = \(chat)
       """)
   }
 
-  /// Telegram refused the chat or the message: the notification is done, and the chat says so.
-  public func refused(_ notification: Int64, chat: Int64, at now: Timestamp) throws {
-    try db.execute(
-      """
-      UPDATE notifications SET sent_at = \(now.rawValue) WHERE id = \(notification)
-      """)
+  /// Telegram refused the chat or the message: the notifications it told of are done, and the chat says so.
+  public func refused(_ notifications: [Int64], chat: Int64, at now: Timestamp) throws {
+    try end(notifications, at: now)
     try db.execute(
       """
       UPDATE chats SET last_refused_at = \(now.rawValue) WHERE chat = \(chat)
       """)
+  }
+
+  private func end(_ notifications: [Int64], at now: Timestamp) throws {
+    for notification in notifications {
+      try db.execute(
+        """
+        UPDATE notifications SET sent_at = \(now.rawValue) WHERE id = \(notification)
+        """)
+    }
   }
 }

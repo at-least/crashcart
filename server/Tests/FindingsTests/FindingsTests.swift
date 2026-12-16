@@ -129,45 +129,73 @@ func hours(_ count: Int64) -> Timestamp {
 }
 
 @Test func aFindingNoAgentTookForADayWaitsForAPersonOnce() {
-  #expect(reasonsToTell(facts(.open), now: hours(24)) == [])
-  #expect(reasonsToTell(facts(.open), now: hours(25)) == [.waiting])
+  #expect(reasons(.due, facts(.open), now: hours(24)) == [])
+  #expect(reasons(.due, facts(.open), now: hours(25)) == [.waiting])
   #expect(
-    reasonsToTell(facts(.open, logged: [LoggedReason(.waiting, at: hours(25))]), now: hours(30))
+    reasons(
+      .due, facts(.open, logged: [LoggedReason(.waiting, isTold: true, at: hours(25))]),
+      now: hours(30))
       == [])
   // reopened later, it waits again
   #expect(
-    reasonsToTell(
-      facts(.open, openSince: hours(40), logged: [LoggedReason(.waiting, at: hours(25))]),
+    reasons(
+      .due,
+      facts(
+        .open, openSince: hours(40), logged: [LoggedReason(.waiting, isTold: true, at: hours(25))]),
       now: hours(65))
       == [.waiting])
 }
 
 @Test func anEscalationAsksOncePerEscalation() {
   let asked = Escalation(reason: "whose?", at: hours(1))
-  #expect(reasonsToTell(facts(.open, escalation: asked), now: hours(1)) == [.escalated])
-  #expect(reasonsToTell(facts(.open, escalation: asked), now: hours(30)) == [.escalated])
+  #expect(reasons(.due, facts(.open, escalation: asked), now: hours(1)) == [.escalated])
+  #expect(reasons(.due, facts(.open, escalation: asked), now: hours(30)) == [.escalated])
   #expect(
-    reasonsToTell(
-      facts(.open, escalation: asked, logged: [LoggedReason(.escalated, at: hours(1))]),
+    reasons(
+      .due,
+      facts(
+        .open, escalation: asked, logged: [LoggedReason(.escalated, isTold: true, at: hours(1))]),
       now: hours(30))
       == [])
   let again = Escalation(reason: "still?", at: hours(50))
   #expect(
-    reasonsToTell(
-      facts(.open, escalation: again, logged: [LoggedReason(.escalated, at: hours(1))]),
+    reasons(
+      .due,
+      facts(
+        .open, escalation: again, logged: [LoggedReason(.escalated, isTold: true, at: hours(1))]),
       now: hours(50))
       == [.escalated])
   let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
-  #expect(reasonsToTell(facts(dismissed, escalation: asked), now: hours(30)) == [])
+  #expect(reasons(.due, facts(dismissed, escalation: asked), now: hours(30)) == [])
+}
+
+/// What the log says decides it, entry by entry, and an entry from before the occasion began says nothing of it.
+@Test func aReasonLeftUntoldIsCountedOnceAndAgainOnlyWhenItIsLeftUntoldAgain() throws {
+  func told(_ entries: [(isTold: Bool, hour: Int64)]) throws -> Telling {
+    let open = facts(
+      .open, openSince: hours(10),
+      logged: [LoggedReason(.escalated, isTold: false, at: hours(11))]
+        + entries.map { LoggedReason(.waiting, isTold: $0.isTold, at: hours($0.hour)) })
+    return telling(of: try #require(standingReasons(open, now: hours(60)).first), open)
+  }
+  #expect(try told([]) == .due)
+  #expect(try told([(false, 9), (true, 9)]) == .due)
+  #expect(try told([(true, 35)]) == .alone)
+  #expect(try told([(false, 9), (true, 35)]) == .alone)
+  #expect(try told([(false, 35)]) == .leftUntold)
+  #expect(try told([(false, 35), (true, 40)]) == .counted)
+  #expect(try told([(true, 35), (false, 40)]) == .leftUntold)
+  #expect(try told([(false, 35), (true, 40), (false, 45)]) == .leftUntold)
+  #expect(try told([(false, 35), (true, 40), (false, 45), (true, 50)]) == .counted)
 }
 
 @Test func aFixNoDeploySettledInAWeekIsStale() {
   let fixed = FindingState.fixed(commit: commit, declaredAt: now, by: agent)
-  #expect(reasonsToTell(facts(fixed), now: hours(24 * 7 - 1)) == [])
-  #expect(reasonsToTell(facts(fixed), now: hours(24 * 7)) == [.staleFix])
+  #expect(reasons(.due, facts(fixed), now: hours(24 * 7 - 1)) == [])
+  #expect(reasons(.due, facts(fixed), now: hours(24 * 7)) == [.staleFix])
   let watching = FixDeploy(
     deploy: DeployID(rawValue: 3), registeredAt: now, verification: .watching(nextLookAt: now))
-  #expect(reasonsToTell(facts(fixed, fixDeploys: [watching]), now: hours(24 * 8)) == [])
+  #expect(reasons(.due, facts(fixed, fixDeploys: [watching]), now: hours(24 * 8)) == [])
 }
 
 /// A deploy registered at `registered` hours whose verdict at `looked` hours saw `sessions` and `unsymbolicated`.

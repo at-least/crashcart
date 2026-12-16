@@ -21,10 +21,39 @@ public enum Delivery: String, Encodable, Equatable, Sendable {
   case failed
 }
 
-/// The notifications a tick sends, and those it deleted unsent as their reason passed.
+/// One message to a chat, and the notifications it ends.
+public enum ClaimedMessage: Equatable, Sendable {
+  case oneReason(DueNotification)
+  /// How many findings need a person for a reason once left untold: those of these notifications, all the chat's.
+  case countOfLeftUntold([DueNotification], chat: Int64)
+
+  public var chat: Int64 {
+    switch self {
+    case .oneReason(let notification): notification.chat
+    case .countOfLeftUntold(_, let chat): chat
+    }
+  }
+
+  public var notifications: [DueNotification] {
+    switch self {
+    case .oneReason(let notification): [notification]
+    case .countOfLeftUntold(let notifications, _): notifications
+    }
+  }
+}
+
+/// The messages a tick sends, and the notifications it deleted unsent as their reason passed.
 public struct ClaimedNotifications: Equatable, Sendable {
-  public var send: [DueNotification]
+  public var send: [ClaimedMessage]
   public var passed: [DueNotification]
+}
+
+/// What a tick tells a person.
+public struct ToldNow: Equatable, Sendable {
+  /// Those due, each in a message of its own.
+  public var alone: [DueReason]
+  /// Those left untold while Telegram was off, in one message that counts their findings.
+  public var counted: [DueReason]
 }
 
 /// What a tick left untold while Telegram is off, and the notifications it deleted unsent.
@@ -35,38 +64,40 @@ public struct LeftUntold: Equatable, Sendable {
 
 /// A claimed notification is sent again this long after, when its send ended with no word.
 public let notificationClaim: Int64 = 60_000_000
-/// Sends of one tick, each up to Telegram's timeout, stay far inside the watchdog's 180 s.
-public let notificationsPerTick = 5
+/// Messages of one tick, each up to Telegram's timeout, stay far inside the watchdog's 180 s.
+public let messagesPerTick = 5
 
 extension Service {
-  /// Tells a person of each reason that stands and that the log holds neither as told nor as untold since its occasion
-  /// began: logs it on the finding and queues it to each chat, in one write transaction that decides again on what it
-  /// reads, written only when a read found one to tell.
-  public func tellDue(chats: [Int64], now: Timestamp) async throws -> [DueReason] {
-    guard !(try await store.read { tx in try dueReasons(tx, now: now) }).isEmpty else { return [] }
+  /// Tells a person of each standing reason that is due, or that was left untold while Telegram was off: logs it as told
+  /// on the finding and queues it to each chat, in one write transaction that decides again on what it reads, written
+  /// only when a read found one to tell. The log then holds the reason as told, so no later start counts it again.
+  public func tellDue(chats: [Int64], now: Timestamp) async throws -> ToldNow {
+    let nothing = ToldNow(alone: [], counted: [])
+    if try await store.read({ tx in try reasonsToTellNow(tx, now: now) }) == nothing {
+      return nothing
+    }
     return try await store.write { tx in
-      let due = try dueReasons(tx.read, now: now)
-      for told in due {
-        try tx.tell(
-          told.reason, unsettled: told.unsettled, of: told.finding, chats: chats, at: now)
+      let told = try reasonsToTellNow(tx.read, now: now)
+      for one in told.counted + told.alone {
+        try tx.tell(one.reason, unsettled: one.unsettled, of: one.finding, chats: chats, at: now)
       }
-      return due
+      return told
     }
   }
 
   /// The person pass while Telegram is off, in one write transaction, so nothing waits unsent and Telegram turned on
-  /// later tells what comes due from then: each notification left unsent from a time it was on is deleted, and its
-  /// reason, if it still stands, logged as untold unless another chat took it; then each reason due is logged as untold
-  /// and queued nowhere. A tick that finds neither writes nothing.
+  /// later sends one count of what still stands, never a message of each: each notification left unsent from a time it
+  /// was on is deleted, and its reason, if it still stands, logged as untold unless another chat took it; then each
+  /// reason due is logged as untold and queued nowhere. A tick that finds neither writes nothing.
   public func leaveDueUntold(now: Timestamp) async throws -> LeftUntold {
     let isNothingLeft = try await store.read { tx in
-      try tx.unsentNotifications().isEmpty && dueReasons(tx, now: now).isEmpty
+      try tx.unsentNotifications().isEmpty && reasons(.due, tx, now: now).isEmpty
     }
     if isNothingLeft { return LeftUntold(reasons: [], dropped: []) }
     return try await store.write { tx in
       let dropped = try tx.read.unsentNotifications()
       let untold =
-        try undeliveredReasons(tx.read, dropped, now: now) + dueReasons(tx.read, now: now)
+        try undeliveredReasons(tx.read, dropped, now: now) + reasons(.due, tx.read, now: now)
       for notification in dropped {
         try tx.deleteNotification(notification.id)
       }
@@ -77,48 +108,66 @@ extension Service {
     }
   }
 
-  /// Claims at most `notificationsPerTick` of the notifications due, each due again `notificationClaim` later unless
-  /// its delivery is recorded first, and deletes unsent those whose reason no longer stands (the finding moved since a
-  /// person was to be told); a tick with none due writes nothing.
+  /// Claims the notifications due of at most `messagesPerTick` messages, each due again `notificationClaim` later
+  /// unless its delivery is recorded first, and deletes unsent those whose reason no longer stands (the finding moved
+  /// since a person was to be told); a tick with none due writes nothing. A chat's notifications of reasons once left
+  /// untold are one message, which counts the findings that still stand.
   public func claimNotifications(now: Timestamp) async throws -> ClaimedNotifications {
     guard try await store.read({ tx in try tx.hasDueNotification(now: now) }) else {
       return ClaimedNotifications(send: [], passed: [])
     }
     return try await store.write { tx in
-      let due = try tx.read.dueNotifications(now: now, limit: notificationsPerTick)
-      let standing = try tx.read.personCandidates().map { candidate in
-        (
-          finding: candidate.finding.id, reasons: standingReasons(facts(candidate), now: now),
+      let candidates = try tx.read.personCandidates().map { candidate in
+        let facts = facts(candidate)
+        return (
+          finding: candidate.finding.id,
+          tellings: standingReasons(facts, now: now).map {
+            (reason: $0.reason, telling: telling(of: $0, facts))
+          },
           unsettled: unsettled(candidate)
         )
       }
-      var claimed = ClaimedNotifications(send: [], passed: [])
-      for var notification in due {
-        let candidate = standing.first { $0.finding == notification.finding }
-        if candidate?.reasons.contains(where: { $0.reason == notification.reason }) == true {
-          try tx.claim(notification.id, until: now.adding(notificationClaim))
-          notification.unsettled = candidate?.unsettled ?? []
-          claimed.send.append(notification)
-        } else {
+      var alone: [DueNotification] = []
+      var counted: [DueNotification] = []
+      var passed: [DueNotification] = []
+      for var notification in try tx.read.dueNotifications(now: now) {
+        let candidate = candidates.first { $0.finding == notification.finding }
+        guard let candidate,
+          let standing = candidate.tellings.first(where: { $0.reason == notification.reason })
+        else {
           try tx.deleteNotification(notification.id)
-          claimed.passed.append(notification)
+          passed.append(notification)
+          continue
+        }
+        notification.unsettled = candidate.unsettled
+        if standing.telling == .counted {
+          counted.append(notification)
+        } else {
+          alone.append(notification)
         }
       }
-      return claimed
+      let counts = Set(counted.map(\.chat)).sorted().map { chat in
+        ClaimedMessage.countOfLeftUntold(counted.filter { $0.chat == chat }, chat: chat)
+      }
+      let claimed = Array((counts + alone.map(ClaimedMessage.oneReason)).prefix(messagesPerTick))
+      for notification in claimed.flatMap(\.notifications) {
+        try tx.claim(notification.id, until: now.adding(notificationClaim))
+      }
+      return ClaimedNotifications(send: claimed, passed: passed)
     }
   }
 
-  public func record(_ delivery: Delivery, of notification: DueNotification, now: Timestamp)
-    async throws
+  public func record(_ delivery: Delivery, of message: ClaimedMessage, now: Timestamp) async throws
   {
+    let notifications = message.notifications.map(\.id)
     switch delivery {
     case .delivered:
       try await store.write { tx in
-        try tx.delivered(notification.id, chat: notification.chat, at: now)
+        try tx.delivered(notifications, chat: message.chat, at: now)
       }
     case .refused:
       try await store.write { tx in
-        try tx.refused(notification.id, chat: notification.chat, at: now)
+        try tx.refused(notifications, chat: message.chat, at: now)
       }
     case .failed:
       break
@@ -126,10 +175,15 @@ extension Service {
   }
 }
 
-/// The reasons to tell now, by finding.
-private func dueReasons(_ tx: ReadTx, now: Timestamp) throws -> [DueReason] {
+private func reasonsToTellNow(_ tx: ReadTx, now: Timestamp) throws -> ToldNow {
+  ToldNow(
+    alone: try reasons(.due, tx, now: now), counted: try reasons(.leftUntold, tx, now: now))
+}
+
+/// The standing reasons of every finding of which a person was told as `wanted` says, by finding.
+private func reasons(_ wanted: Telling, _ tx: ReadTx, now: Timestamp) throws -> [DueReason] {
   try tx.personCandidates().flatMap { candidate in
-    reasonsToTell(facts(candidate), now: now).map { dueReason($0, of: candidate) }
+    Findings.reasons(wanted, facts(candidate), now: now).map { dueReason($0, of: candidate) }
   }
 }
 
@@ -140,7 +194,7 @@ private func undeliveredReasons(_ tx: ReadTx, _ unsent: [DueNotification], now: 
 {
   try tx.personCandidates().flatMap { candidate in
     let facts = facts(candidate)
-    let due = reasonsToTell(facts, now: now)
+    let due = Findings.reasons(.due, facts, now: now)
     return try standingReasons(facts, now: now).map(\.reason).filter { reason in
       try !due.contains(reason)
         && unsent.contains { $0.finding == candidate.finding.id && $0.reason == reason }
@@ -159,7 +213,7 @@ func facts(_ candidate: PersonCandidate) -> PersonFacts {
   PersonFacts(
     state: candidate.finding.state, openSince: candidate.openSince,
     escalation: candidate.finding.escalation, fixDeploys: candidate.fixDeploys,
-    logged: candidate.logged.map { LoggedReason($0.reason, at: $0.at) })
+    logged: candidate.logged.map { LoggedReason($0.reason, isTold: $0.isTold, at: $0.at) })
 }
 
 /// The decided deploys that hold the commit of a candidate's fix, each with why it settled nothing.

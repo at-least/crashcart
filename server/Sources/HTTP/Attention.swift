@@ -124,8 +124,9 @@ struct AttentionJSON: Encodable {
         self.notice = "telegramOff"
         detail =
           "crashcart runs without Telegram, so no finding reaches a person who does not ask here. Set "
-          + "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS for crashcart serve and restart it: it then tells what begins "
-          + "to need a person from that start, and what needs one already stays in needs alone."
+          + "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS for crashcart serve and restart it: one message then says how "
+          + "many findings came to need a person while it was off and still do, and what begins to need one from then "
+          + "has a message of its own."
       case .chatRefuses(let chat):
         self.notice = "chatRefuses"
         self.chat = chat

@@ -29,8 +29,10 @@ func serveStartsWithoutTelegramsSettingsAndSaysSoInOneLine(leftOutOrEmpty: [Stri
       #expect(answer.notices.map(\.notice) == ["telegramOff"])
       #expect(!answer.about.noData)
       let detail = try #require(answer.notices.first?.detail)
-      for setting in ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_IDS"] {
-        #expect(detail.contains(setting), "\(detail)")
+      for part in [
+        "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_IDS", "one message then says how many findings",
+      ] {
+        #expect(detail.contains(part), "\(detail)")
       }
       return agent
     }
@@ -42,9 +44,17 @@ func serveStartsWithoutTelegramsSettingsAndSaysSoInOneLine(leftOutOrEmpty: [Stri
   }
 }
 
-/// An old message at the start of a Telegram just turned on would be one of dozens: an open finding waits until an
-/// agent moves it.
-@Test func whatNeedsAPersonWhileTelegramIsOffIsInNeedsAndIsNotSentOnceItIsOn() async throws {
+/// The message that counts what was left untold, whole: a message for each would be dozens at once after a long time off.
+private func countMessage(_ count: Int) -> String {
+  (count == 1
+    ? "crashcart: 1 finding needs a person, for a reason no message told when it came due. Read it in the "
+    : "crashcart: \(count) findings need a person, each for a reason no message told when it came due. Read them in the ")
+    + "attention tool's needs:\ncrashcart attention"
+}
+
+@Test func whatNeedsAPersonWhileTelegramIsOffIsInNeedsAndCountedInOneMessageOnceItIsOn()
+  async throws
+{
   try await withFolder { folder in
     let agent = try await findingOne(folder)
     try await withServer(in: folder, clockOffsetSeconds: 28 * hourSeconds, telegram: .off) {
@@ -63,11 +73,236 @@ func serveStartsWithoutTelegramsSettingsAndSaysSoInOneLine(leftOutOrEmpty: [Stri
         in: folder, clockOffsetSeconds: 29 * hourSeconds, telegram: telegram.settings(chats: [42])
       ) { server in
         try await waitForTheStartPasses(server)
+        #expect(telegram.messages.map(\.text) == [countMessage(1)])
+        #expect(try lines(server, msg: "told") == [])
+        let together = try lines(server, msg: "told together")
+        #expect(together.count == 1, "\(together)")
+        #expect(together.first?.contains(#""findings":[1]"#) == true, "\(together)")
         #expect(try await attention(server, token: agent).reasons == ["waiting"])
-        // what begins to need a person from now on is told: a message of the time before would stand ahead of it
+        // what begins to need a person from now on is told on its own
         try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
-        let messages = try await waitForMessages(telegram, 1)
-        #expect(messages.map(reasonNamed) == ["escalated"])
+        let messages = try await waitForMessages(telegram, 2)
+        #expect(messages.dropFirst().map(reasonNamed) == ["escalated"])
+      }
+    }
+  }
+}
+
+/// Finds seven new errors, more than a tick sends messages, and leaves each untold while Telegram is off.
+private func sevenLeftUntold(_ folder: URL) async throws -> String {
+  let agent = try await newErrors(
+    folder, exits: (0..<7).map { javaCrash(pid: Int32($0 + 1), message: "x", method: "m\($0)") })
+  try await withServer(in: folder, clockOffsetSeconds: 28 * hourSeconds, telegram: .off) {
+    server in
+    try await waitForTheStartPasses(server)
+    let untold = try lines(server, msg: "untold")
+    guard untold.count == 7 else {
+      throw HarnessError(description: "serve left untold \(untold), not seven findings")
+    }
+  }
+  return agent
+}
+
+@Test func whatWasLeftUntoldIsCountedOnceForEachChatWithoutTheFindingsResolvedMeanwhile()
+  async throws
+{
+  try await withFolder { folder in
+    let agent = try await sevenLeftUntold(folder)
+    try await withServer(in: folder, clockOffsetSeconds: 29 * hourSeconds, telegram: .off) {
+      server in
+      try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's"])
+    }
+    try await withFakeTelegram { telegram in
+      for hour in [30, 31] as [Int64] {
+        try await withServer(
+          in: folder, clockOffsetSeconds: hour * hourSeconds,
+          telegram: telegram.settings(chats: [7, 42])
+        ) { server in
+          try await waitForTheStartPasses(server)
+          // the second start sends nothing more
+          #expect(telegram.messages.map(\.chat) == [7, 42], "at hour \(hour)")
+          #expect(telegram.messages.map(\.text) == [countMessage(6), countMessage(6)])
+        }
+      }
+    }
+  }
+}
+
+/// A count Telegram did not take is sent again as any message is, and counts what needs a person by then.
+@Test func aCountTelegramDidNotTakeIsSentAgainAndCountsAnew() async throws {
+  try await withFolder { folder in
+    let agent = try await sevenLeftUntold(folder)
+    try await withFakeTelegram(sends: [(42, .serverError)]) { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 29 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        #expect(try await waitForSends(server, 1) == ["42 failed"])
+        #expect(telegram.messages.map(\.text) == [countMessage(7)])
+        try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's"])
+      }
+    }
+    try await withFakeTelegram { telegram in
+      for minutes in [2, 4] as [Int64] {
+        try await withServer(
+          in: folder, clockOffsetSeconds: 29 * hourSeconds + minutes * 60,
+          telegram: telegram.settings(chats: [42])
+        ) { server in
+          try await waitForTheStartPasses(server)
+          #expect(
+            telegram.messages.map(\.text) == [countMessage(6)], "\(minutes) minutes after the first"
+          )
+        }
+      }
+    }
+  }
+}
+
+/// Telegram went off before it took the count: the findings are left untold again, and the next start with it on counts
+/// them.
+@Test func aCountLeftUnsentWhenTelegramGoesOffIsSentOnceItIsOnAgain() async throws {
+  try await withFolder { folder in
+    _ = try await sevenLeftUntold(folder)
+    try await withFakeTelegram(sends: [(42, .serverError)]) { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 29 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        let sent = try await waitForSends(server, 1)
+        #expect(sent == ["42 failed"])
+      }
+    }
+    try await withServer(in: folder, clockOffsetSeconds: 30 * hourSeconds, telegram: .off) {
+      server in
+      try await waitForTheStartPasses(server)
+      #expect(try lines(server, msg: "telegram: dropped").count == 7)
+      #expect(try lines(server, msg: "untold").count == 7)
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 31 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        #expect(telegram.messages.map(\.text) == [countMessage(7)])
+      }
+    }
+  }
+}
+
+/// No finding left untold still needs a person, at the start or by the time the count is sent again: nothing is sent.
+@Test(arguments: [true, false])
+func noCountIsSentWhereNothingLeftUntoldNeedsAPerson(isResolvedBeforeItIsOn: Bool) async throws {
+  try await withFolder { folder in
+    let agent = try await findingOne(folder)
+    try await withServer(in: folder, clockOffsetSeconds: 28 * hourSeconds, telegram: .off) {
+      server in
+      try await waitForTheStartPasses(server)
+      #expect(try lines(server, msg: "untold").count == 1)
+      if isResolvedBeforeItIsOn {
+        try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's"])
+      }
+    }
+    if !isResolvedBeforeItIsOn {
+      try await withFakeTelegram(sends: [(42, .serverError)]) { telegram in
+        try await withServer(
+          in: folder, clockOffsetSeconds: 29 * hourSeconds,
+          telegram: telegram.settings(chats: [42])
+        ) { server in
+          #expect(try await waitForSends(server, 1) == ["42 failed"])
+          try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's"])
+        }
+      }
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 30 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        #expect(telegram.messages == [])
+        #expect(try lines(server, msg: "told together") == [])
+        let passed = try lines(server, msg: "telegram: passed")
+        #expect(passed.count == (isResolvedBeforeItIsOn ? 0 : 1), "\(passed)")
+      }
+    }
+  }
+}
+
+/// A refusal ends the count as it ends any message, for every finding it counts.
+@Test func aCountAChatRefusesIsNotSentAgain() async throws {
+  try await withFolder { folder in
+    _ = try await sevenLeftUntold(folder)
+    try await withFakeTelegram(sends: [(42, .blocked)]) { telegram in
+      for minutes in [0, 2] as [Int64] {
+        try await withServer(
+          in: folder, clockOffsetSeconds: 29 * hourSeconds + minutes * 60,
+          telegram: telegram.settings(chats: [42])
+        ) { server in
+          try await waitForTheStartPasses(server)
+          #expect(telegram.messages.map(\.text) == [countMessage(7)], "\(minutes) minutes on")
+        }
+      }
+    }
+  }
+}
+
+@Test func aFindingLeftUntoldForTwoReasonsIsCountedOnce() async throws {
+  try await withFolder { folder in
+    let agent = try await findingOne(folder)
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds, telegram: .off) {
+      server in
+      try await must(server, token: agent, ["fix", "--id", "1", "--commit", c9])
+      try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "is it out?"])
+    }
+    try await withServer(in: folder, clockOffsetSeconds: 8 * daySeconds, telegram: .off) {
+      server in
+      try await waitForTheStartPasses(server)
+      #expect(try await attention(server, token: agent).reasons == ["escalated", "staleFix"])
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 8 * daySeconds + hourSeconds,
+        telegram: telegram.settings(chats: [42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        #expect(telegram.messages.map(\.text) == [countMessage(1)])
+      }
+    }
+  }
+}
+
+/// A stale fix left untold is no one's to chase while a deploy that holds its commit watches, and was told to no one
+/// when that deploy settles nothing.
+@Test func aReasonLeftUntoldThatStandsAgainLaterIsCountedThen() async throws {
+  let credentials = Credentials()
+  try await withFolder { folder in
+    let steps =
+      findingOneOfTwo(credentials) { server in
+        try await must(
+          server, token: await credentials.agent, ["fix", "--id", "1", "--commit", c9])
+      } + [
+        (
+          8 * daySeconds,
+          { server in
+            #expect(try lines(server, msg: "untold").count == 1)
+            // fewer than MinSessions: 3.0 holds c9 and decides at its deadline without settling it
+            try await registerRelease(server, ci: await credentials.ci, "3.0", [c9, c2])
+            try await launches(server, key: await credentials.key, version: "3.0", count: 60)
+          }
+        )
+      ]
+    for (offset, step) in steps {
+      try await withServer(in: folder, clockOffsetSeconds: offset, telegram: .off) { server in
+        try await waitForTheStartPasses(server)
+        try await step(server)
+      }
+    }
+    try await withFakeTelegram { telegram in
+      for (days, sent) in [(9, []), (23, [countMessage(1)])] as [(Int64, [String])] {
+        try await withServer(
+          in: folder, clockOffsetSeconds: days * daySeconds,
+          telegram: telegram.settings(chats: [42])
+        ) { server in
+          try await waitForTheStartPasses(server)
+          #expect(telegram.messages.map(\.text) == sent, "at day \(days)")
+        }
       }
     }
   }
@@ -111,11 +346,13 @@ func aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatToo
         in: folder, clockOffsetSeconds: 5 * hourSeconds, telegram: telegram.settings(chats: [42])
       ) { server in
         try await waitForTheStartPasses(server)
-        // a message of the time before would stand ahead of the new escalation's
+        let count = isUntold ? [countMessage(1)] : []
+        #expect(telegram.messages.map(\.text) == count)
+        // the message of the time before would stand ahead of the new escalation's
         try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "and now?"])
-        let messages = try await waitForMessages(telegram, 1)
-        #expect(messages.count == 1, "\(messages)")
-        #expect(messages.first?.text?.contains("and now?") == true, "\(messages)")
+        let messages = try await waitForMessages(telegram, count.count + 1)
+        #expect(messages.count == count.count + 1, "\(messages)")
+        #expect(messages.last?.text?.contains("and now?") == true, "\(messages)")
       }
     }
   }
