@@ -28,9 +28,9 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
   }
 
-  // the server's tests read CrashcartWire and CrashcartWireServer, and its end-to-end tests build an app of each SDK
-  // (e2e/, the root Package.swift and sdk/)
-  let testsRead = ["server", "sdk", "e2e", "Package.swift"]
+  // the server's tests read CrashcartWire and CrashcartWireServer, its end-to-end tests build an app of each SDK
+  // (e2e/, the root Package.swift and sdk/), and one runs the queries of RUNBOOK.md
+  let testsRead = ["server", "sdk", "e2e", "Package.swift", "RUNBOOK.md"]
   // One step for each system, which runs every test that system builds. Linux builds no test of the Swift SDK and its
   // iOS app; macOS builds none of the full disk, and runs the Android app's only where ANDROID_HOME is set. One step for
   // both would say that the server's tests passed and not name those left out.

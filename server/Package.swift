@@ -26,7 +26,7 @@ let package = Package(
     // API's handler side, which HTTP alone takes
     .package(path: "../sdk/swift"),
     // the owner's SQLite package, which carries SQLite itself; only Store and its tests import it
-    .package(url: "https://github.com/at-least/OneDB.git", exact: "0.13.0"),
+    .package(url: "https://github.com/at-least/OneDB.git", exact: "0.14.0"),
     // Swift has no official HTTP server library; Hummingbird 2 on SwiftNIO, and only the HTTP target imports it
     .package(url: "https://github.com/hummingbird-project/hummingbird.git", exact: "2.29.0"),
     // the base of Hummingbird and AsyncHTTPClient, named for its types HTTP reads (a body past its limit, the bound
