@@ -3,27 +3,27 @@ https://github.com/at-least/crashcart/actions/runs/49899295557
 Linux, Swift 6.4.3: testdata-scripts server kotlin-sdk swift-sdk; left to macOS: server/tests-on-macos swift-sdk
 it passed
 -- macOS
-server: tests-on-macos failed after 197s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-213924-B1C5.txt
+server: tests-on-macos failed after 933s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-220912-3CEB.txt
 -- its last lines
-a new one is made, as this machine of GitHub's keeps none: its first minutes are slow, the tests' touches with them
-simulator: made onegate-crashcart-crashcart-B9532984, iPhone 17 Pro on iOS 27.2 (2CAC81FD-DB95-4DF9-A1C7-D176DB0B9C16), on after 10s
-simulator: deleted onegate-crashcart-crashcart-B9532984
-server: tests-on-macos failed after 197s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-213924-B1C5.txt
-(971 of the 982 lines printed are left out, 0 of them marked as a failure's)
-✘ Test theIOSAppsReleaseStepAndLaunchReachTheServer() recorded an issue at IOSEndToEndTests.swift:24:4: Caught error: xcrun simctl install 2CAC81FD-DB95-4DF9-A1C7-D176DB0B9C16 /var/folders/5n/5t77mfb93jd7q8v9s6f0dn0m0000gn/T/crashcart-765F9406-76BD-4A19-8D5A-4332325DA9A0/deriwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at http
-Unable to lookup in current state: Shutdown
-
-✘ Test theIOSAppsReleaseStepAndLaunchReachTheServer() failed after 128.677 seconds with 1 issue.
-↳ /// The iOS app as a person ships it: built with the SDK from the repository's root package, its release step run
-↳ /// (its dSYM's DWARF uploaded, its release registered with the commits), then launched in a simulator, whose launch
-↳ /// and lines reach the server and count as production's; the project then has no setup gap.
-✔ Test serveGoesOnWhenItsJournalsReaderIsGone() passed after 154.188 seconds.
-✘ Test run with 403 tests in 0 suites failed after 154.199 seconds with 1 issue.
-Note: Some test targets reported failures:
-  - crashcart-serverPackageTests (Swift Testing)
-swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 149, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 19, GroupingTests 16, HarnessTests 9, IngestTests 19, JournalTests 3, KeepTests 3, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 31, SwiftDemangleTests 19, Symbolic
-ReaderFuzz: 1372 inputs, seed 1797457166: none aborted, hung or grew past its bounds
-server: fuzz passed (37s)
+� Test theSweepKeepsWhatAVerificationReads() passed after 133.526 seconds.
+✔ Test aFixIsJudgedOnlyByABuildThatHoldsIt() passed after 135.941 seconds.
+✔ Test anANRIsAHangGroupedByItsMainThread() passed after 136.968 seconds.
+✔ Test aBriefFitsItsBound() passed after 138.616 seconds.
+✔ Test anUnsymbolicatedCrashBesideANamedNewErrorStillOpensItsFinding() passed after 139.311 seconds.
+✔ Test aQuestionSaysNoDataAndRefusesWhatIsNotKept() passed after 139.453 seconds.
+✔ Test aProjectThatNeverSentAndOneWithNoDeployAreNotices() passed after 141.918 seconds.
+✔ Test aMissingSymbolFileIsAGapFromTheFirstBatch() passed after 142.857 seconds.
+✔ Test anEscalationAsksForAPersonAndLeavesTheWorkList() passed after 143.046 seconds.
+✔ Test theTestLeversSetAreAWarningAtStart() passed after 143.533 seconds.
+✔ Test answersAndRowIdsAreTheSameInTwoProcesses() passed after 144.046 seconds.
+✔ Test aRateDismissedAgainHoldsAtTheRateItReopenedAt() passed after 144.948 seconds.
+✔ Test serveGoesOnWhenItsJournalsReaderIsGone() passed after 209.727 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 366.712 seconds.
+✔ Test warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+run with 403 tests in 0 suites passed after 366.727 seconds.
+no passed run held the tests of AcceptanceTests 149, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 19, GroupingTests 16, HarnessTests 9, IngestTests 19, JournalTests 3, KeepTests 3, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 31, SwiftDemangleTests 19, SymbolicateTests 15, TombstoneTests 6, VerifyTests 15, each target's in a run of
+ReaderFuzz: 1220 inputs, seed 1797458984: none aborted, hung or grew past its bounds
+server: fuzz passed (46s)
 kotlin-sdk: not run here, as it is left to Linux
 Building for debugging...
 [Pre-planning 1 / 95]
@@ -31,16 +31,14 @@ Building for debugging...
 [25 / 42]
 [26 / 43] CrashcartWire
 [30 / 80]
-[33 / 80]
-[35 / 80]
+[34 / 80]
 [36 / 80]
 [38 / 80]
+[41 / 80]
 [43 / 80]
-[44 / 80]
 [45 / 80]
 [48 / 80]
 [49 / 80]
-[50 / 80]
 [51 / 80]
 [52 / 80]
 [54 / 80]
@@ -56,10 +54,12 @@ Building for debugging...
 [75 / 90]
 [78 / 90] CrashcartSDK
 [79 / 90] CrashcartSDK
+[81 / 90] CrashcartSDK
 [85 / 90] CrashcartWire
-[88 / 90] CrashcartWire
-Build complete! (26.66 sec)
-swift-sdk: root-build passed (28s)
+[87 / 90]
+[87 / 90] CrashcartSDK
+Build complete! (23.54 sec)
+swift-sdk: root-build passed (25s)
 Building for debugging...
 [Computing dependencies]
 [Pre-planning 1 / 211]
@@ -72,6 +72,7 @@ Building for debugging...
 [55 / 122]
 [58 / 122]
 [60 / 122]
+[61 / 122]
 [62 / 122]
 [65 / 122]
 [66 / 122]
@@ -84,15 +85,21 @@ Building for debugging...
 [77 / 122]
 [80 / 122] CrashcartWire
 [87 / 123]
-[89 / 125] CrashcartWireServer
-[96 / 126]
+[88 / 124]
+[90 / 126] CrashcartWireServer
+[91 / 126] CrashcartWireServer
+[98 / 135]
 [99 / 135]
+[99 / 135] CrashcartWireServer
 [101 / 135]
-[103 / 135] CrashcartSDK
+[101 / 135] CrashcartWireServer-product
+[102 / 135] CrashcartWireServer-product
 [104 / 135] CrashcartSDK
+[112 / 135] CrashcartSDK
 [112 / 135] CrashcartSDKTests-product
-[116 / 135] CrashcartSDKTests-product
+[116 / 135] CrashcartWire
 [119 / 135] CrashcartSDK
+[125 / 136]
 [125 / 136] CrashcartSDKTests-product
 [126 / 142]
 [127 / 142]
@@ -100,9 +107,9 @@ Building for debugging...
 [132 / 142] CrashcartSDKTests-product
 [136 / 142] CrashcartSDKTests-product
 [138 / 142] CrashcartSDKTests-product
-[139 / 142] CrashcartSDKTests-product
-Build complete! (28.35 sec)
-swift-sdk: build passed (42s)
+[140 / 142] CrashcartSDKTests-product
+Build complete! (30.91 sec)
+swift-sdk: build passed (46s)
 swift-sdk: unit passed (7s)
 swift-sdk: passed root-build build unit
 gate: failed at server/tests-on-macos
