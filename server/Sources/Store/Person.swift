@@ -116,13 +116,19 @@ extension ReadTx {
 }
 
 extension WriteTx {
-  /// Logs that a person is told of `reason`, and queues it to each chat.
+  /// Logs that a person is told of `reason`, and queues it to each chat in place of one still unsent there: a message's
+  /// words are the finding's as it stands at the send, so both would say the same.
   public func tell(
     _ reason: PersonReason, unsettled: [UnsettledFix], of finding: FindingID, chats: [Int64],
     at now: Timestamp
   ) throws {
     try log(.told(reason, unsettled: unsettled), on: finding, by: "crashcart", at: now)
     for chat in chats {
+      try db.execute(
+        """
+        DELETE FROM notifications WHERE finding_id = \(finding.rawValue) AND reason = \(reason.rawValue)
+        AND chat = \(chat) AND sent_at IS NULL
+        """)
       try db.execute(
         """
         INSERT INTO notifications (finding_id, reason, chat, due_at)

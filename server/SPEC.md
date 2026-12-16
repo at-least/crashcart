@@ -466,7 +466,8 @@ that a reader decoding the answer would print as the character), and Telegram's 
   took it. It sends three reasons: `escalated`, `waiting` (open past `AgentWait`), `staleFix` (fixed past `FixStaleAfter`, no deploy having
   verified or reopened it, and none that registered the commit still watching). The attention tool's `needs` and Telegram read one list of reasons, so they never disagree. A person is told once
   an occasion of a reason (an escalation, a time the finding became open, a fix declared): the person pass logs
-  `told(reason)` on the finding, which holds the once, and queues one notification a chat. A
+  `told(reason)` on the finding, which holds the once, and queues one notification a chat, in place of one of the same reason still unsent there
+  (an escalation made again before its message is sent is one message). A
   notification is claimed in a transaction (due again a minute later, at most 5 messages a tick) and sent outside any, at least
   once; its reason is read again at the claim, and one that no longer stands (the finding moved: an escalation ended, a
   fix declared or deployed, a dismissal) is deleted unsent (`telegram: passed`), as a person told of a reason that has
@@ -1268,6 +1269,7 @@ What the server or an SDK needs is taken in this order:
     `anOngoingGroupHasThreeInstallsAndTenReportsAtLeast`, `anOngoingGroupWaitsWhileAWatchedReleaseHasIt`,
     `aFindingNoAgentTookForADayIsToldToAPerson`, `aFixNeverDeployedIsToldToAPerson`,
     `anEscalationTellsAPersonOnceAndLeavesTheWorkList`, `aNotificationWhoseReasonPassedIsNotSent`,
+    `anEscalationMadeAgainBeforeItsMessageIsSentIsOneMessage`,
     `aFixADeployBroughtButCouldNotSettleIsToldToAPerson`, `aFixRegisteredAfterItsDeploysVerdictIsToldToAPerson`,
     `aStaleFixSaysWhichDeploysHeldItAndWhyNoneSettledIt`, `aRedirectTelegramAnswersIsFollowedNowhere`,
     `eachTelegramAnswerEndsOrKeepsItsNotification`, `aGetMeThatGetsNoAnswerIsJournaledAndServeRuns`,

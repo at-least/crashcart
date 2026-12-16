@@ -241,6 +241,36 @@ func waitForMessages(_ telegram: FakeTelegram, _ count: Int) async throws -> [Te
   }
 }
 
+/// The message quotes the escalation that stands at its send, so one queued for the first would say the second's words
+/// beside the second's own.
+@Test func anEscalationMadeAgainBeforeItsMessageIsSentIsOneMessage() async throws {
+  try await withFolder { folder in
+    let agent = try await findingOne(folder)
+    try await withFakeTelegram(sends: [(42, .serverError)]) { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 3 * hourSeconds, telegram: telegram.settings(chats: [42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        for (count, reason) in [(1, "whose crash?"), (2, "and now?")] {
+          try await must(server, token: agent, ["escalate", "--id", "1", "--reason", reason])
+          _ = try await waitForSends(server, count)
+        }
+      }
+    }
+    try await withFakeTelegram { telegram in
+      try await withServer(
+        in: folder, clockOffsetSeconds: 3 * hourSeconds + 120,
+        telegram: telegram.settings(chats: [42])
+      ) { server in
+        try await waitForTheStartPasses(server)
+        let messages = telegram.messages
+        #expect(messages.count == 1, "\(messages)")
+        #expect(messages.first?.text?.contains("and now?") == true, "\(messages)")
+      }
+    }
+  }
+}
+
 @Test(arguments: [GetMeAnswer.unauthorized, .notFound])
 func aTokenTelegramRefusesStopsServe(getMe: GetMeAnswer) async throws {
   try await withFakeTelegram(getMe: getMe) { telegram in
