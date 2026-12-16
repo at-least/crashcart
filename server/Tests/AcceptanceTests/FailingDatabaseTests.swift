@@ -161,16 +161,16 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
 
 @Test func theTestLeversSetAreAWarningAtStart() async throws {
   try await withFolder { folder in
-    try await withServer(in: folder, environment: ["CLOCK_FROZEN=1", "WORKER_OFF=1"]) { server in
+    try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let lines = try server.journal().filter { $0.contains(#""msg":"serve: test levers set""#) }
       #expect(lines.count == 1, "\(lines)")
-      #expect(lines.first?.contains(#""levers":["CLOCK_FROZEN","WORKER_OFF"]"#) == true, "\(lines)")
+      #expect(lines.first?.contains(#""levers":["CLOCK_FILE","WORKER_OFF"]"#) == true, "\(lines)")
       #expect(lines.first?.contains(#""level":"warning""#) == true, "\(lines)")
     }
-    try await withServer(in: folder) { server in
-      let lines = try server.journal().filter { $0.contains(#""msg":"serve: test levers set""#) }
-      #expect(lines.isEmpty, "\(lines)")
-    }
+  }
+  try await withServerOnTheMachinesClock { server in
+    let lines = try server.journal().filter { $0.contains(#""msg":"serve: test levers set""#) }
+    #expect(lines.isEmpty, "\(lines)")
   }
 }
 

@@ -23,7 +23,8 @@
   /// and lines reach the server and count as production's; the project then has no setup gap.
   @Test func theIOSAppsReleaseStepAndLaunchReachTheServer() async throws {
     let device = try simulator()
-    try await withServer { server in
+    // the app stamps its lines by the simulator's clock, which is the machine's
+    try await withServerOnTheMachinesClock { server in
       let key = try await createProject(server, "ios")
       let ci = try await createToken(server, "release-step", scope: "ci")
       let agent = try await createToken(server, "daily-agent")

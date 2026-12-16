@@ -16,19 +16,26 @@
   }
 
   /// The Swift SDK's queue and sender as an app runs them, against a server: each install a folder of its own, and a
-  /// clock of its own, so a 429's backoff is waited out without waiting.
+  /// clock of its own, which begins at the server's, so a 429's backoff is waited out without waiting.
   private final class Device: Sendable {
     private final class Clock: Sendable {
-      private let now = Mutex(Date())
+      private let now: Mutex<Date>
+      init(at start: Date) { now = Mutex(start) }
       func read() -> Date { now.withLock { $0 } }
       func advance(_ seconds: TimeInterval) { now.withLock { $0 += seconds } }
     }
 
     let recorder: Recorder
     let folder: URL
-    private let clock = Clock()
+    private let clock: Clock
+    private let server: Server
 
-    init(_ server: Server, key: String, version: String, build: String, platform: API.Platform) {
+    init(_ server: Server, key: String, version: String, build: String, platform: API.Platform)
+      throws
+    {
+      let clock = Clock(at: at(try server.clock.milliseconds()))
+      self.clock = clock
+      self.server = server
       folder = server.folder.appending(path: "device-\(UUID().uuidString)")
       let launch = API.Launch(
         installID: UUID().uuidString.lowercased(), version: version, build: build,
@@ -36,18 +43,17 @@
         platform: platform)
       let sender = HTTPSender(
         url: server.url, key: key, session: URLSession(configuration: .ephemeral))
-      let clock = clock
       recorder = Recorder(
         dir: folder, launch: launch, sender: sender, now: { clock.read() }, say: { _ in })
     }
 
-    /// Ticks until the device holds no batch, a second and past the longest backoff between ticks.
+    /// Ticks until the device holds no batch, a second of the server's clock and past the longest backoff between ticks.
     func sendAll() async throws {
       for _ in 0..<20 {
         await offThePool { [recorder] in recorder.tickNow() }
         if try LogQueue(dir: folder).batches().isEmpty { return }
         clock.advance(31 * 60)
-        try await Task.sleep(for: .seconds(1))
+        try server.clock.advance(seconds: 1)
       }
       throw HarnessError(description: "the device still holds batches after 20 ticks")
     }
@@ -94,7 +100,7 @@
     try await withServer { server in
       let key = try await createProject(server, "shop")
       let token = try await createToken(server, "daily-agent")
-      let device = Device(server, key: key, version: "1.4.0", build: "212", platform: probe)
+      let device = try Device(server, key: key, version: "1.4.0", build: "212", platform: probe)
       device.recorder.start()
       device.recorder.log(.warn, "cart.load_fail reason=offline")
       device.recorder.log(.info, "a / slash and ü")
@@ -122,7 +128,7 @@
           try await uploadSymbolFile(server, ci: ci, project: "shop", fixture("ios/MXProbe.dwarf"))
             .status == 200)
         for _ in 0..<4 {
-          let device = Device(server, key: key, version: "0.9", build: "6", platform: probe)
+          let device = try Device(server, key: key, version: "0.9", build: "6", platform: probe)
           device.recorder.start()
           try await device.sendAll()
         }
@@ -132,7 +138,7 @@
       try await withServer(in: folder, clockOffsetSeconds: hourSeconds) { server in
         let key = try #require(try await keyOf(server))
         for index in 0..<4 {
-          let device = Device(server, key: key, version: "1.0", build: "7", platform: probe)
+          let device = try Device(server, key: key, version: "1.0", build: "7", platform: probe)
           device.recorder.start()
           if index == 0 {
             device.recorder.report(diagnostics: [payload])

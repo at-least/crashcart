@@ -179,7 +179,9 @@ private func strings(in json: Any) -> [String] {
     let first = try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await brief(server, token: agent, "1")
     }
-    let second = try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
+    // a minute and more later: no part of a brief says the time it was asked at
+    let second = try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds + 61) {
+      server in
       try await brief(server, token: agent, "1")
     }
     #expect(first == second)

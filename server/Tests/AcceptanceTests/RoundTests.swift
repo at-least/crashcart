@@ -406,8 +406,8 @@ func aFixIsJudgedByWhatCameSinceTheLastVerdict(
       (
         lookAt,
         { server in
-          // the hundred sessions the round decides on, once the day's sweep has run: of those that grew the installs
-          // only the ones of the minute the round began in are in its window, however fast the machine sent them
+          // the hundred sessions the round decides on, once the day's sweep has run: those that grew the installs are
+          // too few for it
           try await start(
             server, key: await credentials.key, version: "3.0",
             from: Array(repeating: UUID(), count: 100))

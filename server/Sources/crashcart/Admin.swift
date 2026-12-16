@@ -244,21 +244,35 @@ extension Settings {
   }
 }
 
-/// The clock, read at the entry point, `CLOCK_OFFSET_SECONDS` ahead, and held at its first reading under
-/// `CLOCK_FROZEN`.
+/// The clock, read at the entry point: the machine's, or the instant a test's `CLOCK_FILE` holds.
 func now() -> Timestamp {
-  frozenNow ?? machineNow()
+  guard let path = entrySettings.clockFile else {
+    return Timestamp(rawValue: Int64(Date().timeIntervalSince1970 * 1_000_000))
+  }
+  do {
+    return try instant(inClockFile: path)
+  } catch {
+    preconditionFailure("read at the start, and no more: \(error)")
+  }
 }
 
-private func machineNow() -> Timestamp {
-  Timestamp(rawValue: Int64(Date().timeIntervalSince1970 * 1_000_000) + clockOffsetMicroseconds)
+/// The instant a test wrote to its clock file.
+func instant(inClockFile path: String) throws -> Timestamp {
+  let text: String
+  do {
+    text = try String(contentsOfFile: path, encoding: .utf8)
+  } catch {
+    throw Mistake(words: "CLOCK_FILE is \(path), which cannot be read (\(error)): \(clockFileFix)")
+  }
+  guard let instant = Int64(text) else {
+    throw Mistake(
+      words: "CLOCK_FILE is \(path), which holds \(text.debugDescription): \(clockFileFix)")
+  }
+  return Timestamp(rawValue: instant)
 }
 
-/// The first reading of the clock, which every later one repeats, when `CLOCK_FROZEN` stops it.
-private let frozenNow: Timestamp? = entrySettings.clockFrozen == true ? machineNow() : nil
-
-/// Read once, as main checked it: a process's clock does not change its offset.
-let clockOffsetMicroseconds = (entrySettings.clockOffsetSeconds ?? 0) * 1_000_000
+private let clockFileFix =
+  "write the microseconds since the epoch the clock is to stand at there, or leave CLOCK_FILE, the tests' lever, out"
 
 /// An admin refusal in the command's words.
 func words(_ refusal: AdminRefusal) -> Mistake {

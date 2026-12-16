@@ -117,7 +117,7 @@ TELEGRAM_CHAT_IDS=<the chats to tell, apart by commas>
 - Optional: `BLOB_DIR` (default blobs/ beside the database; elsewhere it needs `ReadWritePaths=` in the unit),
   `LISTEN_ADDR` (default 127.0.0.1:9003), `LOG_LEVEL` (the libraries' records: trace, debug, info, notice, warning,
   error or critical; default notice).
-- Never `CLOCK_OFFSET_SECONDS`, `CLOCK_FROZEN`, `WORKER_OFF` or `DATABASE_FAILS_WHILE`: they are the tests' levers,
+- Never `CLOCK_FILE`, `WORKER_OFF` or `DATABASE_FAILS_WHILE`: they are the tests' levers,
   and serve writes `serve: test levers set` (warning) when one is set.
 - A setting crashcart cannot work with stops the start with one line on stderr, exit 2:
   `journalctl -u crashcart | grep 'crashcart: '` names the setting, its value and the fix.

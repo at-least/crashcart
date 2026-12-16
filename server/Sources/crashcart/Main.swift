@@ -5,9 +5,6 @@ import Journal
 import Logging
 import Tools
 
-/// A century: any test's later day, and far from overflowing Int64 microseconds.
-let maxClockOffsetSeconds: Int64 = 100 * 366 * 86_400
-
 /// The environment, read here once: every command takes its settings from this.
 let entrySettings = Settings(environment: ProcessInfo.processInfo.environment)
 
@@ -24,18 +21,14 @@ struct Main {
     umask(0o027)
     let arguments = Array(CommandLine.arguments.dropFirst())
     let settings = entrySettings
-    guard settings.clockOffsetSeconds != nil else {
-      FileHandle.standardError.write(
-        Data(
-          "crashcart: CLOCK_OFFSET_SECONDS is a whole number of seconds within \(maxClockOffsetSeconds), the tests' clock lever\n"
-            .utf8))
-      exit(2)
-    }
-    guard settings.clockFrozen != nil else {
-      FileHandle.standardError.write(
-        Data(
-          "crashcart: CLOCK_FROZEN is 1 or left out, the tests' lever that stops the clock\n".utf8))
-      exit(2)
+    if let path = settings.clockFile {
+      do {
+        _ = try instant(inClockFile: path)
+      } catch {
+        let words = (error as? Mistake)?.words ?? String(describing: error)
+        FileHandle.standardError.write(Data("crashcart: \(words)\n".utf8))
+        exit(2)
+      }
     }
     guard settings.workerOff != nil else {
       FileHandle.standardError.write(
@@ -104,12 +97,8 @@ struct Settings: Sendable {
   /// The least level a library's record is journaled at: notice keeps request-by-request records out.
   /// Nil when LOG_LEVEL names no level.
   var libraryLogLevel: Logger.Level?
-  /// Seconds the clock reads ahead of the machine's.
-  /// Nil when CLOCK_OFFSET_SECONDS is not a whole number of seconds within `maxClockOffsetSeconds`.
-  var clockOffsetSeconds: Int64?
-  /// Whether every reading of the clock is its first: a test's burst falls in one second however slow the machine.
-  /// Nil when CLOCK_FROZEN is neither 1 nor left out.
-  var clockFrozen: Bool?
+  /// A path: the clock stands at the instant its file holds, microseconds since the epoch, until a test writes another.
+  var clockFile: String?
   /// Whether serve runs without its symbolication worker, so every report it stores waits for the next start.
   /// Nil when WORKER_OFF is neither 1 nor left out.
   var workerOff: Bool?
@@ -119,8 +108,7 @@ struct Settings: Sendable {
   /// The tests' levers that are set, by their names: none on the box.
   var testLevers: [String] {
     [
-      (clockOffsetSeconds ?? 0) != 0 ? "CLOCK_OFFSET_SECONDS" : nil,
-      clockFrozen == true ? "CLOCK_FROZEN" : nil, workerOff == true ? "WORKER_OFF" : nil,
+      clockFile != nil ? "CLOCK_FILE" : nil, workerOff == true ? "WORKER_OFF" : nil,
       databaseFailsWhile != nil ? "DATABASE_FAILS_WHILE" : nil,
     ].compactMap { $0 }
   }
@@ -141,19 +129,8 @@ struct Settings: Sendable {
     telegramAPI = value("TELEGRAM_API_URL") ?? "https://api.telegram.org"
     notifySocket = value("NOTIFY_SOCKET")
     libraryLogLevel = value("LOG_LEVEL").map(Logger.Level.init(rawValue:)) ?? .notice
-    clockOffsetSeconds =
-      value("CLOCK_OFFSET_SECONDS").map { Int64($0) }
-      ?? 0
-    if let offset = clockOffsetSeconds, offset.magnitude > maxClockOffsetSeconds.magnitude {
-      clockOffsetSeconds = nil
-    }
+    clockFile = value("CLOCK_FILE")
     databaseFailsWhile = value("DATABASE_FAILS_WHILE")
-    clockFrozen =
-      switch value("CLOCK_FROZEN") {
-      case nil: false
-      case "1": true
-      default: nil
-      }
     workerOff =
       switch value("WORKER_OFF") {
       case nil: false

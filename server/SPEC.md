@@ -507,9 +507,10 @@ cannot be written, that is a directory, a file the user cannot write, no databas
 deletes one file there, so a batch never meets it first as a 500); a
 `LISTEN_ADDR` that is not `<host>:<port>` split at its last colon (an IPv6 host stands in brackets), whose port is
 past 65535, where another process listens or whose host is none of the machine's (HTTP hands the entry a
-`ListenFailure`, so NIO's errors stay in HTTP); one of Telegram's two settings without the other, chat ids that are no whole numbers, or a `TELEGRAM_API_URL` that is neither https nor http to 127.0.0.1, with Telegram off too (5.4); a `PUBLIC_URL` that is no http or https URL with a host. It reads `DATABASE_PATH`, `BLOB_DIR`, `CLOCK_OFFSET_SECONDS` (the acceptance tests' lever on time: every
-crashcart process reads its clock that many seconds ahead, so a restart is a later hour or day; never set on the box), `CLOCK_FROZEN` (`1` holds every reading of a process's clock at its first, so a test's burst falls in one second
-however slow the machine; never set on the box), `WORKER_OFF` (`1` runs serve without its symbolication worker, so
+`ListenFailure`, so NIO's errors stay in HTTP); one of Telegram's two settings without the other, chat ids that are no whole numbers, or a `TELEGRAM_API_URL` that is neither https nor http to 127.0.0.1, with Telegram off too (5.4); a `PUBLIC_URL` that is no http or https URL with a host. It reads `DATABASE_PATH`, `BLOB_DIR`, `CLOCK_FILE` (the acceptance tests' lever on time, a
+path: every crashcart process's clock stands at the instant the file holds, in microseconds since the epoch,
+until the test writes another, so a restart is a later hour or day and nothing a test counts on in one second, minute
+or hour depends on the machine's speed; a file that holds none is refused; never set on the box), `WORKER_OFF` (`1` runs serve without its symbolication worker, so
 what it stores waits for the next start whatever the machine's speed; never set on the box),
 `DATABASE_FAILS_WHILE` (an absolute path: while a file is there every write of a process's database fails, and every
 read too unless the file's text is `writes`; with the text `late` nothing fails, and a read with a time limit is
@@ -989,7 +990,8 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   built `crashcart` binary, server/.build/debug/crashcart, which `swift test` builds, by posix_spawn (hazard 15), on a free port with a SQLite file and a `BLOB_DIR` of the test's own, and runs a Telegram
   Bot API and systemd's notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `CrashcartWire` (to build batches)
   and, on macOS, `CrashcartSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
-  through them. The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
+  through them. Every process of a test's folder reads the test's own clock (`ServerClock`), which stands still until the test moves it, so no test rests on
+  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
   committed.
 - **Unit tests** of the decision targets take values and no database. `Store` tests write a SQLite file of their own.
@@ -1243,7 +1245,8 @@ What the server or an SDK needs is taken in this order:
     verification pass, findings opened by verdicts, the `deploys` tool. Depends on 12. Tests:
     `aReleaseIsDeployedByThreeProductionInstalls`, `theFirstDeployIsABaseline`, `aNewCrashInTheReleaseIsNewError`,
     `aCrashFromATestFlightTesterOpensAFinding`,
-    `aRisingGroupIsErrorRate`, `aDoubledCrashRateIsCrashRate`, `aHaltedRolloutEndsInconclusive`,
+    `aRisingGroupIsErrorRate`, `aDoubledCrashRateIsCrashRate`, `aServersClockStandsStillUntilTheTestMovesIt`, `aReleasesFirstLaunchesCountInItsWindowThoughTheMachinesMinuteEndsBetweenThem`,
+    `aHaltedRolloutEndsInconclusive`,
     `aLateRegistrationFillsTheRange`, `noDataIsNeverAPass`, `aReturnInAnOlderDeployStillWatchingOpensNothing`,
     `anOldBuildWithoutTheFixOpensNoReturn`, `aGroupCrashingInTwoLiveReleasesHasOneFinding`,
     `aRisingGroupWithAnOngoingFindingHasOneFinding`, `aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass`,

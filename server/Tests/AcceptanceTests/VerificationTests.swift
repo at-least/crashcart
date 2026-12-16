@@ -3,7 +3,7 @@ import CrashcartWire
 import Foundation
 import Testing
 
-/// Each step on one database, its server's clock `offset` seconds ahead, once the start's passes ran.
+/// Each step on one database, its server's clock `offset` seconds past the test's start, once the start's passes ran.
 func timeline(_ steps: [(offset: Int64, step: (Server) async throws -> Void)]) async throws {
   try await withFolder { folder in
     for (offset, step) in steps {
@@ -121,10 +121,9 @@ func findingOneOfTwo(
       (
         3 * hourSeconds,
         { server in
-          // an old build, without c9, reaches its third install after it; its first two launches may fall in
-          // the minute before its deploy's, outside its window, so 110 make the 100 it decides on
+          // an old build, without c9, reaches its third install after it, and the 100 sessions it decides on
           try await registerRelease(server, ci: await credentials.ci, "2.1", [c8, c2])
-          try await launches(server, key: await credentials.key, version: "2.1", count: 110)
+          try await launches(server, key: await credentials.key, version: "2.1", count: 100)
         }
       ),
       (

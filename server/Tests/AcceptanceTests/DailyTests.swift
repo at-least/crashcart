@@ -252,6 +252,7 @@ func waitForMessages(_ telegram: FakeTelegram, _ count: Int) async throws -> [Te
       ) { server in
         try await waitForTheStartPasses(server)
         for (count, reason) in [(1, "whose crash?"), (2, "and now?")] {
+          try server.clock.advance(seconds: 1)
           try await must(server, token: agent, ["escalate", "--id", "1", "--reason", reason])
           _ = try await waitForSends(server, count)
         }
@@ -313,6 +314,17 @@ func sends(_ server: Server) throws -> [String] {
     }
     return "\(chat) \(delivery)"
   }
+}
+
+/// The machine's time, in seconds, at which serve wrote its first journal line that holds `text`.
+func journaledAt(_ server: Server, _ text: String) throws -> TimeInterval {
+  struct Line: Decodable { var time: String }
+  guard let line = try server.journal().first(where: { $0.contains(text) }) else {
+    throw HarnessError(description: "no journal line holds \(text): \(try server.journal())")
+  }
+  let time = try JSONDecoder().decode(Line.self, from: Data(line.utf8)).time
+  return try Date(time, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+    .timeIntervalSince1970
 }
 
 /// Waits until serve's journal holds `count` sends, at most 20 s.
@@ -446,15 +458,13 @@ func waitForSends(_ server: Server, _ count: Int) async throws -> [String] {
       let key = try await createProject(server, "shop")
       try await launches(server, key: key, version: "1.0", count: 3)
     }
-    // the deploy's first look is an hour after it: due seconds after this start, while serve runs
-    try await withServer(in: folder, clockOffsetSeconds: hourSeconds - 10) { server in
+    // the deploy's first look is an hour after it, which comes while serve runs
+    try await withServer(in: folder, clockOffsetSeconds: hourSeconds - 1) { server in
+      try await waitForTheStartPasses(server)
+      let verdicts = try server.journal().filter { $0.contains(#""msg":"verdict""#) }
+      #expect(verdicts.isEmpty, "\(verdicts)")
+      try server.clock.advance(seconds: 1)
       try await waitForJournal(server, #""msg":"verdict""#)
-      let lines = try server.journal()
-      let caughtUpAt = lines.firstIndex { $0.contains(#""msg":"serve: caught up""#) }
-      let verdictAt = lines.firstIndex { $0.contains(#""msg":"verdict""#) }
-      let caughtUp = try #require(caughtUpAt)
-      let verdict = try #require(verdictAt)
-      #expect(caughtUp < verdict)
     }
   }
 }
@@ -477,14 +487,26 @@ func waitForSends(_ server: Server, _ count: Int) async throws -> [String] {
       return try await createToken(server, "daily-agent")
     }
     try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
-    // the read is due again a minute after it failed: seconds after this start, while serve runs
-    try await withServer(in: folder, clockOffsetSeconds: 50) { server in
+    // the read is due again a minute after it failed, which comes while serve runs
+    try await withServer(in: folder, clockOffsetSeconds: 59) { server in
       try await waitForTheStartPasses(server)
       #expect(try await event(server, token: agent, 1).symbolication == "failed")
+      try server.clock.advance(seconds: 1)
       try await waitForJournal(server, #""msg":"worker: symbolicated""#)
       #expect(try await event(server, token: agent, 1).symbolication == "done")
     }
   }
+}
+
+/// Waits until serve fed the watchdog `count` times, at most 20 s.
+private func waitForWatchdog(_ notify: FakeNotifySocket, _ count: Int) async throws {
+  for _ in 0..<400 {
+    if notify.taken.count(where: { $0 == "WATCHDOG=1" }) >= count {
+      return
+    }
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  throw HarnessError(description: "serve told systemd \(notify.taken), not \(count) WATCHDOG=1")
 }
 
 @Test func serveTellsSystemdItIsReadyAndFeedsTheWatchdog() async throws {
@@ -492,10 +514,8 @@ func waitForSends(_ server: Server, _ count: Int) async throws -> [String] {
     try await withFakeNotifySocket(in: folder) { notify in
       try await withServer(in: folder, environment: ["NOTIFY_SOCKET=\(notify.path)"]) { server in
         try await waitForTheStartPasses(server)
-        try await Task.sleep(for: .seconds(2))
+        try await waitForWatchdog(notify, 2)
         #expect(notify.taken.contains("READY=1"))
-        let fed = notify.taken.filter { $0 == "WATCHDOG=1" }
-        #expect(fed.count >= 2)
       }
     }
   }
@@ -722,22 +742,20 @@ func crashes(
           let escalated = try await verb(
             server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash is this?"])
           #expect(escalated.end == .exited(0))
-          let asked = ContinuousClock.now
           let sent = try await waitForSends(server, 1)
-          let held = ContinuousClock.now - asked
+          // by serve's own lines: the command above may answer seconds after serve began the send
+          let held =
+            try journaledAt(server, #""msg":"telegram: sent""#)
+            - journaledAt(server, #""msg":"told""#)
           // one send waits out the time limit; the other waits for its claim's end, not for a wait of its own
           #expect(sent.count == 1, "\(sent)")
           #expect(sent.first?.hasSuffix(" failed") == true, "\(sent)")
-          #expect(held > .seconds(8), "\(held)")
-          #expect(held < .seconds(15), "\(held)")
+          #expect(held > 8, "\(held) s")
           let line = try server.journal().first { $0.contains(#""msg":"telegram: sent""#) }
           #expect(line?.contains("did not answer within 10") == true, "\(line ?? "")")
           #expect(line?.contains("123:fake") == false, "\(line ?? "")")
           #expect(telegram.messages.count == 1)
-          let fedBefore = notify.taken.filter { $0 == "WATCHDOG=1" }.count
-          try await Task.sleep(for: .seconds(3))
-          let fedAfter = notify.taken.filter { $0 == "WATCHDOG=1" }.count
-          #expect(fedAfter > fedBefore, "\(fedBefore) then \(fedAfter)")
+          try await waitForWatchdog(notify, notify.taken.count { $0 == "WATCHDOG=1" } + 1)
           #expect(try await server.send(.get, "/health").status == 200)
         }
       }

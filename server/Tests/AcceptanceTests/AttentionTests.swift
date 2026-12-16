@@ -148,14 +148,15 @@ func reasonNamed(_ message: TelegramCall) -> String {
         #expect(waiting.reasons == ["waiting"])
         // open since the look that found it, two hours in
         let since = try #require(waiting.needs.first?.reasons.first?.sinceMs)
-        #expect((since - nowMilliseconds) / 1_000 / hourSeconds == 2, "\(since)")
+        let now = try server.clock.milliseconds()
+        #expect(since == now - 26 * hourSeconds * 1_000)
         #expect(waiting.needs.first?.finding.group != nil)
         #expect(telegram.messages.map(reasonNamed) == ["waiting"])
         // shop last sent 27 hours ago: no finding says so, and the notice does
         #expect(waiting.notices.map(\.notice) == ["staleSignal"])
         #expect(waiting.notices.first?.project == "shop")
         let last = try #require(waiting.notices.first?.lastBatchAtMs)
-        #expect((last - nowMilliseconds) / 1_000 / hourSeconds == 1, "\(last)")
+        #expect(last == now - 27 * hourSeconds * 1_000)
         #expect(waiting.notices.first?.detail.contains("still sending") == true)
         try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
         _ = try await waitForMessages(telegram, 2)
@@ -352,6 +353,7 @@ func reasonNamed(_ message: TelegramCall) -> String {
         waiting.about.cut
           == "needs stop at 50 of 51: the findings tool with all lists every finding")
       for id in 1...51 {
+        try server.clock.advance(seconds: 1)
         try await must(server, token: agent, ["dismiss", "--id", "\(id)", "--reason", "r\(id)"])
       }
       let dismissed = try await attention(server, token: agent)
@@ -382,7 +384,7 @@ func reasonNamed(_ message: TelegramCall) -> String {
       return try await createToken(server, "daily-agent")
     }
     // no worker: the next report waits, and nine minutes of waiting are no backlog
-    try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
+    let receivedAt = try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let key = try #require(try await keyOf(server))
       let sent = try await sendBatch(
         server, key: key, makeBatch(exits: [javaCrash(pid: 8, message: "cart is empty")]))
@@ -392,6 +394,7 @@ func reasonNamed(_ message: TelegramCall) -> String {
       }
       #expect(failed.map(\.notice) == ["reportsFailed"])
       #expect(failed.first?.reports == 1)
+      return try server.clock.milliseconds()
     }
     try await withServer(
       in: folder, clockOffsetSeconds: 11 * 60, environment: ["WORKER_OFF=1"]
@@ -401,8 +404,7 @@ func reasonNamed(_ message: TelegramCall) -> String {
       }
       #expect(notices.map(\.notice) == ["reportsWaiting", "reportsFailed"])
       #expect(notices.first?.reports == 1)
-      let oldest = try #require(notices.first?.oldestAtMs)
-      #expect(abs(oldest - nowMilliseconds) < 60_000, "\(oldest)")
+      #expect(notices.first?.oldestAtMs == receivedAt)
       #expect(notices.first?.detail.contains("10 minutes") == true)
       #expect(notices.last?.detail.contains("read again later") == true)
     }

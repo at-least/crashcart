@@ -40,11 +40,25 @@ public struct Server: Sendable {
   public let url: URL
   /// The test's folder: the database, the blobs, and each process's output.
   public let folder: URL
-  /// Seconds every crashcart process of this server reads the clock ahead: the tests' lever on time.
-  public let clockOffsetSeconds: Int64
+  /// The clock every crashcart process of this server reads, nil when that is the machine's.
+  let standingClock: ServerClock?
   /// Telegram's settings: those the test gives (a fake's, or `off`), else those of a fake this server starts, which
   /// answers every chat 200.
   let telegram: TelegramSettings
+
+  /// The clock every crashcart process of this server reads, for the test to read and move: refused on a server that
+  /// runs on the machine's.
+  public var clock: ServerClock {
+    get throws {
+      guard let standingClock else {
+        throw HarnessError(
+          description:
+            "this server is on the machine's clock, which no test moves: start it by withServer, not by "
+            + "withServerOnTheMachinesClock")
+      }
+      return standingClock
+    }
+  }
 
   /// The environment of every crashcart process the harness runs for this server.
   var environment: [String] {
@@ -52,8 +66,7 @@ public struct Server: Sendable {
       "DATABASE_PATH=\(folder.appending(path: "crashcart.db").path)",
       "BLOB_DIR=\(folder.appending(path: "blobs").path)",
       "PUBLIC_URL=\(url.absoluteString)", "CRASHCART_URL=\(url.absoluteString)",
-      "CLOCK_OFFSET_SECONDS=\(clockOffsetSeconds)",
-    ] + telegram.environment
+    ] + (standingClock.map { ["CLOCK_FILE=\($0.file.path)"] } ?? []) + telegram.environment
   }
 
   /// Runs `crashcart <arguments>` against this server: an admin command on its database, or a tool with
@@ -137,8 +150,9 @@ public func withFolder<T>(_ body: (URL) async throws -> T) async throws -> T {
 }
 
 /// Starts `crashcart serve` on the database and blobs in `folder` (made by `crashcart init` where there are none yet,
-/// or left by an earlier server of the test), its clock `clockOffsetSeconds` ahead, with `environment` beside the
-/// harness's, telling a fake Telegram of this server's own, which answers every chat 200.
+/// or left by an earlier server of the test), its clock standing `clockOffsetSeconds` past the test's start
+/// (`ServerClock`), with `environment` beside the harness's, telling a fake Telegram of this server's own, which answers
+/// every chat 200.
 public func withServer<T>(
   in folder: URL, clockOffsetSeconds: Int64 = 0, environment: [String] = [],
   _ body: (Server) async throws -> T
@@ -158,9 +172,30 @@ public func withServer<T>(
   in folder: URL, clockOffsetSeconds: Int64 = 0, environment: [String] = [],
   telegram: TelegramSettings, _ body: (Server) async throws -> T
 ) async throws -> T {
+  let clock = ServerClock(folder: folder)
+  try clock.set(offsetSeconds: clockOffsetSeconds)
+  return try await withServer(
+    in: folder, standingClock: clock, environment: environment, telegram: telegram, body)
+}
+
+/// Runs `body` with a server of a folder of its own on the machine's clock: for a test whose client stamps its lines by
+/// a real device's, which would be in a standing clock's future, and for what serve does with no lever set.
+public func withServerOnTheMachinesClock<T>(_ body: (Server) async throws -> T) async throws -> T {
+  try await withFolder { folder in
+    try await withFakeTelegram { fake in
+      try await withServer(
+        in: folder, standingClock: nil, environment: [],
+        telegram: fake.settings(chats: [harnessChat]), body)
+    }
+  }
+}
+
+private func withServer<T>(
+  in folder: URL, standingClock: ServerClock?, environment: [String], telegram: TelegramSettings,
+  _ body: (Server) async throws -> T
+) async throws -> T {
   let unbound = Server(
-    url: URL(filePath: "/"), folder: folder, clockOffsetSeconds: clockOffsetSeconds,
-    telegram: telegram)
+    url: URL(filePath: "/"), folder: folder, standingClock: standingClock, telegram: telegram)
   try await unbound.installIfNew()
   let serving = try unbound.start(
     ["serve"], environment: unbound.environment + ["LISTEN_ADDR=127.0.0.1:0"] + environment,
@@ -171,8 +206,7 @@ public func withServer<T>(
       throw HarnessError(description: "port \(port) makes no URL")
     }
     let result = try await body(
-      Server(
-        url: url, folder: folder, clockOffsetSeconds: clockOffsetSeconds, telegram: telegram))
+      Server(url: url, folder: folder, standingClock: standingClock, telegram: telegram))
     await serving.stop()
     return result
   } catch {

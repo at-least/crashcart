@@ -65,7 +65,8 @@ func deploys(_ server: Server, token: String, _ project: String = "shop") async 
   return try JSONDecoder().decode(DeploysAnswer.self, from: Data(run.stdout.utf8)).rows
 }
 
-/// Sends a batch of the release from an install, again after a second when the rate limit answers 429.
+/// Sends a batch of the release from an install, again a second of the server's clock later when the rate limit answers
+/// 429.
 func sendRelease(
   _ server: Server, key: String, version: String, start: Bool = false, logs: [API.Log] = [],
   exits: [API.AndroidExit] = [], diagnostics: [String] = [], install: UUID
@@ -73,31 +74,24 @@ func sendRelease(
   let batch = try makeBatch(
     start: start, logs: logs, exits: exits, diagnostics: diagnostics, install: install,
     version: version, build: version)
-  for _ in 0..<10 {
-    let response = try await sendBatch(server, key: key, batch)
-    if response.status == 200 { return }
-    guard response.status == 429 else {
-      throw HarnessError(description: "a batch of \(version): \(response.status)")
-    }
-    try await Task.sleep(for: .seconds(1))
+  var response = try await sendBatch(server, key: key, batch)
+  if response.status == 429 {
+    try server.clock.advance(seconds: 1)
+    response = try await sendBatch(server, key: key, batch)
   }
-  throw HarnessError(description: "a batch of \(version) still refused 429")
+  guard response.status == 200 else {
+    throw HarnessError(description: "a batch of \(version): \(response.status)")
+  }
 }
 
 /// `count` sessions of the release from four installs, which deploys it at the third; the exit records, then the
 /// diagnostics, ride in the launches after those three, one a launch, so each arrives in the deploy's window (one sent
 /// before the deploy's minute is outside it), or from the first when there are too few launches for that. The first two
-/// sessions count in the deploy's window only in its minute, so launches that would begin in a minute's last 10 seconds
-/// by the server's clock wait for the next minute: a loaded machine once sent the third a minute after the first, and a
-/// release of exactly the sessions to decide was short of them.
+/// sessions count in the deploy's window only in its minute, which the server's clock, standing still, stays in.
 func launches(
   _ server: Server, key: String, version: String, count: Int, exits: [API.AndroidExit] = [],
   diagnostics: [String] = []
 ) async throws {
-  let serverSecond = (Int64(Date().timeIntervalSince1970) + server.clockOffsetSeconds) % 60
-  if serverSecond >= 50 {
-    try await Task.sleep(for: .seconds(60 - serverSecond))
-  }
   let installs = (0..<4).map { _ in UUID() }
   let reports: [(exits: [API.AndroidExit], diagnostics: [String])] =
     exits.map { ([$0], []) } + diagnostics.map { ([], [$0]) }
@@ -172,6 +166,70 @@ func twoDeploys(first: (Int, [API.AndroidExit]), second: (Int, [API.AndroidExit]
     return try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForJournal(server, #""msg":"serve: caught up""#)
       return try await deploys(server, token: try await createToken(server, "daily-agent"))
+    }
+  }
+}
+
+/// What every test here that counts on one second, one minute or one hour of the server rests on.
+@Test func aServersClockStandsStillUntilTheTestMovesIt() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let start = try server.clock.milliseconds()
+    var receivedAt: [Int64?] = []
+    for move in [0, 0, 1] as [Int64] {
+      if move > 0 {
+        try server.clock.advance(seconds: move)
+      }
+      try await sendRelease(server, key: key, version: "1.0", install: UUID())
+      receivedAt.append(try await lastBatchAt(server, token: token))
+      try await Task.sleep(for: .milliseconds(1_100))
+    }
+    #expect(receivedAt == [start, start, start + 1_000])
+  }
+}
+
+/// When the server took shop's newest batch, in milliseconds since the epoch, as the projects tool says it.
+private func lastBatchAt(_ server: Server, token: String) async throws -> Int64? {
+  struct Projects: Decodable {
+    struct Row: Decodable {
+      var lastBatchAtMs: Int64?
+      enum CodingKeys: String, CodingKey { case lastBatchAtMs = "last_batch_at_ms" }
+    }
+    var rows: [Row]
+  }
+  let run = try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(token)"])
+  guard run.end == .exited(0) else {
+    throw HarnessError(description: "projects: \(run.end) \(run.stdout) \(run.stderr)")
+  }
+  return try JSONDecoder().decode(Projects.self, from: Data(run.stdout.utf8)).rows.first?
+    .lastBatchAtMs
+}
+
+/// A slow machine, or a loaded one, sends a release's first launches in two of its own minutes. They are in one of the
+/// server's, so 2.0 has the hundred sessions that decide it, and not the ninety-nine from its deploy's minute on.
+@Test func aReleasesFirstLaunchesCountInItsWindowThoughTheMachinesMinuteEndsBetweenThem()
+  async throws
+{
+  try await withFolder { folder in
+    try await withServer(in: folder) { server in
+      let key = try await createProject(server, "shop")
+      try await launches(
+        server, key: key, version: "1.0", count: 100, exits: (1...4).map { kill(pid: $0) })
+    }
+    // 57 s into a minute, so a clock that ran would end it between the launches
+    let offset = hourSeconds + 57
+    try await withServer(in: folder, clockOffsetSeconds: offset) { server in
+      let key = try #require(try await keyOf(server))
+      try await sendRelease(server, key: key, version: "2.0", start: true, install: UUID())
+      try await Task.sleep(for: .seconds(5))
+      try await launches(server, key: key, version: "2.0", count: 99)
+    }
+    try await withServer(in: folder, clockOffsetSeconds: offset + hourSeconds) { server in
+      try await waitForTheStartPasses(server)
+      let rows = try await deploys(server, token: try await createToken(server, "daily-agent"))
+      #expect(rows.first?.version == "2.0")
+      #expect(rows.first?.verification.verdict == "pass", "\(rows)")
     }
   }
 }

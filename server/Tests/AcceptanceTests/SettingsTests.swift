@@ -116,8 +116,10 @@ import Testing
         ],
         ["TELEGRAM_API_URL is http://localhost:1, not an https URL (http only to 127.0.0.1)"]
       ),
-      (["CLOCK_OFFSET_SECONDS=soon"], ["CLOCK_OFFSET_SECONDS is a whole number of seconds"]),
-      (["CLOCK_FROZEN=yes"], ["CLOCK_FROZEN is 1 or left out"]),
+      (
+        ["CLOCK_FILE=/nowhere"],
+        ["CLOCK_FILE is /nowhere, which cannot be read", "leave CLOCK_FILE"]
+      ),
       (["WORKER_OFF=true"], ["WORKER_OFF is 1 or left out"]),
       (["DATABASE_FAILS_WHILE=relative"], ["DATABASE_FAILS_WHILE is relative, not an absolute"]),
       (["LOG_LEVEL=verbose"], ["LOG_LEVEL is one of trace, debug"]),

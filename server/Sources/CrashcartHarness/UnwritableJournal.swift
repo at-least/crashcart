@@ -38,7 +38,9 @@ private func withServer(
   guard let url = URL(string: "http://127.0.0.1:\(port)") else {
     throw HarnessError(description: "port \(port) makes no URL")
   }
-  let server = Server(url: url, folder: folder, clockOffsetSeconds: 0, telegram: telegram)
+  let clock = ServerClock(folder: folder)
+  try clock.set(offsetSeconds: 0)
+  let server = Server(url: url, folder: folder, standingClock: clock, telegram: telegram)
   try await server.installIfNew()
   let output: String
   var reader: Int32?

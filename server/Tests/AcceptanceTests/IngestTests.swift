@@ -55,8 +55,8 @@ import Testing
 
 @Test func aBurstPastTheRateLimitIsAnswered429() async throws {
   try await withFolder { folder in
-    // serve's clock is stopped, so the whole burst falls in one second however slow the machine is
-    try await withServer(in: folder, environment: ["CLOCK_FROZEN=1"]) { server in
+    // serve's clock stands still, so the whole burst falls in one second however slow the machine is
+    try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
       let statuses = try await withThrowingTaskGroup(of: (Int, Data, String?).self) { group in
         for _ in 0..<250 {
@@ -198,8 +198,8 @@ import Testing
 
 @Test func anOldSDKsBatchIsAnswered400SoItsBuildDropsIt() async throws {
   try await withFolder { folder in
-    // serve's clock is stopped, so every refusal falls in one second and the journal says one line of them
-    try await withServer(in: folder, environment: ["CLOCK_FROZEN=1"]) { server in
+    // serve's clock stands still, so every refusal falls in one second and the journal says one line of them
+    try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
       // an installed build's queue at its cap, which gzip cannot shrink: bytes no pattern repeats in
       let random = try #require(FileHandle(forReadingAtPath: "/dev/urandom"))

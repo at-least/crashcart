@@ -50,7 +50,7 @@ func verb(_ server: Server, token: String, _ arguments: [String]) async throws -
   try await server.run(arguments, environment: ["CRASHCART_TOKEN=\(token)"])
 }
 
-/// Each step on one database, the n-th with the clock n hours ahead.
+/// Each step on one database, the n-th with the clock n hours past the test's start.
 func hourly(_ steps: [(Server) async throws -> Void]) async throws {
   try await withFolder { folder in
     for (hour, step) in steps.enumerated() {

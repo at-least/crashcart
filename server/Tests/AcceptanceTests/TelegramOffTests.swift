@@ -349,6 +349,7 @@ func aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatToo
         let count = isUntold ? [countMessage(1)] : []
         #expect(telegram.messages.map(\.text) == count)
         // the message of the time before would stand ahead of the new escalation's
+        try server.clock.advance(seconds: 1)
         try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "and now?"])
         let messages = try await waitForMessages(telegram, count.count + 1)
         #expect(messages.count == count.count + 1, "\(messages)")
@@ -367,6 +368,7 @@ func aMessageLeftUnsentWhenTelegramGoesOffIsDroppedAndUntoldUnlessAnotherChatToo
         in: folder, clockOffsetSeconds: 28 * hourSeconds, telegram: telegram.settings(chats: [42])
       ) { server in
         #expect(try await waitForSends(server, 1) == ["42 failed"])
+        try server.clock.advance(seconds: 1)
         try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's"])
         try await must(server, token: agent, ["reopen", "--id", "1", "--reason", "a user's too"])
       }
