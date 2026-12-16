@@ -20,10 +20,10 @@ func crashes(_ count: Int, method: String = "save", firstPid: Int32 = 1) -> [API
   (0..<count).map { javaCrash(pid: firstPid + Int32($0), message: "x", method: method) }
 }
 
-/// In `folder`: shop deploys 1.0 now with one crash of each of `methods`' groups, a baseline that names none, and a
-/// day later each group crashes `count` more times in 1.0; answers the agent's token.
-func groupsThatLast(_ folder: URL, methods: [String], count: Int) async throws -> String {
-  let agent = try await withServer(in: folder) { server in
+/// In `folder`: shop deploys 1.0 now, a baseline, with one crash of each of `methods`' groups, in that order; answers
+/// the agent's token. No daily pass has seen the groups yet: a server's daily pass runs at its start.
+func baselineCrashes(_ folder: URL, methods: [String]) async throws -> String {
+  try await withServer(in: folder) { server in
     let key = try await createProject(server, "shop")
     let agent = try await createToken(server, "daily-agent")
     try await launches(
@@ -31,43 +31,28 @@ func groupsThatLast(_ folder: URL, methods: [String], count: Int) async throws -
       exits: methods.enumerated().map { crashes(1, method: $1, firstPid: Int32(100 * $0))[0] })
     return agent
   }
-  try await withServer(in: folder, clockOffsetSeconds: daySeconds) { server in
-    let key = try #require(try await keyOf(server))
-    try await launches(
-      server, key: key, version: "1.0", count: methods.count * count,
-      exits: methods.enumerated().flatMap {
-        crashes(count, method: $1, firstPid: Int32(100 * $0 + 1))
-      })
-  }
-  return agent
 }
 
-@Test func aGroupHittingUsersForAWeekIsOngoing() async throws {
+@Test func aGroupNoFindingNamedOpensOneOnTheDailyPass() async throws {
   try await withFolder { folder in
-    let agent = try await groupsThatLast(folder, methods: ["save"], count: 10)
-    try await withServer(in: folder, clockOffsetSeconds: 6 * daySeconds) { server in
-      try await waitForTheStartPasses(server)
-      // ten reports from four installs, but the group is not a week old
-      #expect(try await listedFindings(server, token: agent).isEmpty)
-    }
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 2 * hourSeconds) {
-      server in
+    let agent = try await baselineCrashes(folder, methods: ["save"])
+    // one crash of one install, a few hours old: no age, install or event count is waited for
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForTheStartPasses(server)
       let rows = try await listedFindings(server, token: agent)
       #expect(rows.map(\.id) == ["1"])
-      #expect(rows.map(\.rule) == ["ongoing"])
+      #expect(rows.map(\.rule) == ["untracked"])
       #expect(rows.map(\.group) == [1])
-      let ongoing = try server.journal().filter { $0.contains(#""msg":"ongoing""#) }
-      #expect(!ongoing.isEmpty)
+      let opened = try server.journal().filter { $0.contains(#""msg":"untracked""#) }
+      #expect(!opened.isEmpty)
     }
   }
 }
 
-@Test func ongoingKeepsThreeOpenPerProject() async throws {
+@Test func untrackedKeepsThreeOpenPerProject() async throws {
   try await withFolder { folder in
-    let agent = try await groupsThatLast(folder, methods: ["a", "b", "c", "d"], count: 10)
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 2 * hourSeconds) {
-      server in
+    let agent = try await baselineCrashes(folder, methods: ["a", "b", "c", "d"])
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForTheStartPasses(server)
       let rows = try await listedFindings(server, token: agent)
       #expect(rows.map(\.id) == ["1", "2", "3"])
@@ -76,12 +61,49 @@ func groupsThatLast(_ folder: URL, methods: [String], count: Int) async throws -
         server, token: agent, ["dismiss", "--id", "2", "--reason", "a tester's device"])
       #expect(dismissed.end == .exited(0))
     }
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 3 * hourSeconds) {
-      server in
+    try await withServer(in: folder, clockOffsetSeconds: 3 * hourSeconds) { server in
       try await waitForTheStartPasses(server)
       let rows = try await listedFindings(server, token: agent)
       #expect(rows.map(\.id) == ["1", "3", "4"])
       #expect(rows.map(\.group) == [1, 3, 4])
+    }
+  }
+}
+
+/// A baseline's verdict opens nothing, so its watching holds no group back: half an hour after the project's first
+/// deploy, before that deploy's first look, the daily pass opens a finding of the crash it brought.
+@Test func aBaselinesGroupsOpenUntrackedFindingsWithoutWaitingForItsVerdict() async throws {
+  try await withFolder { folder in
+    let agent = try await baselineCrashes(folder, methods: ["save"])
+    try await withServer(in: folder, clockOffsetSeconds: hourSeconds / 2) { server in
+      try await waitForTheStartPasses(server)
+      let rows = try await listedFindings(server, token: agent)
+      #expect(rows.map(\.rule) == ["untracked"])
+      #expect(rows.map(\.group) == [1])
+    }
+  }
+}
+
+/// A group with an event in a release whose deploy, no baseline, still watches waits for that verdict, which judges
+/// it: its new_error, with the deploy's suspect commits, is the finding that names it.
+@Test func anUntrackedGroupWaitsWhileANonBaselineDeployWatchesIt() async throws {
+  try await withFolder { folder in
+    let agent = try await baselineCrashes(folder, methods: [])
+    try await withServer(in: folder, clockOffsetSeconds: hourSeconds) { server in
+      let key = try #require(try await keyOf(server))
+      try await launches(
+        server, key: key, version: "2.0", count: 4, exits: crashes(1, method: "save", firstPid: 500)
+      )
+    }
+    // 2.0's deploy has not looked yet: its first look is an hour after it
+    try await withServer(in: folder, clockOffsetSeconds: hourSeconds + hourSeconds / 2) {
+      server in
+      try await waitForTheStartPasses(server)
+      #expect(try await listedFindings(server, token: agent).isEmpty)
+    }
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds + 60) { server in
+      try await waitForTheStartPasses(server)
+      #expect(try await listedFindings(server, token: agent).map(\.rule) == ["newError"])
     }
   }
 }
@@ -385,79 +407,6 @@ func askedReasons(_ server: Server, _ credentials: Credentials) async throws -> 
         #expect(text.contains(held), "\(surface): \(text)")
         #expect(!text.contains("Was it merged and released?"), "\(surface): \(text)")
       }
-    }
-  }
-}
-
-/// `count` crashes of the group crashing in `method`, a launch each of `version`, from `installs` in turn.
-func crashes(
-  _ server: Server, key: String, version: String = "1.0", method: String, count: Int,
-  installs: [UUID], firstPid: Int32
-) async throws {
-  for index in 0..<count {
-    try await sendRelease(
-      server, key: key, version: version, start: true,
-      exits: [javaCrash(pid: firstPid + Int32(index), message: "x", method: method)],
-      install: installs[index % installs.count])
-  }
-  try await waitForTheWorker(server)
-}
-
-/// Ongoing needs at least 3 installs and 10 reports over the week: a group of exactly both is found, one an install or
-/// a report short is not.
-@Test func anOngoingGroupHasThreeInstallsAndTenReportsAtLeast() async throws {
-  try await withFolder { folder in
-    let installs = (0..<3).map { _ in UUID() }
-    // three groups, each first seen today: enough, one install short, one report short
-    let groups: [(method: String, installs: [UUID], reports: Int)] = [
-      ("enough", installs, 10), ("twoInstalls", Array(installs.prefix(2)), 10),
-      ("nineReports", installs, 9),
-    ]
-    let agent = try await withServer(in: folder) { server in
-      let key = try await createProject(server, "shop")
-      // 1.0's deploy, a baseline decided at its first look, so no watched release holds the groups
-      try await launches(server, key: key, version: "1.0", count: 4)
-      for (index, group) in groups.enumerated() {
-        try await crashes(
-          server, key: key, method: group.method, count: 1, installs: group.installs,
-          firstPid: Int32(1_000 * index))
-      }
-      return try await createToken(server, "daily-agent")
-    }
-    try await withServer(in: folder, clockOffsetSeconds: daySeconds) { server in
-      try await waitForTheStartPasses(server)
-      let key = try #require(try await keyOf(server))
-      for (index, group) in groups.enumerated() {
-        try await crashes(
-          server, key: key, method: group.method, count: group.reports, installs: group.installs,
-          firstPid: Int32(1_000 * index + 1))
-      }
-    }
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 2 * hourSeconds) {
-      server in
-      try await waitForTheStartPasses(server)
-      let rows = try await listedFindings(server, token: agent)
-      #expect(rows.map(\.rule) == ["ongoing"])
-      #expect(rows.map(\.group) == [1])
-    }
-  }
-}
-
-/// A group with an event in a release whose deploy still watches waits for that verdict, which judges it.
-@Test func anOngoingGroupWaitsWhileAWatchedReleaseHasIt() async throws {
-  try await withFolder { folder in
-    let agent = try await groupsThatLast(folder, methods: ["save"], count: 10)
-    // a day before the group is a week old, 2.0 deploys with one crash of it, and watches past that week
-    try await withServer(in: folder, clockOffsetSeconds: 6 * daySeconds) { server in
-      let key = try #require(try await keyOf(server))
-      try await launches(
-        server, key: key, version: "2.0", count: 4, exits: crashes(1, method: "save", firstPid: 500)
-      )
-    }
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 2 * hourSeconds) {
-      server in
-      try await waitForTheStartPasses(server)
-      #expect(try await listedFindings(server, token: agent).isEmpty)
     }
   }
 }

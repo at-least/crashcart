@@ -263,9 +263,9 @@ actor WorkRows {
   ])
 }
 
-/// 1.0, then 2.0 rising (finding 1, errorRate of G, dismissed at 10 in 100 sessions), 3.0 quiet, 4.0 rising over 3.0
-/// but not over the dismissed rate, 5.0 rising over both, then `more`; answers finding 1's state before each release
-/// after 1.0 and after the last step, and 4.0's deploy.
+/// 1.0 with the untracked cap filled, then 2.0 rising (finding 4, errorRate of G, dismissed at 10 in 100 sessions),
+/// 3.0 quiet, 4.0 rising over 3.0 but not over the dismissed rate, 5.0 rising over both, then `more`; answers finding
+/// 4's state before each release after 1.0 and after the last step, and 4.0's deploy.
 func dismissedRate(more: [(Server, Credentials) async throws -> Void] = []) async throws -> (
   [String?], DeploysAnswer.Row?
 ) {
@@ -279,14 +279,15 @@ func dismissedRate(more: [(Server, Credentials) async throws -> Void] = []) asyn
         let agent = try await createToken(server, "daily-agent")
         await credentials.set(key: key, ci: "", agent: agent)
         try await rateRelease(server, credentials, "1.0", 1, kills: 3)
+        try await fillTheUntrackedCap(server, credentials)
       },
       { server in try await rateRelease(server, credentials, "2.0", 10, seen: &seen) },
       { server in
         let dismissed = try await verb(
           server, token: await credentials.agent,
-          ["dismiss", "--id", "1", "--reason", "a retry storm we accept"])
+          ["dismiss", "--id", "4", "--reason", "a retry storm we accept"])
         guard dismissed.end == .exited(0) else {
-          throw HarnessError(description: "dismiss 1: \(dismissed.end) \(dismissed.stdout)")
+          throw HarnessError(description: "dismiss 4: \(dismissed.end) \(dismissed.stdout)")
         }
         try await rateRelease(server, credentials, "3.0", 0, kills: 4)
       },
@@ -294,13 +295,23 @@ func dismissedRate(more: [(Server, Credentials) async throws -> Void] = []) asyn
       { server in try await rateRelease(server, credentials, "5.0", 40, seen: &seen) },
       { server in
         let agent = await credentials.agent
-        seen.append(try await state(server, token: agent, "1"))
+        seen.append(try await state(server, token: agent, "4"))
         fourth = try await deploys(server, token: agent).first { $0.version == "4.0" }
       },
     ] + more.map { step in { server in try await step(server, credentials) } } + [
-      { server in seen.append(try await state(server, token: await credentials.agent, "1")) }
+      { server in seen.append(try await state(server, token: await credentials.agent, "4")) }
     ])
   return (seen, fourth)
+}
+
+/// Three crashes of each of three groups but G in 1.0, more than G's: the daily pass opens their untracked findings,
+/// 1 to 3, and the cap of three open holds G back, so the rise of G's rate opens a finding of its own, error_rate's.
+func fillTheUntrackedCap(_ server: Server, _ credentials: Credentials) async throws {
+  let others = ["load", "pay", "sync"].enumerated().flatMap { index, method in
+    (0..<3).map { javaCrash(pid: Int32(1_000 * (index + 1) + $0), message: "x", method: method) }
+  }
+  try await launches(
+    server, key: await credentials.key, version: "1.0", count: others.count, exits: others)
 }
 
 /// A release's 100 launches, `g` of them crashing in G and `kills` killed while seen.
@@ -312,18 +323,18 @@ func rateRelease(
     server, key: await credentials.key, version: version, count: 100, exits: items)
 }
 
-/// The same, after noting finding 1's state in `seen`.
+/// The same, after noting finding 4's state in `seen`.
 func rateRelease(
   _ server: Server, _ credentials: Credentials, _ version: String, _ g: Int,
   seen: inout [String?]
 ) async throws {
-  seen.append(try await state(server, token: await credentials.agent, "1"))
+  seen.append(try await state(server, token: await credentials.agent, "4"))
   try await rateRelease(server, credentials, version, g)
 }
 
 @Test func aDismissedRateReopensOnlyAboveItsRate() async throws {
   let (seen, fourth) = try await dismissedRate()
-  // 1 dismissed at 2.0's rate; 4.0 rose over 3.0 but not over that rate; 5.0 rose over both
+  // 4 dismissed at 2.0's rate; 4.0 rose over 3.0 but not over that rate; 5.0 rose over both
   #expect(seen == [nil, "dismissed", "dismissed", "open", "open"])
   #expect(fourth?.verification.regressions?.contains(.init(rule: "errorRate", group: 1)) == true)
 }
@@ -334,7 +345,7 @@ func rateRelease(
     { server, credentials in
       let dismissed = try await verb(
         server, token: await credentials.agent,
-        ["dismiss", "--id", "1", "--reason", "the storm is worse, and still accepted"])
+        ["dismiss", "--id", "4", "--reason", "the storm is worse, and still accepted"])
       #expect(dismissed.end == .exited(0), "\(dismissed.stdout)")
       // four seen kills make 100 sessions enough to decide 7.0
       try await rateRelease(server, credentials, "6.0", 0, kills: 4)

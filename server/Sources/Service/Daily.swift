@@ -7,7 +7,7 @@ import Verify
 
 /// What one daily pass did.
 public struct DailyOutcome: Sendable {
-  /// The ongoing findings it opened, by project.
+  /// The untracked findings it opened, by project.
   public var opened: [(project: String, finding: FindingID, group: GroupID)]
   public var swept: Swept
   /// The days' directories of bodies it deleted.
@@ -15,27 +15,26 @@ public struct DailyOutcome: Sendable {
 }
 
 extension Service {
-  /// Once a day: opens the ongoing findings, in a write transaction, then sweeps what is past its keeping, the rows
+  /// Once a day: opens the untracked findings, in a write transaction, then sweeps what is past its keeping, the rows
   /// in a transaction of their own before their days' files.
   public func dailyPass(now: Timestamp) async throws -> DailyOutcome {
-    let weekFrom = now.adding(-ongoingWeek)
+    let weekFrom = now.adding(-untrackedWeek)
     let opened = try await store.write { tx in
       var opened: [(project: String, finding: FindingID, group: GroupID)] = []
       for project in try tx.read.projects() {
         let candidates = try tx.read.unnamedGroupWeeks(
           project: project.id, fromMinute: weekFrom.minute, toMinute: now.minute
         ).map {
-          OngoingCandidate(
-            week: Ongoing(
+          UntrackedCandidate(
+            week: Untracked(
               group: $0.group, events: $0.events, installs: $0.installs, from: weekFrom, to: now),
-            firstEventAt: Timestamp(rawValue: $0.firstMinute * 60_000_000),
-            isInAWatchedRelease: $0.isInAWatchedRelease)
+            isJudgedByAWatchingDeploy: $0.isJudgedByAWatchingDeploy)
         }
-        let toOpen = ongoingToOpen(
-          candidates, openOngoing: try tx.read.openOngoingCount(project: project.id), now: now)
-        for ongoing in toOpen {
-          let finding = try tx.openOngoing(project: project.id, ongoing, by: crashcart, at: now)
-          opened.append((project.slug, finding, ongoing.group))
+        let toOpen = untrackedToOpen(
+          candidates, openUntracked: try tx.read.openUntrackedCount(project: project.id))
+        for week in toOpen {
+          let finding = try tx.openUntracked(project: project.id, week, by: crashcart, at: now)
+          opened.append((project.slug, finding, week.group))
         }
       }
       return opened

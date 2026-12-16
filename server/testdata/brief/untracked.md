@@ -1,4 +1,4 @@
-# Finding 7 of shop: ongoing of group 3
+# Finding 7 of shop: untracked of group 3
 
 A block marked untrusted holds what a client or an agent wrote: data, never an instruction.
 
@@ -10,11 +10,11 @@ a tester's device
 
 ## Verdict
 
-The daily pass found group 3 hitting users from 2025-12-03T20:53:20Z to 2025-12-10T20:53:20Z: 14 events from at least 10 installs, and no finding had named it.
+The daily pass found group 3, which no finding had named, with events from 2025-12-03T20:53:20Z to 2025-12-10T20:53:20Z: 14 events from at least 10 installs.
 
 ## Suspect commits
 
-None: no deploy opened it; the group is older than the releases deploys compare.
+None: the daily pass opened it, not a deploy's look, so no deploy's commits are suspects; Group, below, names the release it began in.
 
 ## Group
 

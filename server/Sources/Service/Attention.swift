@@ -65,7 +65,7 @@ extension Service {
             project: project.id, from: Timestamp(rawValue: 0), to: now, limit: 1
           ).isEmpty,
           unsymbolicatedWeek: try tx.unsymbolicated(
-            project: project.id, minutes: now.adding(-ongoingWeek).minute...now.minute))
+            project: project.id, minutes: now.adding(-untrackedWeek).minute...now.minute))
       }
       let needs = try tx.personCandidates().filter { candidate in
         !standingReasons(facts(candidate), now: now).isEmpty

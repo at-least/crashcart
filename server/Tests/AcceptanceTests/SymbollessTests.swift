@@ -74,7 +74,7 @@ func declareVendorBinary(_ server: Server) async throws {
   #expect(needs.isEmpty, "\(needs)")
 }
 
-@Test func aLongLivedCrashInADeclaredSymbollessBinaryIsOngoingAfterItsWeek() async throws {
+@Test func aCrashInADeclaredSymbollessBinaryIsAnUntrackedFinding() async throws {
   try await withFolder { folder in
     let agent = try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
@@ -84,17 +84,10 @@ func declareVendorBinary(_ server: Server) async throws {
         server, key: key, version: "1.0", count: 4, exits: [try nativeCrash(pid: 100)])
       return agent
     }
-    try await withServer(in: folder, clockOffsetSeconds: daySeconds) { server in
-      let key = try #require(try await keyOf(server))
-      try await launches(
-        server, key: key, version: "1.0", count: 10,
-        exits: try (1...10).map { try nativeCrash(pid: $0) })
-    }
-    try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 2 * hourSeconds) {
-      server in
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForTheStartPasses(server)
       let rows = try await listedFindings(server, token: agent)
-      #expect(rows.map(\.rule) == ["ongoing"])
+      #expect(rows.map(\.rule) == ["untracked"])
       let notices = try await attention(server, token: agent).notices.map(\.notice)
       #expect(!notices.contains("unsymbolicated"), "\(notices)")
     }

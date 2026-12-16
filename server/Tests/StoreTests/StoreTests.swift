@@ -611,9 +611,9 @@ final class QueryEnd: Sendable {
   let read = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let ids = try (0..<3).map { _ in
-      try tx.openOngoing(
+      try tx.openUntracked(
         project: project,
-        Ongoing(
+        Untracked(
           group: GroupID(rawValue: 1), events: 10,
           installs: GroupInstalls(installs: 3, isAtLeast: false), from: now, to: now),
         by: "crashcart", at: now)

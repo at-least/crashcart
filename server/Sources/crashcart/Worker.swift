@@ -140,7 +140,7 @@ func verify(_ service: Service) async {
   }
 }
 
-/// Opens the ongoing findings and sweeps, journaling each finding and what the sweep deleted; false when the
+/// Opens the untracked findings and sweeps, journaling each finding and what the sweep deleted; false when the
 /// database or the blob directory stopped it, or serve stops.
 func daily(_ service: Service) async -> Bool {
   let outcome: DailyOutcome
@@ -154,7 +154,7 @@ func daily(_ service: Service) async -> Bool {
   }
   for opened in outcome.opened {
     journal(
-      OngoingLine(
+      UntrackedLine(
         project: opened.project, finding: opened.finding.rawValue, group: opened.group.rawValue))
   }
   journal(
@@ -164,9 +164,9 @@ func daily(_ service: Service) async -> Bool {
   return true
 }
 
-struct OngoingLine: JournalEvent {
+struct UntrackedLine: JournalEvent {
   var level: JournalLevel { .info }
-  var msg = "ongoing"
+  var msg = "untracked"
   var project: String
   var finding: Int64
   var group: Int64

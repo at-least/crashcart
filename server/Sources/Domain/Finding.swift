@@ -6,7 +6,7 @@ public enum FindingSubject: Hashable, Sendable, Codable {
 }
 
 public enum GroupRule: String, Hashable, Sendable, Codable, CaseIterable {
-  case newError, errorReturned, errorRate, ongoing
+  case newError, errorReturned, errorRate, untracked
 }
 
 public enum FindingState: Equatable, Sendable, Codable {
@@ -21,19 +21,19 @@ public enum FindingEvidence: Equatable, Sendable, Codable {
   /// A deploy's look found it: the regression, and the deployed release's sessions in that window, which scale its
   /// counts to another.
   case regression(Regression, deploy: DeployID, sessions: Int)
-  /// The daily pass found a group that kept hitting users for a week and that no finding named.
-  case ongoing(Ongoing)
+  /// The daily pass found a group with events in the last week that no finding named.
+  case untracked(Untracked)
 
   public var subject: FindingSubject {
     switch self {
     case .regression(let regression, _, _): regression.subject
-    case .ongoing(let ongoing): .group(id: ongoing.group, rule: .ongoing)
+    case .untracked(let week): .group(id: week.group, rule: .untracked)
     }
   }
 }
 
 /// A group's week as the daily pass saw it.
-public struct Ongoing: Equatable, Sendable, Codable {
+public struct Untracked: Equatable, Sendable, Codable {
   public var group: GroupID
   /// Its reports in [from, to].
   public var events: Int
@@ -68,7 +68,7 @@ public enum FindingLogEntry: Equatable, Sendable, Codable {
   /// A deploy's look opened it, with what the look compared.
   case opened(Evidence)
   /// The daily pass opened it.
-  case openedOngoing(Ongoing)
+  case openedUntracked(Untracked)
   case note(String)
   case moved(FindingState)
   case escalated(String)

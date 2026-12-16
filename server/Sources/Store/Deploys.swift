@@ -213,12 +213,12 @@ extension WriteTx {
     return finding
   }
 
-  /// Opens the daily pass's finding of a group that kept hitting users for a week.
-  public func openOngoing(
-    project: ProjectID, _ ongoing: Ongoing, by author: String, at now: Timestamp
+  /// Opens the daily pass's finding of a group no finding named.
+  public func openUntracked(
+    project: ProjectID, _ week: Untracked, by author: String, at now: Timestamp
   ) throws -> FindingID {
-    let finding = try insertFinding(project: project, evidence: .ongoing(ongoing), at: now)
-    try log(.openedOngoing(ongoing), on: finding, by: author, at: now)
+    let finding = try insertFinding(project: project, evidence: .untracked(week), at: now)
+    try log(.openedUntracked(week), on: finding, by: author, at: now)
     return finding
   }
 

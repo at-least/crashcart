@@ -94,8 +94,8 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
         id: found.id, release: ReleaseName(version: found.version, build: found.build),
         at: found.at,
         range: found.range), look, regression)
-  case .ongoing(let week):
-    opening = .ongoing(week)
+  case .untracked(let week):
+    opening = .untracked(week)
   }
   var group: GroupFacts?
   var related: [GroupLine] = []

@@ -248,15 +248,16 @@ actor Folder {
         let agent = try await createToken(server, "daily-agent")
         await credentials.set(key: key, ci: ci, agent: agent)
         try await release("1.0", [c1], g: 1, kills: 3)(server)
+        try await fillTheUntrackedCap(server, credentials)
       }
     ),
-    // G rises: errorRate, finding 1
+    // G rises: errorRate, finding 4
     (hourSeconds, release("2.0", [c2, c1], g: 10, kills: 0)),
     (
       2 * hourSeconds,
       { server in
         try await must(
-          server, token: await credentials.agent, ["fix", "--id", "1", "--commit", c9])
+          server, token: await credentials.agent, ["fix", "--id", "4", "--commit", c9])
         try await release("3.0", [c9, c2], g: 0, kills: 4)(server)
       }
     ),
@@ -269,8 +270,8 @@ actor Folder {
       }
     ),
   ])
-  let rows = await listed.rows.filter { $0.kind == "finding" }
-  #expect(rows.map(\.id) == ["1", "2"])
+  let rows = await listed.rows.filter { $0.kind == "finding" && $0.group == 1 }
+  #expect(rows.map(\.id) == ["4", "5"])
   #expect(rows.map(\.state?.name) == ["verified", "open"])
   // a rate's fix leaves the group's usual rate, so its rise again is error_rate's, not error_returned's
   #expect(rows.map(\.rule) == ["errorRate", "errorRate"])
@@ -411,7 +412,7 @@ func findingStates(_ server: Server, token: String) async throws -> [String] {
   #expect(seen == [["1:errorRate:open"]])
 }
 
-@Test func aRisingGroupWithAnOngoingFindingHasOneFinding() async throws {
+@Test func aRisingGroupWithAnUntrackedFindingHasOneFinding() async throws {
   let credentials = Credentials()
   var seen: [[String]] = []
   try await timeline([
@@ -438,7 +439,7 @@ func findingStates(_ server: Server, token: String) async throws -> [String] {
     (
       7 * daySeconds + 2 * hourSeconds,
       { server in
-        // G lasted its week in 1.0, an ongoing finding; then it rises in 2.0
+        // G crashed in 1.0, the baseline, and the daily pass opened its untracked finding; then it rises in 2.0
         seen.append(try await findingStates(server, token: await credentials.agent))
         try await registerRelease(server, ci: await credentials.ci, "2.0", [c2, c1])
         try await launches(
@@ -451,7 +452,7 @@ func findingStates(_ server: Server, token: String) async throws -> [String] {
       { server in seen.append(try await findingStates(server, token: await credentials.agent)) }
     ),
   ])
-  #expect(seen == [["1:ongoing:open"], ["1:ongoing:open"]])
+  #expect(seen == [["1:untracked:open"], ["1:untracked:open"]])
 }
 
 /// A deploy settles a regression with its subject's finding once: G's first report is 3.0's, 2.0's verdict opens G's

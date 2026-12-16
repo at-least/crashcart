@@ -365,31 +365,26 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
   #expect(second.findings.count == 1)
 }
 
-@Test func errorsNoSymbolFileNamesForAWeekAreANotice() async throws {
+@Test func anErrorNoSymbolFileNamesIsANoticeForAWeek() async throws {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
       let agent = try await createToken(server, "daily-agent")
-      // a library whose file was never uploaded crashes in two releases: 9 errors, one short of a notice
-      try await launches(
-        server, key: key, version: "1.0", count: 8,
-        exits: try (1...5).map { try nativeCrash(pid: $0) })
-      try await launches(
-        server, key: key, version: "2.0", count: 8,
-        exits: try (6...9).map { try nativeCrash(pid: $0) })
+      try await launches(server, key: key, version: "1.0", count: 4)
       let before = try await attention(server, token: agent).notices.map(\.notice)
       #expect(!before.contains("unsymbolicated"), "\(before)")
+      // a library whose file was never uploaded crashes once
       try await launches(
-        server, key: key, version: "2.0", count: 1, exits: [try nativeCrash(pid: 10)])
+        server, key: key, version: "1.0", count: 1, exits: [try nativeCrash(pid: 1)])
       let after = try await attention(server, token: agent).notices.filter {
         $0.notice == "unsymbolicated"
       }
       #expect(after.map(\.project) == ["shop"])
-      #expect(after.first?.unsymbolicated?.errors == 10)
+      #expect(after.first?.unsymbolicated?.errors == 1)
       #expect(after.first?.unsymbolicated?.missing.map(\.kind) == ["elf"])
       #expect(after.first?.unsymbolicated?.missing.map(\.debugID) == [libcrasher])
       #expect(after.first?.detail.contains("crashcart brief --id setup-shop") == true)
-      // they are no group and no finding: the setup item is the only work
+      // it is no group and no finding: the setup item is the only work
       #expect(try await work(server, token: agent, all: true).map(\.id) == ["setup-shop"])
     }
     try await withServer(in: folder, clockOffsetSeconds: 8 * daySeconds) { server in

@@ -120,7 +120,7 @@ let briefs: [(name: String, markdown: String)] = {
   let rate = Regression(
     subject: .group(id: group, rule: .errorRate), before: 20, after: 40, expected: 8.36)
   let crashes = Regression(subject: .crashRate, before: 5, after: 30, expected: 2.39)
-  let week = Ongoing(
+  let week = Untracked(
     group: group, events: 14, installs: GroupInstalls(installs: 10, isAtLeast: true),
     from: time(-7 * 1_440), to: at)
   var crashRate = groupBrief(.newError, opening: .look(deploy, evidence(crashes), crashes))
@@ -171,10 +171,10 @@ let briefs: [(name: String, markdown: String)] = {
     ),
     ("errorRate", render(groupBrief(.errorRate, opening: .look(deploy, evidence(rate), rate)))),
     (
-      "ongoing",
+      "untracked",
       render(
         groupBrief(
-          .ongoing, opening: .ongoing(week),
+          .untracked, opening: .untracked(week),
           state: .dismissed(reason: "a tester's device", by: agent, at: time(100))))
     ),
     ("crashRate", render(crashRate)),

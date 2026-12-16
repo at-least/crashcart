@@ -13,7 +13,8 @@ iOS and Android apps tell crashcart what happened in production. They send their
 reports through crashcart's SDK, with the app's log lines. CI registers each release with its commits and uploads its
 symbol files. A release becomes a **deploy** when enough production installs report it, and crashcart then compares
 it with the releases before. Whatever got worse becomes a **finding**: a new or returning crash, a higher error or
-crash rate. A crash that has kept hitting users for a week becomes a finding too. A coding agent, run daily, takes the
+crash rate. A crash that no finding names yet, an older one included, becomes a finding too, a few at a time, by the
+daily pass (`untracked`): an existing crash is an agent's work as much as a new one. A coding agent, run daily, takes the
 open findings, reads each one's brief, fixes the code and names the fix commit. crashcart closes a finding only on
 evidence: a deploy that holds the fix commit, followed by a window in which the problem did not come back. A person
 learns only what no agent can act on (an escalation, a finding no agent took within a day, or a fix that never
@@ -83,7 +84,7 @@ A finding's subject and state are enums, so a state that cannot occur cannot be 
 
 ```swift
 enum FindingSubject: Codable, Hashable {   // what a recurrence must match
-  case group(id: GroupID, rule: GroupRule) // GroupRule: newError, errorReturned, errorRate, ongoing
+  case group(id: GroupID, rule: GroupRule) // GroupRule: newError, errorReturned, errorRate, untracked
   case crashRate                           // the project's sessions
 }
 enum FindingState: Codable {
@@ -94,10 +95,10 @@ enum FindingState: Codable {
 }
 enum FindingEvidence: Codable {           // what opened it
   case regression(Regression, deploy: DeployID, sessions: Int) // a deploy's look
-  case ongoing(Ongoing)                    // the daily pass: the group's week
+  case untracked(Untracked)                // the daily pass: the group's week
 }
 enum FindingLogEntry: Codable {
-  case opened(Evidence), openedOngoing(Ongoing), note(String), moved(FindingState), escalated(String),
+  case opened(Evidence), openedUntracked(Untracked), note(String), moved(FindingState), escalated(String),
     recurred(Evidence, deploy: DeployID)
 }
 enum PersonReason: String, Codable, CaseIterable { case escalated, waiting, staleFix }
@@ -159,7 +160,7 @@ the switch, so version 1 is edited in place until then. Every command closes the
 - `lines(project, release, install_id, from, to, received_at, blob_key)`: `from` and `to` are the client's times,
   which the window reads; `received_at` is the batch's arrival, which dated its file and which the sweep reads
 - `findings(id, project_id, subject JSON, state JSON, escalation JSON NULL, opened_at, evidence JSON)`, `evidence` a
-  `FindingEvidence` (the deploy whose look opened it with the regression it found, or the ongoing week), `escalation`
+  `FindingEvidence` (the deploy whose look opened it with the regression it found, or the untracked group's week), `escalation`
   its reason and time while a person is asked, and
   `finding_log(id, finding_id, at, author, entry JSON)`: one log, so who moved a finding with which words is one read.
 - `symbol_files(project_id, debug_id, kind, blob_key, uploaded_at)`, primary key (project_id, kind, debug_id)
@@ -426,8 +427,7 @@ that a reader decoding the answer would print as the character).
   - `notices`: what no finding holds, so no agent has it as work, decided from values by `standingNotices` (the
     `Findings` target) and each worded in its `detail`: `reportsWaiting` (reports
     waiting over 10 minutes, `backlogStaleAfter`), `reportsFailed` (reports whose read failed), `unsymbolicated` (a
-    project's unsymbolicated errors of the last week, with the files they lacked, once they are as many as open an
-    ongoing finding, 6.5), `noSignal` (nothing ever arrived for a project), `staleSignal` (nothing for 24 hours,
+    project's unsymbolicated errors of the last week, with the files they lacked, from the first, 6.5), `noSignal` (nothing ever arrived for a project), `staleSignal` (nothing for 24 hours,
     `signalStaleAfter`) and `noDeploy` (a project sends, and no release of it became a deploy). A release step's
     gaps are not among them: they are the setup item's, which `findings` lists.
   - `dismissed`: the findings dismissed in the last 7 days (`dismissedDays`), newest first, each with its reason
@@ -486,7 +486,7 @@ with) and `NOTIFY_SOCKET` (systemd's: `READY=1` once serve listens,
 `WATCHDOG=1` after each tick's passes, which `WatchdogSec` waits for). `/health` answers `ok` with the backlog (reports waiting, and failed reads), and 503 with the reason in the journal when the
 database does not answer: it reads the backlog in a write transaction that writes nothing, since a reader's snapshot
 answers beside a writer that fails, and ingest needs the writer; so it waits while a long write holds the writer. Each refusal and decision is one JSON journal line (`ingest: refused` with the `project` once its key named one, `ingest: old format refused`, `api: refused` with the `token`'s name once it was read and the `project` the request named,
-`verdict`, `ongoing`, `sweep`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
+`verdict`, `untracked`, `sweep`; `serve: caught up` once the start's passes ran), so a run can be explained from the journal. Every line on stdout is JSON with `time`
 (UTC to the millisecond, `2026-12-11T07:27:18.123Z`, so the lines of one second keep their order), `level` and `msg`;
 a line the journal does not take (a full disk, a reader gone) is dropped, and serve ignores SIGPIPE, so no write of
 a line ends the server: the server's own lines are typed events written by `journal(_:)`, each a `JournalEvent` whose type
@@ -523,8 +523,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   the store, and its window starts then. A verdict given before the store has the build is about its testers alone; one
   given after is about its testers and its users together, as are the release's sessions, installs, crashes and rates.
   The same build reaching the store begins no second deploy, so after the verdict no look judges the release again: a
-  rate that rises then opens nothing, and a crash its users first meet then is found by the daily pass alone, a week
-  after its first report and past its thresholds (`ongoing`, 6.5).
+  rate that rises then opens nothing, and a crash its users first meet then is found by the daily pass (`untracked`,
+  6.5), within a day of its first report.
 
 ### 6.2 Symbolication and grouping
 
@@ -553,7 +553,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   made again at each release. From then on the worker reads no symbol file for it (one uploaded under its id names no
   frame, so its frames are the same in every report), its frames are among the app's own that decide a group, each
   told by the binary's name and its offset, or the unwinder's name, and lack no file: its crashes make groups,
-  open findings (`new_error` in the release that first has them, `ongoing` after their week) and hold no window
+  open findings (`new_error` in the release that first has them, `untracked` on the daily pass) and hold no window
   back, and its ids are no setup gap. An offset is stable within one build of the binary: a new build of the
   vendor's library makes new groups, which is honest, as it is new code. The worker reads the declarations for
   each report, as another process makes them. A declaration is not retroactive, as a late symbol file is not:
@@ -610,7 +610,7 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - Rules and counts read only the aggregates, never report rows, so a sweep cannot make a group look resolved:
   `group_releases` is never swept, or a swept count would read as new and open a false new_error.
 - Distinct installs are an exact set of up to `InstallsPerHour` (10) per group and hour, said as "at least" past it:
-  ongoing needs 3, and no threshold needs more than a small exact count, so no HyperLogLog.
+  no rule needs more than a small exact count, so no HyperLogLog.
 - Reports, bodies, lines, batches and their counts (the count minutes, the installs' hours, `tool_days`) are kept 30
   days (`keptDays`, which the apps' privacy labels declare); reports, lines and batches from the start of that day,
   by their arrival, so the sweep deletes their rows, then each older day's directory of bodies
@@ -628,8 +628,9 @@ swept with the rest at 30 days, and a release keeps its first three installs.
   in, and a fix declared meanwhile is then brought by that deploy, which judges it at its verdict if it still watches
   (a verdict already given judged no fix, and `staleFix` asks a person). A release a later deploy replaced adds nothing.
 - **A project's first deploy is a baseline.** Its verdict is `inconclusive(reason: .baseline)` and it opens nothing: on an
-  empty database every existing error would read as new. Errors that last are found by `ongoing` after its week, and
-  fix matching starts at the second deploy.
+  empty database every existing error would read as new, with the first release's commits as suspects. Its errors
+  are found by the daily pass instead (`untracked`, 6.5), which its watching holds back from no group, and fix
+  matching starts at the second deploy.
 - A verification first looks an hour after its deploy (at the deploy its release has three sessions), then hourly,
   and decides
   when the release has `sessionsToDecide` sessions and every report of its window after is read (a waiting or failed
@@ -708,7 +709,7 @@ swept with the rest at 30 days, and a release keeps its first three installs.
   setup item's brief where a missing symbol file is the cause; whether the commit was merged and released is asked
   only where no deploy's release holds it.
 - A verdict's regression meets the newest finding of its subject (of a group, whatever its rule, so a group has one
-  finding to work on at a time: a new_error of one live release and an error_rate of another, or an ongoing finding
+  finding to work on at a time: a new_error of one live release and an error_rate of another, or an untracked finding
   and a deploy's rise, are one finding): an open or fixed one logs `recurred`, a verified one is followed by a
   finding of its own, a dismissed one is as the dismissal rule says. A deploy settles with a finding once: a watching
   deploy's every look sees its new and returned errors again, and its verdict once more, so a finding the deploy opened
@@ -721,19 +722,18 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 - `escalate` asks a person once per reason and leaves the work list; any move (a fix, a closing, a recurrence that
   reopens it) ends it. A verified or dismissed finding is not escalated.
 - A dismissed error_rate that reopens above its rate stands for the rate it reopened at, which a later dismissal holds.
-- `ongoing`: once a day, a group at least a week old (its earliest counted event; a baseline's errors are found
-  "after its week") that hit at least 3 installs (`ongoingMinInstalls`) and 10 reports (`ongoingMinEvents`) over the
-  last week, that no finding ever named, and with no event in a release whose deploy still watches (that verdict
-  judges it, and would open a second finding of the group). Below those it is one person's bad day;
-  the numbers are guesses, measured on no app.
-  A project has at most 3 open (`ongoingPerProject`): a backlog opens a few, and the next wait until those are
-  fixed or dismissed. Deploy rules compare a release with the one before, so a problem older than both is invisible to
-  them; this rule is why.
-- An unsymbolicated error has no group, so `ongoing` never sees it, and no agent can produce a file the release step
-  lacks: a project's unsymbolicated errors of the last week are a notice of the attention tool once they are
-  `ongoingMinEvents`, by events alone (an error with no group has no installs counted), naming the files they lacked
-  and the setup item's brief. It is computed when the tool is asked, as the setup gaps are, and leaves when the
-  week's count falls; it opens no finding.
+- `untracked`: once a day, a group that no finding ever named, with an event in the last week (`untrackedWeek`), and
+  with no event in a release whose deploy, no baseline, still watches (that verdict judges it, with the deploy's
+  commits as suspects, and would open a second finding of the group; a baseline's verdict opens nothing, so its
+  watching holds nothing back). No age, install or event count is waited for: an existing crash is an agent's work as
+  much as a new one, and an agent that finds one install's bad day dismisses it. A project has at most 3 open
+  (`untrackedPerProject`), the most events of the week first: a backlog opens a few, and the next wait until those
+  are fixed or dismissed. Deploy rules compare a release with the one before, so a crash older than both, a
+  baseline's, or one a release's users first meet after its verdict is invisible to them; this rule is why.
+- An unsymbolicated error has no group, so `untracked` never sees it, and no agent can produce a file the release step
+  lacks: a project's unsymbolicated errors of the last week are a notice of the attention tool from the first, naming
+  the files they lacked and the setup item's brief. It is computed when the tool is asked, as the setup gaps are, and
+  leaves once the week holds none; it opens no finding.
 - `AgentWait` is 25 h, past the daily agent run: a finding that run has not reached is not yet a person's.
   `FixStaleAfter` is 7 days: a fix no deploy has settled by then was likely merged under another commit or never
   merged, or its deploy could not judge it.
@@ -741,7 +741,7 @@ swept with the rest at 30 days, and a release keeps its first three installs.
 ### 6.6 Periodic work
 
 `serve` runs one TaskGroup: the HTTP server, the symbolication worker (woken by ingest and by the tick), and one tick a
-second that runs, in order, the daily pass (ongoing, then the sweep; at start and every 24 h, and an hour after one the database or the disk
+second that runs, in order, the daily pass (untracked, then the sweep; at start and every 24 h, and an hour after one the database or the disk
 stopped, `daily: stopped`), the verifications whose
 `nextLookAt` passed, wakes the
 worker for a failed read come due, and feeds the systemd watchdog, so a stuck pass stops the feeding; a pass still
@@ -1143,9 +1143,9 @@ What the server or an SDK needs is taken in this order:
     `aSymbolFileUnderTheIdOfABinaryTheAppDoesNotShipRenamesNoFrame`,
     `aDiagnosticALaterBuildSendsIsGroupedByItsOwnBuildsBinaries` and
     `unsymbolicatedCrashesKeepTheirFirstThreeBodiesInARelease`; with the attention tool (19),
-    `errorsNoSymbolFileNamesForAWeekAreANotice`; with the verdicts and the admin commands
+    `anErrorNoSymbolFileNamesIsANoticeForAWeek`; with the verdicts and the admin commands
     (13-15), `aDeclaredSymbollessBinarysCrashIsAGroupAndItsDeployVerifiesAFix`,
-    `aLongLivedCrashInADeclaredSymbollessBinaryIsOngoingAfterItsWeek`,
+    `aCrashInADeclaredSymbollessBinaryIsAnUntrackedFinding`,
     `aMissingSymbolFilesGapSaysBothWaysOutAndADeclaredBinaryIsNoGap`,
     `aBinaryIsDeclaredListedAndUndeclaredByTheAdminAlone`,
     `theEventsToolListsTheUnsymbolicatedErrorsWithTheFilesTheyLacked`, and the units
@@ -1160,7 +1160,7 @@ What the server or an SDK needs is taken in this order:
     `aHaltedRolloutEndsInconclusive`,
     `aLateRegistrationFillsTheRange`, `noDataIsNeverAPass`, `aReturnInAnOlderDeployStillWatchingOpensNothing`,
     `anOldBuildWithoutTheFixOpensNoReturn`, `aGroupCrashingInTwoLiveReleasesHasOneFinding`,
-    `aRisingGroupWithAnOngoingFindingHasOneFinding`, `aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass`,
+    `aRisingGroupWithAnUntrackedFindingHasOneFinding`, `aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass`,
     `aVerdictInconclusiveForTooFewSessionsStillNamesItsUnsymbolicatedErrors`,
     `anUnsymbolicatedCrashBesideANamedNewErrorStillOpensItsFinding`,
     `aCrashRateRiseOfUnsymbolicatedCrashesIsStillCrashRate`.
@@ -1173,9 +1173,10 @@ What the server or an SDK needs is taken in this order:
     `aSymbolFileArrivingLateSplitsNoGroupAndItsWindowVerifiesNoFix`,
     `aNewErrorWhoseFileArrivedLateSaysItMayBeOlderThanItsRelease`,
     `aFixWaitsForALaterDeployWhenItsWindowHoldsAnUnsymbolicatedCrash`.
-15. **The daily run.** Ongoing, the reasons a person is asked, the sweep, the watchdog. Depends on 14. Tests:
-    `aGroupHittingUsersForAWeekIsOngoing`, `ongoingKeepsThreeOpenPerProject`,
-    `anOngoingGroupHasThreeInstallsAndTenReportsAtLeast`, `anOngoingGroupWaitsWhileAWatchedReleaseHasIt`,
+15. **The daily run.** Untracked, the reasons a person is asked, the sweep, the watchdog. Depends on 14. Tests:
+    `aGroupNoFindingNamedOpensOneOnTheDailyPass`, `untrackedKeepsThreeOpenPerProject`,
+    `aBaselinesGroupsOpenUntrackedFindingsWithoutWaitingForItsVerdict`,
+    `anUntrackedGroupWaitsWhileANonBaselineDeployWatchesIt`,
     `aFindingNoAgentTookForADayAsksForAPerson`, `aFixNeverDeployedAsksForAPerson`,
     `anEscalationAsksForAPersonAndLeavesTheWorkList`, `aFixADeployBroughtButCouldNotSettleAsksForAPerson`,
     `aFixRegisteredAfterItsDeploysVerdictAsksForAPerson`, `aStaleFixSaysWhichDeploysHeldItAndWhyNoneSettledIt`,
@@ -1201,7 +1202,7 @@ What the server or an SDK needs is taken in this order:
     `aToolTheServerCannotReadForIsAnsweredWithoutTheCauseAndThePassesStop`,
     `needsAndDismissalsStopAtFiftyAndSayOfHowMany`, `reportsNobodyReadAreNotices`,
     `reportsWaitingLessThanTenMinutesAreNoBacklog`, `aSignalIsStaleFromADayOld`,
-    `unsymbolicatedErrorsAreANoticeOnceTheyWouldOpenAnOngoingFinding`,
+    `oneUnsymbolicatedErrorOfTheWeekIsANotice`,
     `theNoticesStandInOneOrderTheServersFirstThenEachProjects`.
 20. **The repository's tests in Swift.** What the root Go tests held is Gate's repository checks
     (section 8): no text marks whose decision a sentence is, a symbol file has one name, texts

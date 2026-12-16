@@ -253,7 +253,9 @@ func keyOf(_ server: Server) async throws -> String? {
   let second = try #require(rows.first)
   #expect(second.verification.verdict == "regressed")
   #expect(second.verification.regressions == [.init(rule: "errorRate", group: 1)])
-  #expect(second.findings.count == 1)
+  // the group crashed in the baseline, and the daily pass opened its untracked finding: the rise is logged there, as
+  // a group has one finding to work on
+  #expect(second.findings.isEmpty)
 }
 
 @Test func aDoubledCrashRateIsCrashRate() async throws {

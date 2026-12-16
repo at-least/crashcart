@@ -311,7 +311,7 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
 - `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions`,
-  `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
+  `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
@@ -443,9 +443,9 @@ SELECT (SELECT count(*) FROM batches), (SELECT count(*) FROM reports), (SELECT c
   (SELECT page_count*page_size FROM pragma_page_count, pragma_page_size);
 ```
 
-Not answerable from the box: why a recurring group opened no ongoing finding (the `ongoing` line is written only for
-one that opened; the rule's thresholds are server/SPEC.md section 6.5, and query 11 with `group_installs` gives its
-counts).
+Not answerable from the box: why a group opened no untracked finding (the `untracked` line is written only for one
+that opened; server/SPEC.md section 6.5 says which groups wait: a deploy still watching judges them, or the project
+holds three open).
 
 ## Agents' schedule
 

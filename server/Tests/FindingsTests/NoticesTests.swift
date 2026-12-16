@@ -46,19 +46,18 @@ private func sending(_ slug: String, secondsAgo: Int64 = 60, hasDeploy: Bool = t
     ])
 }
 
-@Test func unsymbolicatedErrorsAreANoticeOnceTheyWouldOpenAnOngoingFinding() {
+@Test func oneUnsymbolicatedErrorOfTheWeekIsANotice() {
   let library = DebugID(kind: .elf, id: "c0ffee")
   func notices(errors: Int) -> [Notice] {
     var shop = sending("shop")
-    shop.unsymbolicatedWeek = Unsymbolicated(errors: errors, missing: [library])
+    shop.unsymbolicatedWeek = Unsymbolicated(errors: errors, missing: errors > 0 ? [library] : [])
     return standingNotices(
       backlog: quiet, projects: [shop], now: now)
   }
-  #expect(notices(errors: ongoingMinEvents - 1) == [])
+  #expect(notices(errors: 0) == [])
   #expect(
-    notices(errors: ongoingMinEvents) == [
-      .unsymbolicated(
-        project: "shop", Unsymbolicated(errors: ongoingMinEvents, missing: [library]))
+    notices(errors: 1) == [
+      .unsymbolicated(project: "shop", Unsymbolicated(errors: 1, missing: [library]))
     ])
 }
 

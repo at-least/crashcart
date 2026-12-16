@@ -29,7 +29,7 @@ public struct ProjectFacts: Equatable, Sendable {
   /// When its newest batch arrived, if one has.
   public var lastBatchAt: Timestamp?
   public var hasDeploy: Bool
-  /// Its unsymbolicated errors of the last `ongoingWeek`, with the symbol files they lacked.
+  /// Its unsymbolicated errors of the last `untrackedWeek`, with the symbol files they lacked.
   public var unsymbolicatedWeek: Unsymbolicated
 
   public init(
@@ -48,7 +48,7 @@ public enum Notice: Equatable, Sendable {
   case reportsWaiting(Int, oldestAt: Timestamp)
   /// Reports whose read failed, each read again later.
   case reportsFailed(Int)
-  /// A project's errors of the last week that joined no group, as many as open an ongoing finding of a group.
+  /// A project's errors of the last week that joined no group, any of them: each is a crash no finding can name.
   case unsymbolicated(project: String, Unsymbolicated)
   /// Nothing ever arrived for the project.
   case noSignal(project: String)
@@ -69,7 +69,7 @@ public func standingNotices(backlog: Backlog, projects: [ProjectFacts], now: Tim
     notices.append(.reportsFailed(backlog.failed))
   }
   for project in projects {
-    if project.unsymbolicatedWeek.errors >= ongoingMinEvents {
+    if project.unsymbolicatedWeek.errors > 0 {
       notices.append(.unsymbolicated(project: project.slug, project.unsymbolicatedWeek))
     }
     guard let last = project.lastBatchAt else {

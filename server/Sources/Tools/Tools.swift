@@ -149,7 +149,7 @@ public let tools: [Tool] = [
     summary: "What an agent can start now: open findings and each project's setup item",
     details:
       "A finding is one thing to fix: its subject is a group and the rule that found it (newError, "
-      + "errorReturned, errorRate, ongoing) or the project's crash rate. An open finding not escalated is "
+      + "errorReturned, errorRate, untracked) or the project's crash rate. An open finding not escalated is "
       + "listed; with all, every finding in any state. A project's setup item, setup-<slug>, is listed while "
       + "a production release lacks its registration or a symbol file, each gap with the step that fills it; "
       + "no verb moves it, and it leaves the list when the gaps are filled. Rows stop at \(maxWorkRows) findings, "

@@ -93,11 +93,11 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
       "\(ruleWords(regression.subject)): \(regression.after) after, \(regression.before) before, "
       + "\(tenths(regression.expected)) expected.\n\nThe deployed release:\n\n"
     out += fenced(releaseText(deploy.release))
-  case .ongoing(let week):
+  case .untracked(let week):
     out +=
-      "The daily pass found group \(week.group.rawValue) hitting users from \(iso(week.from)) to "
-      + "\(iso(week.to)): \(week.events) events from \(week.installs.isAtLeast ? "at least " : "")"
-      + "\(week.installs.installs) installs, and no finding had named it.\n"
+      "The daily pass found group \(week.group.rawValue), which no finding had named, with events from "
+      + "\(iso(week.from)) to \(iso(week.to)): \(week.events) events from "
+      + "\(week.installs.isAtLeast ? "at least " : "")\(week.installs.installs) installs.\n"
   }
 
   out += "\n## Suspect commits\n\n"
@@ -127,8 +127,10 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
         "Unknown: the previous deploy's newest commit is not among this release's registered ones (a shallow "
         + "checkout).\n"
     }
-  case .ongoing:
-    out += "None: no deploy opened it; the group is older than the releases deploys compare.\n"
+  case .untracked:
+    out +=
+      "None: the daily pass opened it, not a deploy's look, so no deploy's commits are suspects; Group, below, "
+      + "names the release it began in.\n"
   }
 
   out += "\n## Group\n\n"
@@ -384,7 +386,7 @@ func noteText(_ line: LoggedEntry) -> String {
   switch line.entry {
   case .opened:
     return head + "opened by a deploy's look.\n"
-  case .openedOngoing:
+  case .openedUntracked:
     return head + "opened by the daily pass.\n"
   case .note(let text):
     return head + "a note:\n\n" + fenced(cut(text))

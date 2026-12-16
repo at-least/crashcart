@@ -183,37 +183,27 @@ func decidedDeploy(
       == "No deploy's release registered the commit. Was it merged and released?")
 }
 
-func week(_ group: Int64, events: Int, installs: Int) -> Ongoing {
-  Ongoing(
+func week(_ group: Int64, events: Int, installs: Int) -> Untracked {
+  Untracked(
     group: GroupID(rawValue: group), events: events,
     installs: GroupInstalls(installs: installs, isAtLeast: false), from: hours(-168), to: now)
 }
 
-@Test func aGroupHittingUsersForAWeekIsOngoingThreeAtATime() {
-  let old = hours(-200)
+@Test func untrackedGroupsOpenMostEventsFirstThreeAtATime() {
   let candidates = [
-    // at each threshold: 10 reports, 3 installs, its first event a week ago to the microsecond
-    OngoingCandidate(
-      week: week(1, events: 10, installs: 3), firstEventAt: hours(-168), isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(2, events: 9, installs: 9), firstEventAt: old, isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(3, events: 50, installs: 2), firstEventAt: old, isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(4, events: 50, installs: 5), firstEventAt: hours(-100),
-      isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(5, events: 50, installs: 5), firstEventAt: old, isInAWatchedRelease: true),
-    OngoingCandidate(
-      week: week(6, events: 10, installs: 5), firstEventAt: old, isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(7, events: 10, installs: 5), firstEventAt: old, isInAWatchedRelease: false),
-    OngoingCandidate(
-      week: week(8, events: 11, installs: 5), firstEventAt: old, isInAWatchedRelease: false),
+    // one event of one install is enough
+    UntrackedCandidate(week: week(1, events: 1, installs: 1), isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(week: week(2, events: 0, installs: 0), isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(week: week(3, events: 50, installs: 5), isJudgedByAWatchingDeploy: true),
+    UntrackedCandidate(week: week(4, events: 10, installs: 5), isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(week: week(5, events: 10, installs: 2), isJudgedByAWatchingDeploy: false),
+    UntrackedCandidate(week: week(6, events: 11, installs: 1), isJudgedByAWatchingDeploy: false),
   ]
-  #expect(ongoingToOpen(candidates, openOngoing: 0, now: now).map(\.group.rawValue) == [8, 1, 6])
-  #expect(ongoingToOpen(candidates, openOngoing: 2, now: now).map(\.group.rawValue) == [8])
-  #expect(ongoingToOpen(candidates, openOngoing: 3, now: now).isEmpty)
+  #expect(untrackedToOpen(candidates, openUntracked: 0).map(\.group.rawValue) == [6, 4, 5])
+  #expect(untrackedToOpen(candidates, openUntracked: 2).map(\.group.rawValue) == [6])
+  #expect(untrackedToOpen(candidates, openUntracked: 3).isEmpty)
+  #expect(
+    untrackedToOpen(Array(candidates.prefix(2)), openUntracked: 0).map(\.group.rawValue) == [1])
 }
 
 @Test func aRegressionMeetsTheNewestFindingOfItsSubject() {

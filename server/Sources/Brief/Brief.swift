@@ -58,7 +58,7 @@ public struct Brief: Equatable, Sendable {
 public enum Opening: Equatable, Sendable {
   /// A deploy's look: the deploy, and what that look compared.
   case look(DeployFacts, Evidence, Regression)
-  case ongoing(Ongoing)
+  case untracked(Untracked)
 }
 
 public struct DeployFacts: Equatable, Sendable {

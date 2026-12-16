@@ -64,7 +64,7 @@ public func afterDismissal(of dismissed: FindingEvidence, regression: Regression
     case .group:
       return .note
     }
-  case .ongoing:
+  case .untracked:
     return .note
   }
 }
@@ -121,7 +121,7 @@ public func judgeFix(
     case .group: isBack = groupEvents > 0
     case .crashRate: isBack = rose(after.crashed, expected: expected)
     }
-  case .ongoing:
+  case .untracked:
     isBack = groupEvents > 0
   }
   if isBack {

@@ -12,8 +12,8 @@ express is code, and comments hold only what code cannot express.
 After each release of an iOS or Android app, crashcart compares it with the
 releases before and opens a finding for whatever got worse: a new crash, a
 crash that came back, a higher error or crash rate. Once a day it also opens
-one for a crash that kept happening to installs all week and that no release
-introduced. An agent reads the finding, fixes the code and names the fix
+one, a few at a time, for a crash that no finding names yet, an older one
+included, so an app just connected gives an agent work from its first day. An agent reads the finding, fixes the code and names the fix
 commit. crashcart closes the finding only after a release brings that commit
 and the problem stays away. crashcart itself tells no one and has no page to
 open: it is built for an agent run each day that also calls the `attention`

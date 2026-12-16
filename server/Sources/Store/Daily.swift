@@ -7,10 +7,8 @@ public struct GroupWeek: Equatable, Sendable {
   public var group: GroupID
   public var events: Int
   public var installs: GroupInstalls
-  /// Its earliest counted minute.
-  public var firstMinute: Int64
-  /// It has events in a release whose deploy is still watching.
-  public var isInAWatchedRelease: Bool
+  /// It has events in a release whose deploy, no baseline, is still watching.
+  public var isJudgedByAWatchingDeploy: Bool
 }
 
 /// What one sweep deleted.
@@ -30,10 +28,9 @@ extension ReadTx {
       """
       SELECT groups.id, (SELECT SUM(count) FROM error_minutes WHERE group_id = groups.id
       AND minute BETWEEN \(fromMinute) AND \(toMinute)) AS events,
-      (SELECT MIN(minute) FROM error_minutes WHERE group_id = groups.id) AS first_minute,
       EXISTS (SELECT 1 FROM error_minutes JOIN deploys ON deploys.release_id = error_minutes.release_id
-      WHERE error_minutes.group_id = groups.id
-      AND json_extract(deploys.verification, '$.watching') IS NOT NULL) AS in_watched
+      WHERE error_minutes.group_id = groups.id AND deploys.previous_id IS NOT NULL
+      AND json_extract(deploys.verification, '$.watching') IS NOT NULL) AS judged
       FROM groups WHERE groups.project_id = \(project.rawValue) AND NOT EXISTS (SELECT 1 FROM findings
       WHERE findings.project_id = groups.project_id
       AND json_extract(findings.subject, '$.group.id') = groups.id)
@@ -47,16 +44,16 @@ extension ReadTx {
         installs: try groupInstalls(
           try row.raw("id"), fromHour: fromMinute.floorDivided(by: 60),
           toHour: toMinute.floorDivided(by: 60)),
-        firstMinute: try row["first_minute"], isInAWatchedRelease: try row["in_watched"])
+        isJudgedByAWatchingDeploy: try row["judged"])
     }
   }
 
-  /// The project's open ongoing findings.
-  public func openOngoingCount(project: ProjectID) throws -> Int {
+  /// The project's open untracked findings.
+  public func openUntrackedCount(project: ProjectID) throws -> Int {
     try db.value(
       """
       SELECT COUNT(*) FROM findings WHERE project_id = \(project.rawValue)
-      AND json_extract(subject, '$.group.rule') = 'ongoing'
+      AND json_extract(subject, '$.group.rule') = 'untracked'
       AND json_extract(state, '$.open') IS NOT NULL
       """) ?? 0
   }
