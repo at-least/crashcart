@@ -38,7 +38,8 @@ extension GroupEvent {
     self.init(
       id: try row.raw("id"), receivedAt: try row.raw("received_at"), version: try row["version"],
       build: try row["build"],
-      installID: try row["install_id"], bodyKept: try row["body_kept"])
+      installID: try row["install_id"], bodyKept: try row["body_kept"],
+      outcome: try row.raw("outcome"))
   }
 }
 
@@ -114,8 +115,9 @@ extension ReadTx {
     try db.rows(
       """
       SELECT reports.id, reports.received_at, releases.version, releases.build,
-      reports.install_id, reports.blob_key IS NOT NULL AS body_kept FROM reports
-      JOIN releases ON releases.id = reports.release_id WHERE reports.group_id = \(group.rawValue)
+      reports.install_id, reports.blob_key IS NOT NULL AS body_kept, groups.outcome FROM reports
+      JOIN releases ON releases.id = reports.release_id JOIN groups ON groups.id = reports.group_id
+      WHERE reports.group_id = \(group.rawValue)
       AND reports.received_at BETWEEN \(from.rawValue) AND \(to.rawValue)
       AND (\(beforeID?.rawValue) IS NULL OR reports.id < \(beforeID?.rawValue))
       ORDER BY reports.id DESC LIMIT \(limit)
@@ -133,7 +135,7 @@ extension ReadTx {
       """
       SELECT reports.id, reports.received_at, releases.version, releases.build,
       reports.install_id, reports.blob_key IS NOT NULL AS body_kept, reports.symbolication,
-      reports.launch FROM reports JOIN releases ON releases.id = reports.release_id
+      json_extract(reports.symbolication, '$.done._0.outcome') AS outcome, reports.launch FROM reports JOIN releases ON releases.id = reports.release_id
       WHERE reports.project_id = \(project.rawValue) AND reports.group_id IS NULL
       AND json_extract(reports.symbolication, '$.done._0.outcome') IN ('crash', 'hang', 'loggedError')
       AND json_extract(reports.launch, '$.counts')

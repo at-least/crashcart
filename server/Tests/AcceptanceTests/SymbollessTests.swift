@@ -209,10 +209,11 @@ struct UnsymbolicatedRows: Decodable {
     }
     var id: Int64
     var bodyKept: Bool
+    var outcome: String
     var lacked: [Lacked]
 
     enum CodingKeys: String, CodingKey {
-      case id, lacked
+      case id, outcome, lacked
       case bodyKept = "body_kept"
     }
   }
@@ -236,6 +237,7 @@ struct UnsymbolicatedRows: Decodable {
     #expect(listed.rows.map(\.id) == [6, 5, 4, 3])
     // a release's first three keep their bodies
     #expect(listed.rows.map(\.bodyKept) == [false, true, true, true])
+    #expect(listed.rows.map(\.outcome) == ["crash", "crash", "crash", "crash"])
     #expect(
       listed.rows.map(\.lacked)
         == Array(repeating: [.init(kind: "elf", debugID: libcrasher)], count: 4))

@@ -222,7 +222,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     return try ["k1", "k1", "k2"].map {
       try tx.insertReport(
         project: project, release: release, install: "i1", at: now, kind: .androidExit,
-        dedupeKey: $0, blobKey: "reports/\($0)", launch: launch)
+        dedupeKey: $0, loggedAt: nil, blobKey: "reports/\($0)", launch: launch)
     }
   }
   #expect(stored == [true, false, true])
@@ -273,7 +273,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     for key in ["k1", "k2"] {
       _ = try tx.insertReport(
         project: project, release: release, install: "i1", at: now, kind: .androidExit,
-        dedupeKey: key, blobKey: "reports/\(key)", launch: launch)
+        dedupeKey: key, loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
   }
   #expect(try await store.read { tx in try tx.nextDueReport(now: now) }?.blobKey == "reports/k1")
@@ -393,7 +393,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     for (key, of) in [("k1", release), ("k2", release), ("k3", release), ("k4", other)] {
       _ = try tx.insertReport(
         project: project, release: of, install: "i1", at: now, kind: .androidExit, dedupeKey: key,
-        blobKey: "reports/\(key)", launch: launch)
+        loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
     // k1 and k4 are read and keep their bodies; k2 is a kill, read and its body gone; k3 still waits
     for id: Int64 in [1, 2, 4] {
@@ -415,7 +415,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     for key in ["k1", "k2"] {
       _ = try tx.insertReport(
         project: project, release: release, install: "i1", at: now, kind: .androidExit,
-        dedupeKey: key, blobKey: "reports/\(key)", launch: launch)
+        dedupeKey: key, loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
     try tx.setSymbolication(.failed(failed), of: ReportID(rawValue: 1))
   }

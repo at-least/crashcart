@@ -202,14 +202,16 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
   }
   for (index, sample) in samples.enumerated() {
     out += index == 0 ? "" : "\n"
+    let logged = sample.loggedAt.map { "logged \(iso($0)) by its install's clock, " } ?? ""
     out +=
-      "### Report \(sample.report.rawValue), arrived \(iso(sample.receivedAt)), install "
+      "### Report \(sample.report.rawValue), \(logged)arrived \(iso(sample.receivedAt)), install "
       + "\(sample.installID.prefix(36))\n\n"
     out += "Its release, then each exception, innermost frame first:\n\n"
     out += fenced(sampleText(sample, frames: trim.frames))
     let lines = sample.lines.suffix(trim.lines)
     out +=
-      "\nIts install's last lines in the \(sampleLinesWindow / 60_000_000) minutes before it arrived:\n\n"
+      "\nIts install's last lines in the \(sampleLinesWindow / 60_000_000) minutes before "
+      + (sample.loggedAt == nil ? "it arrived" : "the app logged it") + ":\n\n"
     out +=
       lines.isEmpty
       ? "None.\n"

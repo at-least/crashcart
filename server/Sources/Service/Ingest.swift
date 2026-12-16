@@ -97,8 +97,8 @@ extension Service {
         guard
           try tx.insertReport(
             project: project, release: reportRelease, install: plan.installID, at: now,
-            kind: report.kind, dedupeKey: report.dedupeKey, blobKey: key.rawValue,
-            launch: launch)
+            kind: report.kind, dedupeKey: report.dedupeKey, loggedAt: report.loggedAt,
+            blobKey: key.rawValue, launch: launch)
         else {
           stored.duplicateReports += 1
           continue

@@ -38,9 +38,52 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
       #expect(groups.map(\.events) == [2])
       #expect(
         groups.map(\.untrustedTitle) == ["Shop/Checkout.swift pay(for:): order 41 failed"])
+      let group = try #require(groups.first?.id)
+      let events = try await ask(
+        server, token: token, ["events", "--project", "shop", "--group", String(group)]
+      ).rows
+      #expect(events.map(\.outcome) == ["loggedError", "loggedError"])
       let text = try await brief(server, token: token, "1")
       #expect(text.contains("at pay(for:) (Shop/Checkout.swift:12)"), "\(text)")
       #expect(try await sessions(server, token: token) == (8, 0))
+    }
+  }
+}
+
+/// An install logs an error 40 minutes before its batch arrives (sent once it was back online): the error's sample in
+/// its brief shows the lines the install wrote in the 10 minutes before it logged the error, by its own clock, which
+/// the 10 minutes before the batch arrived would leave out.
+@Test func aLoggedErrorsSampleShowsItsInstallsLinesBeforeItWasLogged() async throws {
+  try await withFolder { folder in
+    try await withServer(in: folder) { server in
+      let key = try await createProject(server, "shop")
+      try await launches(server, key: key, version: "1.0", count: 4)
+    }
+    try await withServer(in: folder, clockOffsetSeconds: hourSeconds) { server in
+      let key = try #require(try await keyOf(server))
+      try await launches(server, key: key, version: "2.0", count: 4)
+      let loggedAt = nowMilliseconds + hourSeconds * 1_000 - 40 * 60_000
+      try await sendRelease(
+        server, key: key, version: "2.0",
+        logs: [
+          log(loggedAt - 3 * 60_000, .info, "checkout opened"),
+          log(loggedAt, .error, "payment declined offline"),
+        ],
+        logged: [
+          API.LoggedError(
+            at: at(loggedAt), severity: .error, message: "payment declined offline",
+            site: .swift(
+              API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: 12)))
+        ],
+        install: UUID())
+      try await waitForTheWorker(server)
+    }
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
+      try await waitForJournal(server, #""msg":"serve: caught up""#)
+      let token = try await createToken(server, "daily-agent")
+      let text = try await brief(server, token: token, "1")
+      #expect(text.contains("before the app logged it"), "\(text)")
+      #expect(text.contains("info checkout opened"), "\(text)")
     }
   }
 }

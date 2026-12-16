@@ -47,7 +47,7 @@ func crash(_ message: String) -> Resolved {
 
 func sample(_ id: Int64, _ minutes: Int64) -> Sample {
   Sample(
-    report: ReportID(rawValue: id), receivedAt: time(minutes), release: release,
+    report: ReportID(rawValue: id), receivedAt: time(minutes), loggedAt: nil, release: release,
     installID: "0f8e2c1a-1111-4222-8333-944455556666", resolved: crash("cart \(id) is gone"),
     lines: [
       SampleLine(
@@ -281,7 +281,7 @@ let briefs: [(name: String, markdown: String)] = {
     ranOn: (0..<1_000).map { Share(dimension: "device_model", value: long, count: $0) },
     samples: (0..<3).map { index in
       Sample(
-        report: ReportID(rawValue: Int64(index)), receivedAt: at, release: name,
+        report: ReportID(rawValue: Int64(index)), receivedAt: at, loggedAt: nil, release: name,
         installID: "0f8e2c1a-1111-4222-8333-944455556666",
         resolved: Resolved(
           outcome: .crash, unreadTrace: nil,

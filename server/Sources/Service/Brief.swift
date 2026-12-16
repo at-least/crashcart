@@ -30,19 +30,19 @@ extension Service {
     for (report, rows) in facts.samples {
       brief.samples.append(
         Sample(
-          report: report.id, receivedAt: report.receivedAt,
+          report: report.id, receivedAt: report.receivedAt, loggedAt: report.loggedAt,
           release: ReleaseName(version: report.version, build: report.build),
           installID: report.installID, resolved: report.resolved,
-          lines: try linesBefore(report.receivedAt, in: rows)))
+          lines: try linesBefore(report.linesUntil, in: rows)))
     }
     return render(brief)
   }
 
-  /// The last `sampleLines` lines of `rows` in the `sampleLinesWindow` before `arrival`, oldest first.
-  private func linesBefore(_ arrival: Timestamp, in rows: [StoredLines]) throws(QueryRefusal)
+  /// The last `sampleLines` lines of `rows` in the `sampleLinesWindow` before `until`, oldest first.
+  private func linesBefore(_ until: Timestamp, in rows: [StoredLines]) throws(QueryRefusal)
     -> [SampleLine]
   {
-    let from = arrival.adding(-sampleLinesWindow)
+    let from = until.adding(-sampleLinesWindow)
     var lines: [SampleLine] = []
     for row in rows {
       let stored: [Line]
@@ -55,7 +55,7 @@ extension Service {
       }
       for line in stored {
         let at = Timestamp(clampingMilliseconds: line.atMilliseconds)
-        if at >= from, at <= arrival {
+        if at >= from, at <= until {
           lines.append(
             SampleLine(
               atMilliseconds: line.atMilliseconds, severity: line.severity.rawValue,
@@ -120,7 +120,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
           report,
           try tx.lines(
             project: finding.projectID, install: report.installID,
-            from: report.receivedAt.adding(-sampleLinesWindow), to: report.receivedAt)
+            from: report.linesUntil.adding(-sampleLinesWindow), to: report.linesUntil)
         ))
     }
     let namedBy = samples.flatMap { $0.0.resolved.exceptions }.flatMap(\.frames).compactMap {
@@ -200,4 +200,11 @@ func lacking(_ gaps: [Gap], among kept: [(id: ReportID, symbolication: Symbolica
     }
     return Lacking(file: file, reports: reports.prefix(maxLackingReports).map(\.id))
   }
+}
+
+extension BriefReport {
+  /// Where a sample's lines end: a logged error's own time, on the clock its install's lines were written by, as it may
+  /// arrive long after (sent from offline, or from a clock ahead of the server's); a platform's report's arrival, as a
+  /// later launch sends it.
+  var linesUntil: Timestamp { loggedAt ?? receivedAt }
 }

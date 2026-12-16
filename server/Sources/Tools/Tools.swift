@@ -110,8 +110,9 @@ public let tools: [Tool] = [
     summary:
       "A group's events in the window, or the project's unsymbolicated errors, newest first",
     details:
-      "Each is an event the event tool reads by its id; body_kept is false for one past the kept samples, "
-      + "which is still counted. Give group, or unsymbolicated for the errors that joined no group because "
+      "Each is an event the event tool reads by its id; outcome is its group's, as the groups tool says it, or "
+      + "what was read of an error that joined no group (crash, hang, loggedError); body_kept is false for one "
+      + "past the kept samples, which is still counted. Give group, or unsymbolicated for the errors that joined no group because "
       + "a symbol file of the app's own was missing when they were read: each then has lacked, those files "
       + "(the setup item's brief says how each gap is filled). Rows stop at \(maxEventRows), and about.cut "
       + "then says where.",

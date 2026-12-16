@@ -202,6 +202,7 @@ func send(
     ).rows
     #expect(events.map(\.id) == [5, 4, 3, 2, 1])
     #expect(events.map(\.bodyKept) == [false, false, true, true, true])
+    #expect(events.map(\.outcome) == Array(repeating: "crash", count: 5))
     try await waitForJournal(server, #""msg":"worker: symbolicated""#, count: 5)
     let bodies = try blobFiles(server).filter { $0.hasPrefix("reports/") }
     #expect(bodies.count == 3)

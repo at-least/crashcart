@@ -80,7 +80,8 @@ extension Routes {
         rows: answer.events.map {
           .init(
             id: $0.id.rawValue, atMs: $0.receivedAt.rawValue / 1_000, version: $0.version,
-            build: $0.build, installID: $0.installID, bodyKept: $0.bodyKept, lacked: nil)
+            build: $0.build, installID: $0.installID, bodyKept: $0.bodyKept,
+            outcome: $0.outcome.rawValue, lacked: nil)
         }))
   }
 
@@ -105,7 +106,7 @@ extension Routes {
           .init(
             id: row.event.id.rawValue, atMs: row.event.receivedAt.rawValue / 1_000,
             version: row.event.version, build: row.event.build, installID: row.event.installID,
-            bodyKept: row.event.bodyKept,
+            bodyKept: row.event.bodyKept, outcome: row.event.outcome.rawValue,
             lacked: row.lacked.map { .init(kind: $0.kind.rawValue, debugID: $0.id) })
         }))
   }
@@ -185,6 +186,9 @@ struct EventsJSON: Encodable {
     var build: String
     var installID: String
     var bodyKept: Bool
+    /// Its group's outcome, as the groups tool says it, or what was read of an error that joined no group: crash,
+    /// hang or loggedError.
+    var outcome: String
     /// The symbol files an unsymbolicated error's deciding frames lacked; left out of a group's event.
     var lacked: [Lacked]?
 
@@ -199,7 +203,7 @@ struct EventsJSON: Encodable {
     }
 
     enum CodingKeys: String, CodingKey {
-      case id, lacked
+      case id, outcome, lacked
       case version = "untrusted_version"
       case build = "untrusted_build"
       case atMs = "at_ms"

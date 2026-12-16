@@ -142,8 +142,9 @@ the switch, so version 1 is edited in place until then. Every command closes the
   `known([CommitSHA])` or `unknown(reason)` and `verification` is `watching(nextLookAt)` or `decided(Verdict,
   Evidence)`.
 - `batches(project_id, batch_id, received_at)`, primary key (project_id, batch_id): a batch is stored once.
-- `reports(id, project_id, release_id, install_id, received_at, kind, dedupe_key UNIQUE, blob_key NULL,
-  symbolication JSON, next_try_at NULL, group_id NULL, launch JSON)`. `launch` is what the launch that sent it said of where it ran
+- `reports(id, project_id, release_id, install_id, received_at, kind, dedupe_key UNIQUE, logged_at NULL, blob_key NULL,
+  symbolication JSON, next_try_at NULL, group_id NULL, launch JSON)`. `logged_at` is a logged error's own time, the
+  client's, which a brief's sample reads its install's lines back from (5.3); a platform's report has none. `launch` is what the launch that sent it said of where it ran
   (whether it counts, its OS version and device model, the app's binaries on iOS: those the report's own release
   recorded, else the sending launch's `platform.ios.appBinaries`), which grouping and the counts read beside the body. `kind` is `androidExit`, `metricKitDiagnostic` or `loggedError`. `dedupe_key` is (install,
   pid, timestamp) for an exit record, the payload's hash for a diagnostic, and (install, batch, its place in the
@@ -386,8 +387,10 @@ that a reader decoding the answer would print as the character).
   release, events by release), Related groups (others first seen in its first release), Earlier findings (of its
   group or the crash rate), Crashes by group (the deployed release's crash and hang groups: a logged error ends no
   session, and an app that logs many would push its crashes out of the list), What its events ran on, Samples (the group's
-  first read report and its two newest, each with its install's last 15 lines in the 10 minutes before the report
-  arrived: a report's own time is the client's, and only an exit record has one), Missing (the release step's gaps of
+  first read report and its two newest, each with its install's last 15 lines in the 10 minutes before the app logged
+  it, for a logged error, by the install's clock, which wrote its lines too, as an error logged offline arrives long
+  after; else in the 10 minutes before the report arrived, as a later launch sends a platform's report and only an exit
+  record has a time of the client's), Missing (the release step's gaps of
   the releases it names, and what was cut), Notes (the log), Next. The brief tool answers it as the body
   (`text/markdown`), which MCP hands the model and the CLI prints; its refusals keep the one error shape. Every text a
   client or an agent wrote (titles, messages, frames, versions, devices, debug ids, lines, notes, reasons) is cut
@@ -403,9 +406,9 @@ that a reader decoding the answer would print as the character).
   by `RECORD_BRIEFS=1` on BriefTests.
 - **Six queries** with typed, closed parameters: `projects`, `groups` (each with its `outcome`: `crash`, `hang` or
   `loggedError`), `timeline` (a group's events, or a project's
-  sessions and crashed sessions, by hour), `events` (a group's reports, newest first, each with whether its body is
-  kept; or with `--unsymbolicated` in place of `--group` the project's unsymbolicated errors, each with the files it
-  lacked as it was read, so whoever fills a gap finds their bodies), `deploys`, `logs` (`--install` reads one install's lines). A query exists only where the brief
+  sessions and crashed sessions, by hour), `events` (a group's reports, newest first, each with its group's `outcome`
+  and whether its body is kept; or with `--unsymbolicated` in place of `--group` the project's unsymbolicated errors,
+  each with the `outcome` read and the files it lacked as it was read, so whoever fills a gap finds their bodies), `deploys`, `logs` (`--install` reads one install's lines). A query exists only where the brief
   cannot know the window. `groups` and `timeline` count by whole minutes (installs by whole hours); `events` pages by
   `before_id`, `logs` by `from_ms` and `skip` (the lines at that time already shown). Every answer has an `about` envelope: `no_data` for empty (zeros read as a quiet hour), a
   refusal for a window past retention, where a partial window starts, and what cut an answer. A window is
@@ -1259,7 +1262,8 @@ What the server or an SDK needs is taken in this order:
     before the API is frozen, as a field added after it is refused. `Report.loggedError` in the schema; ingest's
     `loggedError` reports; a group's `outcome`; the Swift SDK's `log` with `#fileID`, `#function` and `#line`, the
     Kotlin SDK's with the caller's stack past its own; each sends a site once a launch. Depends on 17, 18, 20. Tests:
-    `anErrorTheAppLogsIsAGroupAndOpensNewError`, `aCrashRateBriefListsCrashesAlone`,
+    `anErrorTheAppLogsIsAGroupAndOpensNewError`, `aLoggedErrorsSampleShowsItsInstallsLinesBeforeItWasLogged`,
+    `aCrashRateBriefListsCrashesAlone`,
     `theDailyRuleOpensCrashesBeforeLoggedErrors`, `aLoggedErrorIsGroupedByItsSiteAloneAndEndsNoSession`,
     `aLoggedErrorsJVMSiteIsGroupedByItsRetracedFramesAndLacksItsMapping`, `aLoggedErrorsSiteIsPastTheKotlinSDKsFrames`,
     `aLoggedErrorIsAReportOfTheLaunchsReleaseWithItsSite`, `aLoggedErrorOfNoErrorsSeverityOrWithNoFrameIsRefused`,

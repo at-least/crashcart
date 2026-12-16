@@ -108,17 +108,18 @@ extension WriteTx {
       """)
   }
 
-  /// Stores a report waiting for the worker, or answers false when its dedupe key is stored already.
+  /// Stores a report waiting for the worker, or answers false when its dedupe key is stored already. `loggedAt` is a
+  /// logged error's own time, the client's.
   public func insertReport(
     project: ProjectID, release: ReleaseID, install: String, at now: Timestamp, kind: ReportKind,
-    dedupeKey: String, blobKey: String, launch: ReportLaunch
+    dedupeKey: String, loggedAt: Timestamp?, blobKey: String, launch: ReportLaunch
   ) throws -> Bool {
     try db.execute(
       """
       INSERT INTO reports (project_id, release_id, install_id, received_at, kind, dedupe_key,
-      blob_key, symbolication, launch)
+      logged_at, blob_key, symbolication, launch)
       VALUES (\(project.rawValue), \(release.rawValue), \(install), \(now.rawValue), \(kind.rawValue),
-      \(dedupeKey), \(blobKey), \(sql: waitingLiteral), \(try storedJSON(launch)))
+      \(dedupeKey), \(loggedAt?.rawValue), \(blobKey), \(sql: waitingLiteral), \(try storedJSON(launch)))
       ON CONFLICT (dedupe_key) DO NOTHING
       """) > 0
   }

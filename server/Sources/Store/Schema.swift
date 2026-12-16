@@ -92,6 +92,7 @@ let schema: [SQL] = [
     "received_at" INTEGER NOT NULL,
     "kind" TEXT NOT NULL,
     "dedupe_key" TEXT NOT NULL UNIQUE,
+    "logged_at" INTEGER,
     "blob_key" TEXT,
     "symbolication" JSONTEXT NOT NULL,
     "next_try_at" INTEGER,

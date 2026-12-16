@@ -53,6 +53,9 @@ public struct PlannedReport: Equatable, Sendable {
   public var dedupeKey: String
   /// The body to store: the exit record as the server keeps it, the diagnostic's payload as Apple wrote it.
   public var body: Data
+  /// A logged error's own time, the client's: its install's lines are read back from it. Nil for a platform's report,
+  /// which a later launch sends and whose lines are read back from its arrival.
+  public var loggedAt: Timestamp?
 }
 
 /// Why a batch is refused: answered 400, which tells the SDK to drop it. `parameter` is the field's path in the batch,
@@ -112,11 +115,12 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
       reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
     case .loggedError(let logged):
       let parameter = "reports[\(index)].loggedError"
+      let kept = try stored(logged, parameter: parameter)
       reports.append(
         PlannedReport(
           kind: .loggedError, release: release,
           dedupeKey: "logged:\(installID):\(batch.batchID.lowercased()):\(index)",
-          body: encoded(try stored(logged, parameter: parameter))))
+          body: encoded(kept), loggedAt: Timestamp(clampingMilliseconds: kept.atMilliseconds)))
     }
   }
   let ordered = lines.enumerated().sorted {
@@ -237,7 +241,7 @@ private func planExit(_ exit: AndroidExit, installID: String, launchRelease: Rel
   }
   return PlannedReport(
     kind: .androidExit, release: release,
-    dedupeKey: "exit:\(installID):\(exit.pid):\(exit.atMilliseconds)", body: body)
+    dedupeKey: "exit:\(installID):\(exit.pid):\(exit.atMilliseconds)", body: body, loggedAt: nil)
 }
 
 /// The fields of a MetricKit payload ingest reads: the app version and build its first diagnostic names.
@@ -278,5 +282,5 @@ private func planDiagnostic(_ payloadJSON: String, launchRelease: ReleaseName) -
   let digest = lowercaseHex(SHA256.hash(data: body))
   return PlannedReport(
     kind: .metricKitDiagnostic, release: named ?? launchRelease, dedupeKey: "diagnostic:\(digest)",
-    body: body)
+    body: body, loggedAt: nil)
 }

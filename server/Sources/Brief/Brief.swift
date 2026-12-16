@@ -170,6 +170,9 @@ public struct Share: Equatable, Sendable {
 public struct Sample: Equatable, Sendable {
   public var report: ReportID
   public var receivedAt: Timestamp
+  /// A logged error's own time, by its install's clock, which its lines end at; nil for a platform's report, whose
+  /// lines end at its arrival.
+  public var loggedAt: Timestamp?
   public var release: ReleaseName
   public var installID: String
   public var resolved: Resolved
@@ -177,11 +180,12 @@ public struct Sample: Equatable, Sendable {
   public var lines: [SampleLine]
 
   public init(
-    report: ReportID, receivedAt: Timestamp, release: ReleaseName, installID: String,
-    resolved: Resolved, lines: [SampleLine]
+    report: ReportID, receivedAt: Timestamp, loggedAt: Timestamp?, release: ReleaseName,
+    installID: String, resolved: Resolved, lines: [SampleLine]
   ) {
     self.report = report
     self.receivedAt = receivedAt
+    self.loggedAt = loggedAt
     self.release = release
     self.installID = installID
     self.resolved = resolved

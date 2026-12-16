@@ -32,6 +32,8 @@ public struct BriefGroupFacts: Sendable {
 public struct BriefReport: Equatable, Sendable {
   public var id: ReportID
   public var receivedAt: Timestamp
+  /// A logged error's own time, the client's; nil for a platform's report.
+  public var loggedAt: Timestamp?
   public var version: String
   public var build: String
   public var installID: String
@@ -194,8 +196,8 @@ extension ReadTx {
   /// The group's first read report and its newest `newest`, oldest first.
   public func sampleReports(of group: GroupID, newest: Int) throws -> [BriefReport] {
     let read: SQL = """
-      SELECT reports.id, reports.received_at, releases.version, releases.build, reports.install_id,
-      reports.symbolication FROM reports JOIN releases ON releases.id = reports.release_id
+      SELECT reports.id, reports.received_at, reports.logged_at, releases.version, releases.build,
+      reports.install_id, reports.symbolication FROM reports JOIN releases ON releases.id = reports.release_id
       WHERE reports.group_id = \(group.rawValue) AND json_extract(reports.symbolication, '$.done') IS NOT NULL
       """
     let rows =
@@ -211,7 +213,8 @@ extension ReadTx {
       seen.append(id)
       reports.append(
         BriefReport(
-          id: id, receivedAt: try row.raw("received_at"), version: try row["version"],
+          id: id, receivedAt: try row.raw("received_at"), loggedAt: try row.rawIfAny("logged_at"),
+          version: try row["version"],
           build: try row["build"],
           installID: try row["install_id"], resolved: resolved))
     }

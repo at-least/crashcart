@@ -96,10 +96,12 @@ public struct GroupEvent: Equatable, Sendable {
   public var build: String
   public var installID: String
   public var bodyKept: Bool
+  /// Its group's outcome, or what the worker read of an error that joined no group: crash, hang or loggedError.
+  public var outcome: Outcome
 
   public init(
     id: ReportID, receivedAt: Timestamp, version: String, build: String, installID: String,
-    bodyKept: Bool
+    bodyKept: Bool, outcome: Outcome
   ) {
     self.id = id
     self.receivedAt = receivedAt
@@ -107,6 +109,7 @@ public struct GroupEvent: Equatable, Sendable {
     self.build = build
     self.installID = installID
     self.bodyKept = bodyKept
+    self.outcome = outcome
   }
 }
 
