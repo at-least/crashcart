@@ -215,8 +215,8 @@ window's rows, never the table's.
   `at` is the instance's time, which a window reads; `received_at` its arrival, which the sweep reads; `weight` 0 for a
   line sent only as a problem's context (`context_of`, the report or operation it came with), which counts nothing.
 - `operations(id, service_id, release_id, instance, trace_id, span_id, parent_span_id NULL, name, started_at,
-  duration_us, outcome, reason NULL, attributes JSON, weight, is_root)`, indexed by (service_id, name, started_at)
-  and (trace_id): a sampled operation, and every failed one or one past its budget, with weight 0 for an operation
+  duration_us, outcome, reason NULL, attributes JSON, weight, is_root, UNIQUE(trace_id, span_id))`, indexed by
+  (service_id, name, started_at) and (trace_id): a sampled operation, and every failed one or one past its budget, with weight 0 for an operation
   sent only as a problem's context.
 - Counts, written in the transaction that stores what they count, each holding what came (`Sampled`) beside its
   weights' sum (`Estimated`): `session_minutes(service, release, minute, sessions, crashed)`, `error_minutes(group,
@@ -282,8 +282,10 @@ launch's before, which the SDK keeps on disk whether or not it sends them), and 
 0): they are there for the agent who reads the problem. A site's logged error and an operation's failure are each
 sent once a launch, the first with how many times it came in the launch, as an app that fails in a loop would send
 thousands. The settings come from crashcart in every answer (`settings`: the rate, the threshold, each operation's
-time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day; an install that has
-none yet sends its problems alone, so a large app taking the SDK cannot flood crashcart before it has answered once.
+time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app) or
+was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
+so every install, sampled or not, tells crashcart once of each release it runs; an install that has no settings yet
+sends its problems alone, so a large app taking the SDK cannot flood crashcart before it has answered once.
 
 Every batch goes to `POST /v1/SendRecords`, and the settings come from `POST /v1/GetSettings`, both with the ingest
 key as `Authorization: Bearer`, answered 200 and the batch's `batchID` with the settings, or a status and the error
@@ -316,12 +318,13 @@ a version or a build does: no dSYM could be found for its frames.
   missing or null key refused unless its field is `T?`, numbers, times) is OneRPC's and is tested in OneRPC on every
   shape it writes: no test here holds it, and no coder of it is written here.
 - **The batch.** `batchID` and the launch's `installID` are lowercase UUIDs; `launch` holds `version` and `build`,
-  `environment`, `osVersion`, `deviceModel`, `sampled` with the `rate` it was decided at, and `platform`, which is
+  `environment`, `osVersion`, `deviceModel`, `sampled` with the `rate` it was decided at, the `threshold` its logged
+  errors were sent at, and `platform`, which is
   `ios` or `android` with what that platform's builds alone have, and which names the service; `records` is the
   batch's lines, operations and reports, each report an `androidExit`, a `metricKitDiagnostic` or a `loggedError`.
   Ingest (`Ingest.plan`) refuses with 400 a batch whose ids are no UUIDs, an empty `version` or `build` (no release is
   named ""), a rate outside (0, 1], an exit record's `traceBase64` that is no base64 or a number of its past Android's
-  32 bits, a logged error under the threshold the batch's launch was answered or whose JVM site holds no frame, a trace
+  32 bits, a logged error under the batch's own `threshold` or whose JVM site holds no frame, a trace
   or span id of the wrong length, each naming its field's path; it skips a line of a severity it does not know,
   counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key
   it does not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a
@@ -353,7 +356,7 @@ a version or a build does: no dSYM could be found for its frames.
   lines) send none.
 - **An operation** is `name`, `traceID`, `spanID`, `parentSpanID?`, `start`, `durationMs`, `outcome`, `reason?`,
   `attributes` and `count`; an app's operation is a root, as no request reaches an app. Its name is the app's own
-  words, at most 128 bytes, as is an attribute's key; a value at most 1,024.
+  words, at most 128 bytes, as is an attribute's key; a value at most 1,024 (both a guess, measured on no app).
 - `platform.android.r8MapID` is left out for a build R8 did not process.
 - A time is OneRPC's, `Date` in Swift and `Instant` in Kotlin, the milliseconds since the epoch on the wire (`at`).
   A time outside the years OneRPC takes is its 400, which names the field in `source` too, so the SDK drops the batch.
@@ -448,14 +451,14 @@ the fields marks which of them are a client's (`untrusted`).
   or the network's. Each tool's description is one or two sentences, as every session holds them all.
 - **`status`**, the first call of a session: for each project and service, its newest deploy against the one before
   (the verdict, the exposure, the crash rate of an app, the error and failure rates, the three operations whose rate
-  or p95 moved most), the open findings by rule, and the server's own status: what no finding holds, so no agent has
+  or p95 moved most, three being a guess, measured on no app), the open findings by rule, and the server's own status: what no finding holds, so no agent has
   it as work, decided from values by `standingStatus` (the `Findings` target) and each worded once: `reportsWaiting`
   (reports waiting over 10 minutes, `backlogStaleAfter`), `reportsFailed` (reports whose read failed), `unsymbolicated`
   (a service's unsymbolicated errors of the last week, with the files they lacked, 6.5), `noSignal` (nothing ever
   arrived for a service), `staleSignal` (nothing for 24 hours, `signalStaleAfter`), `noDeploy` (a service sends, and no
   release of it became a deploy), `unsettledFix` (a fix no deploy settled, 6.5), `setupGap` (a release step's gaps, by
   the setup item's id) and `rowsPastBudget` (a service that stored more rows a day than `rowsPerDayBudget`, with the
-  rate that would have kept it under). At most about 2 KiB (`maxStatusBytes`); a project past it is one line naming
+  rate that would have kept it under). At most about 2 KiB (`maxStatusBytes`, a guess, measured on no app); a project past it is one line naming
   `status --project`.
 - **Work**: `findings [--all] [--cursor <id>]` begins with the same status lines and lists what an agent can start
   now: open findings, and each project's setup item while it has a gap; one line a finding (id, project, service,
@@ -484,7 +487,7 @@ the fields marks which of them are a client's (`untrusted`).
   the file are unsymbolicated (6.2): they open no finding, and their release's deploy neither passes nor verifies a fix (6.4),
   which `status` says with their count and the files.
 - **The brief** is a `Brief` value (the `Brief` decision target) built from values and rendered to Markdown, at most
-  8 KiB (`maxBriefBytes`), the same bytes for the same data (no time relative to now, no locale). Its sections:
+  8 KiB (`maxBriefBytes`, a guess, measured on no app: the 64 KiB before it was most of a session's reading), the same bytes for the same data (no time relative to now, no locale). Its sections:
   Verdict (the look's or the daily pass's numbers, estimated, with what came beside them), Suspect commits (the
   deploy's range), Subject (a group's title, first release and events by release; an operation's count, failure rate
   and p50 and p95 by release, and its most frequent failure reasons), Earlier findings (of its subject), Crashes by
@@ -500,7 +503,7 @@ the fields marks which of them are a client's (`untrusted`).
   client or an agent wrote (titles, messages, frames, versions, devices, debug ids, lines, attributes, notes, reasons) is cut
   by bytes and stands only inside a fence marked `untrusted`, its backticks made apostrophes and every
   acting character a question mark (above), so a quote is no longer than its cut, and it can close no fence and
-  write no heading or instruction of the brief's; a list past 5 rows shows 5, the newest. To fit, the rendering keeps fewer samples,
+  write no heading or instruction of the brief's; a list past 5 rows shows 5, the newest (5 is a guess, measured on no app). To fit, the rendering keeps fewer samples,
   frames, lines and notes in steps down to a floor every list and text of which is cut by count and bytes, and Missing
   says what was cut. `brief --id setup-<slug>` lists the setup item's gaps with their steps (the words `Setup`'s
   `Gap.step` holds for `status` too) and, under a missing symbol file, the ids of the newest 3 reports
@@ -512,8 +515,9 @@ the fields marks which of them are a client's (`untrusted`).
   `--group`, its newest event ids and its count by hour), `operations` (a service's operations by name: count, failure
   rate, over-budget rate, p50 and p95 by release; with `--name`, by hour, and its failure reasons), `trace` (one trace
   id's operations as a tree and its lines, across the app and the servers, in time order), `logs` (a service's lines
-  in a window of at most 24 hours, `maxLogsWindow`, filtered by a minimum severity, an instance, an attribute's value
-  (`--attr key=value`) or a text the message holds, 50 lines a page by default, `maxLogsPage` 200, paging by the time
+  in a window of at most 24 hours (`maxLogsWindow`), filtered by a minimum severity, an instance, an attribute's value
+  (`--attr key=value`) or a text the message holds, 50 lines a page by default and at most 200 (`maxLogsPage`; the
+  window, the page and its bound are each a guess, measured on no app), paging by the time
   of the last and how many at that time were shown), and `event --id` (a report's body beside its resolved frames, cut
   to fit, saying it was cut). A query exists only where the brief cannot know the window. Counts are by whole minutes
   (installs by whole hours), each an estimate with what came beside it. Every answer's head line says `no data` for
@@ -560,20 +564,24 @@ read, which an exporter does not send again; 429 and 503 with `Retry-After`, whi
 - **A span** is an operation: its name, its status (`ERROR` failed, with its message as the reason; else ok), its
   duration, attributes, trace, span and parent. A span whose parent is in no record of the project's services is a
   root, whose count is the server's exposure.
-- **Sampling.** The server's processor (below) decides each trace's sampling at its local root, following a sampled
-  flag the request's `traceparent` brought (an app's, so a sampled install's request is sampled on every server it
-  reaches) and else by the trace id's first 8 bytes, as a fraction, under its rate (`CRASHCART_SAMPLE_RATE`), the same
-  test on every server, so a trace is sampled on all of them or none. Each record carries `crashcart.sampled` and
-  `crashcart.rate` as attributes. Ingest keeps a sampled record whose trace id is also under the service's rate in
-  crashcart, when that is the lower, weighing it by that rate: so the rate can be lowered without a deploy, and the
-  dropped part is the same traces on every service. A record that is a problem, or a problem's context, is kept
-  whatever the rates. A record without `crashcart.rate` (an exporter without the processor) is taken as sampled at
-  rate 1, then sampled by crashcart's rate as above.
+- **Sampling.** The server's processor (below) decides each trace's sampling at its local root. A trace an app began
+  comes with the app's decision: the `traceparent`'s sampled flag, and the app's rate in its `tracestate` (OTel's
+  `ot=th:` threshold, which an app's SDK writes), so a sampled install's request is sampled on every server it reaches
+  and a flag of 0 sends its problems alone there too. Any other trace is decided by the trace id's first 8 bytes, as a
+  fraction, under the server's rate (`CRASHCART_SAMPLE_RATE`), the same test on every server, so a trace is sampled on
+  all of them or none, and its `tracestate` carries that rate on to the next. Each record carries
+  `crashcart.sampled` and `crashcart.rate`, the rate that decided. Ingest then keeps a sampled record only when its
+  trace id is also under the service's rate in crashcart (1 unless `service set` lowered it), so the rate can be
+  lowered without a deploy and the dropped part is the same traces on every service: a record its own server decided
+  is weighed by the lower of the two rates, as the two tests are of one hash, and one an app decided by the product
+  of the app's rate and crashcart's, as an install's hash and a trace's are independent. A record that is a problem,
+  or a problem's context, is kept whatever the rates. A record without `crashcart.rate` (an exporter without the
+  processor) is taken as sampled at rate 1, then sampled by crashcart's rate as above.
 - **The processor** is a Swift package of this repository's, `CrashcartOTel`, that a server installs in front of
   swift-otel's exporters: it holds a local root's spans and the lines written in them until that root ends, then
   sends all of them when they hold a problem (a failed span, one past its budget, a line at or above the threshold)
   and else by the sampling, so a problem's request comes whole and a sampled one too. A trace held past
-  `maxHeldTrace` (60 s, or 1,000 records) is decided on what it holds and the rest follows that decision. A line
+  `maxHeldTrace` (60 s, or 1,000 records; a guess, measured on no app) is decided on what it holds and the rest follows that decision. A line
   written in no span is sent when it is a problem, with the service's last `contextLines` lines before it, and else by
   the rate on its own hash. Without the processor, a problem inside a trace the exporter's own sampler dropped is
   never sent, which `status` cannot see: the processor is what makes problems always sent.
@@ -650,9 +658,9 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   of a second is logged.
 - A report's release is the one it names (an exit record's planted release, a diagnostic's own version and build),
   and the launch's when it names none.
-- A production batch adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
+- A production batch or settings call adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
   app's release a deploy at that moment, registered or not, whether those installs are sampled or not: every install
-  sends its launch's release with its first record. Three, because the developer's own device and the first testers
+  names each release it runs once, in `GetSettings` (5.1), which writes nothing past a release's third install. Three, because the developer's own device and the first testers
   run a build before it is out; the number is a guess, measured on no app. A server's release is a deploy at its first
   production record: a deploy step replaces the release on every instance within minutes, and no tester runs it first.
 - Only `production` counts toward deploys, sessions and rules. A record of any other environment, `debug` or a word
@@ -740,7 +748,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - The worker's transaction for one report sets its symbolication, its group, the counts, the debug ids of the app's
   own its frames named (a gap where no symbol file answers one), and whether its body is kept. The counts' minute and
   hour are the report's arrival, never the worker's clock, as a restart's pass runs late.
-- A session is crashed in the minute its report arrives, of the release the report names (an exit record's planted
+- A sampled install's session is crashed in the minute its report arrives (an install not sampled sends no session
+  to crash, 5.1), of the release the report names (an exit record's planted
   release, a diagnostic's own version and build; a diagnostic's times name no time zone): on Android an exit record that
   is a crash, an ANR, or a kill for memory or resources of a process the user could see (`importance`); on iOS a crash
   diagnostic. A crash is reported by the next launch, so the crashed count trails the sessions by a launch. A logged
@@ -754,19 +763,23 @@ deploys a release, is a count row, never capped, swept with the rest at 30 days;
 installs.
 
 - **The rate** is a service's, set by `service set` (5.5): 1 for a new service, every install or trace sampled, until
-  its rows pass `rowsPerDayBudget` (1,000,000 rows a day, a guess, measured on no service: some hundreds of MB of
+  its rows pass `rowsPerDayBudget` (1,000,000 rows a day, a guess, measured on no app: some hundreds of MB of
   SQLite a day), when `status` says so with the rate that would have kept it under. Nothing lowers it by itself: a rate
   that moves on its own would make the window before and the window after differ in what came, and a test's power with
   it. An app's settings reach an install within a day (5.1); a server's rate in crashcart is applied at ingest at
   once, and its processor's in its environment at its next deploy.
-- **A judgement reads estimates and is tested on what came.** A rate is its weights' sum over its exposure's; `rose`
-  and `fell` (6.4) take the counts that came with the expectation scaled to the same sampled exposure, so a low rate
-  makes a test slower to see a change, never a false one. A problem is always sent, so a group's events and an
-  operation's failures are whole counts at any rate; what sampling thins is the exposure they are over and the
-  operations that did not fail. The cost, stated: a change that leaves no problem (an operation slower but within its
-  budget, a feature used less) shows only in sampled records, so at a low rate it is seen later or not at all.
+- **A judgement reads estimates and is tested on what came.** Each rule names the population of its count and of its
+  exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
+  the estimated sessions or roots (`error_rate`, a logged error's fix): sampling adds the noise of an estimate to the
+  exposure alone, and a rate changed between the windows biases neither. `crash_rate` reads the sampled installs'
+  sessions and their crashes, and `failure_rate`, `duration` and `volume` the sampled operations, each a population of
+  its own sampled at one rate within a window: `rose` and `fell` (6.4) take the counts that came with the expectation
+  scaled to the window's sampled exposure, so a lower rate makes a test slower to see a change, never a false one,
+  and a rate changed between the windows changes the power of the test, never its expectation. The cost, stated: a
+  change that leaves no problem (an operation slower but within its budget, a feature used less) shows only in
+  sampled records, so at a low rate it is seen later or not at all.
 - **A problem is kept with its context.** A problem's report or operation is kept by the rule below, and with it the
-  lines that led to it (an app's ring of `contextLines`, 50 lines, a guess; on a server its whole trace); past the
+  lines that led to it (an app's ring of `contextLines`, 50 lines, a guess, measured on no app; on a server its whole trace); past the
   rule it is counted, and its body, its context and its rows are not stored.
 - Every report has a row and is counted. Its body is kept for a group's first 3 reports in each release
   (`KeepFirstPerRelease`: new_error and the brief's first sample read them) and 2 an hour, the first ones counted
@@ -800,7 +813,7 @@ installs.
   empty database every existing error would read as new, with the first release's commits as suspects. Its errors
   are found by the daily pass instead (`untracked`, 6.5), which its watching holds back from no subject, and fix
   matching starts at the second deploy.
-- An app's verification first looks an hour after its deploy (at the deploy its release has three sessions), then
+- An app's verification first looks an hour after its deploy (at the deploy its release has three installs), then
   hourly, and decides
   when the release has `sessionsToDecide` sampled sessions and every report of its window after is read (a waiting or failed
   report's crash is not yet counted, and a verdict without it would pass a release that crashed), or at
@@ -811,9 +824,9 @@ installs.
   decide later; waiting dilutes the early bias, since a crash ends a session at once and a healthy one ends when the
   user leaves. The window before is as long as the window after, over the service's other releases. A halted rollout
   ends inconclusive at the deadline unless a rule found a regression. No data is `inconclusive`, never `pass`.
-- A server's verification looks hourly too, and decides at `ServerWindow` (24 hours, a guess: one day's cycle of its
+- A server's verification looks hourly too, and decides at `ServerWindow` (24 hours, a guess, measured on no app: one day's cycle of its
   traffic) after its deploy, when every report of its window is read; its exposure is its sampled root operations,
-  with `MinRoots` (1,000, a guess) of them on each side for a pass. A server's next deploy ends a window still
+  with `MinRoots` (1,000, a guess, measured on no app) of them on each side for a pass. A server's next deploy ends a window still
   watching, decided on what it holds.
 - A look counts whole minutes: the window after runs from the deploy's minute to the look's, or to the deadline's for
   a look a stopped server made late, so no look reads further back than one at the deadline; the window before is as
@@ -843,8 +856,7 @@ installs.
   registered; a release never deployed has no range.
 - `rose(count, expected)`: count ≥ 5, count ≥ 2 × expected, and the Poisson tail P(X ≥ count | expected) < 0.001.
   `fell(count, expected)`: expected ≥ 20, count ≤ expected / 2, and P(X ≤ count | expected) < 0.001 (20 and a half are
-  guesses, measured on no service). `count` is what came and `expected` is scaled to the same sampled exposure, so
-  both sides of a test have the same sampling.
+  guesses, measured on no app). `count` and `expected` are of one population, the rule's (6.3).
 - The rules, each opening a finding at a look, never at ingest: new_error and error_returned at the first look that
   sees them (above), the rates at the verdict (a rate opened on its first event would carry a count of 1, and a fix is
   judged against the window's counts). A group's rules read a logged error's group as a crash's:
@@ -868,9 +880,10 @@ installs.
   - `failure_rate`: an operation's failures `rose` over `(failed_before + 1) / count_before × count_after`, its
     sampled operations on each side, read as the failures of the sampled ones, so both sides are one population; an
     operation past its budget is a failure of this rule too.
-  - `duration`: an operation's p95, from its `durations` histogram, is past 1.5 times its p95 before (a guess), with at
-    least 200 sampled operations on each side (a guess): fewer read a percentile from a handful.
-  - `volume`: an operation's sampled count per sampled exposure `fell` from the window before: a feature that stopped
+  - `duration`: an operation's p95, from its `durations` histogram, is past 1.5 times its p95 before, with at
+    least 200 sampled operations on each side (both a guess, measured on no app): fewer read a percentile from a handful.
+  - `volume`: an operation's sampled count `fell` from what the window before predicts: per sampled session for an
+    app; for a server, whose roots are its exposure, per hour, scaled by the two windows' rates. A feature that stopped
     being reached is as broken as one that fails, and leaves no problem to send.
 - Evidence is a Codable value, with the rate a finding was opened at (its count over its exposure); its sentences are
   rendered when read.
@@ -887,7 +900,7 @@ installs.
   - A rate-like subject (a logged error's group, `error_rate`, `crash_rate`, `failure_rate`) is verified when its rate
     falls under a fifth of the rate the finding was opened at, or under the rate before the regression where that is
     the higher (a rise from a level the service always had is fixed when it is back at that level), over enough
-    exposure that the opened rate would predict at least 25 events (a guess: a fall to a fifth is then 5 expected); a
+    exposure that the opened rate would predict at least 25 events (a guess, measured on no app: a fall to a fifth is then 5 expected); a
     count above that bound over that exposure is a recurrence, as the rate did not fall. `duration` is verified when
     the p95 is no longer past 1.5 times the p95 before the regression, `volume` when the count no longer `fell` from
     it, each on the rule's own minimum.
@@ -1000,7 +1013,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    `ProcessInfo.processInfo.environment` and `getenv`/`setenv` in any other source file.
 7. **Text parsed back as data.** Rows hold Codable facts; words are rendered only at the edge (brief, a tool's answer, CLI). The only stored text is what a person, an agent or a client wrote. Held by a gate test listing every
    TEXT column against an allow-list of such text.
-8. **One report counted twice.** `batches` and `reports.dedupe_key` are unique, and counts are written in the
+8. **One report counted twice.** `batches`, `reports.dedupe_key` and an operation's trace and span are unique, and counts are written in the
    transaction that inserts what they count, so a conflict means already counted. Held by the schema and acceptance
    tests.
 9. **State shared between tasks** (the rate limiter, the old format's refusal count). Each is an `actor`
@@ -1226,7 +1239,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 ## 10. Build order
 
-Each stage is gated (`gate test`) and committed alone. A
+Stages 1 to 21 are built; 22 to 28 are not. Each stage is gated (`gate test`) and committed alone. A
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
