@@ -58,7 +58,6 @@ public struct PlannedReport: Equatable, Sendable {
 /// as its JSON names it (`logs[3].at`).
 public enum IngestRefusal: Error, Equatable, Sendable {
   case notAUUID(parameter: String, value: String)
-  case noTime(parameter: String)
   /// A time past what the server counts in (Int64 microseconds). OneRPC refuses one in a body before it, so only a
   /// batch made in Swift meets it.
   case timeOutOfRange(parameter: String, date: Date)
@@ -139,10 +138,7 @@ private func lowercaseUUID(_ text: String, parameter: String) throws(IngestRefus
 }
 
 /// A time as the milliseconds since the epoch the server counts in.
-private func milliseconds(_ date: Date?, parameter: String) throws(IngestRefusal) -> Int64 {
-  guard let date else {
-    throw .noTime(parameter: parameter)
-  }
+private func milliseconds(_ date: Date, parameter: String) throws(IngestRefusal) -> Int64 {
   guard let milliseconds = Int64(exactly: (date.timeIntervalSince1970 * 1000).rounded()),
     Timestamp(exactMilliseconds: milliseconds) != nil
   else {

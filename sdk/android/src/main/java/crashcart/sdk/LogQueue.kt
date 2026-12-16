@@ -319,5 +319,5 @@ internal data class ExitKey(val pid: Long, val atMs: Long) {
     }
 }
 
-/** The record's time; a record Android always stamps, so none is the epoch. */
-internal fun atMsOf(exit: AndroidExit): Long = exit.at?.toEpochMilliseconds() ?: 0L
+/** The record's time, in milliseconds since the epoch. */
+internal fun atMsOf(exit: AndroidExit): Long = exit.at.toEpochMilliseconds()

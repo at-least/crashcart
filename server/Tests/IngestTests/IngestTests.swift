@@ -225,7 +225,7 @@ extension API.SendBatch.Input {
   #expect(planned.unreadable == 1)
 }
 
-@Test func aTimeLeftOutOrPastInt64MicrosecondsIsRefused() throws {
+@Test func aTimePastInt64MicrosecondsIsRefused() throws {
   var batch = iosBatch()
   // near the last millisecond Int64 microseconds hold (9_223_372_036_854_775), and under 2^53, where a Date's Double
   // still holds each millisecond
@@ -241,11 +241,6 @@ extension API.SendBatch.Input {
   batch.logs[1].at = farthest
   #expect(throws: IngestRefusal.timeOutOfRange(parameter: "logs[1].at", date: farthest)) {
     try plan(batch)
-  }
-  var android = androidBatch()
-  try android.changeExit(1) { $0.at = nil }
-  #expect(throws: IngestRefusal.noTime(parameter: "reports[1].androidExit.at")) {
-    try plan(android)
   }
 }
 

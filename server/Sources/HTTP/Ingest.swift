@@ -188,9 +188,6 @@ extension APIError {
     switch refusal {
     case .notAUUID(let parameter, let value):
       self = .parameter(.invalid, parameter, "\(parameter) is \(value), not a UUID")
-    case .noTime(let parameter):
-      self = .parameter(
-        .required, parameter, "\(parameter) is required: the milliseconds since the epoch")
     case .timeOutOfRange(let parameter, let date):
       self = .parameter(
         .invalid, parameter,

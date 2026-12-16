@@ -148,8 +148,17 @@ import Testing
     let record = String(decoding: try makeBatch(exits: [exit]), as: UTF8.self)
     let fraction = record.replacing(#""rssKB":4242"#, with: #""rssKB":4242.5"#)
     #expect(fraction != record)
+    let taken = nowMilliseconds
+    exit.at = at(taken)
+    let untimed = try [makeBatch(logs: [log(taken, .info, "x")]), makeBatch(exits: [exit])].map {
+      let body = String(decoding: $0, as: UTF8.self)
+      let without = body.replacing(#""at":\#(taken),"#, with: "")
+      #expect(without != body)
+      return without
+    }
     for (body, parameter) in [
       ("{}", "batchID"), ("{", nil), ("[]", nil), ("null", nil), (fraction, nil),
+      (untimed[0], "logs[0].at"), (untimed[1], "reports[0].androidExit.at"),
     ] as [(String, String?)] {
       let response = try await sendBatch(server, key: key, Data(body.utf8))
       #expect(response.status == 400, "\(body)")

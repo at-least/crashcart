@@ -372,7 +372,7 @@ internal data class Launch(
 /** A line the app logged through the SDK. */
 @Serializable
 internal data class Log(
-    @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant? = null,
+    @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant,
     @SerialName("severity") public val severity: LogSeverity,
     @SerialName("message") public val message: String,
 )
@@ -388,7 +388,7 @@ internal data class AndroidExit(
     @SerialName("importance") @Serializable(with = OneRPCLongSerializer::class) public val importance: Long,
     @SerialName("pssKB") @Serializable(with = OneRPCLongSerializer::class) public val pssKB: Long,
     @SerialName("rssKB") @Serializable(with = OneRPCLongSerializer::class) public val rssKB: Long,
-    @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant? = null,
+    @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant,
     @SerialName("description") public val description: String? = null,
     @SerialName("processName") public val processName: String,
     @SerialName("pid") @Serializable(with = OneRPCLongSerializer::class) public val pid: Long,

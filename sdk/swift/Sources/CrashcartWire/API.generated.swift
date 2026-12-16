@@ -86,12 +86,12 @@ public enum API: Sendable {
 
   /// A line the app logged through the SDK.
   public struct Log: Codable, Hashable, Sendable {
-    public var at: Foundation.Date?
+    public var at: Foundation.Date
     public var severity: LogSeverity
     public var message: String
 
     public init(
-      at: Foundation.Date? = nil,
+      at: Foundation.Date,
       severity: LogSeverity,
       message: String
     ) {
@@ -117,7 +117,7 @@ public enum API: Sendable {
     public var importance: Int
     public var pssKB: Int64
     public var rssKB: Int64
-    public var at: Foundation.Date?
+    public var at: Foundation.Date
     public var description: String?
     public var processName: String
     public var pid: Int
@@ -133,7 +133,7 @@ public enum API: Sendable {
       importance: Int,
       pssKB: Int64,
       rssKB: Int64,
-      at: Foundation.Date? = nil,
+      at: Foundation.Date,
       description: String? = nil,
       processName: String,
       pid: Int,
@@ -375,14 +375,14 @@ public typealias OneRPCErrorBody = API.ErrorBody
 extension API.Log {
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
-    self.at = try c.timeIfPresent(forKey: .at)
+    self.at = try c.time(forKey: .at)
     self.severity = try c.decode(API.LogSeverity.self, forKey: .severity)
     self.message = try c.decode(String.self, forKey: .message)
   }
 
   public func encode(to encoder: any Encoder) throws {
     var c = encoder.container(keyedBy: CodingKeys.self)
-    try c.encodeIfPresent(time: self.at, forKey: .at)
+    try c.encode(time: self.at, forKey: .at)
     try c.encode(self.severity, forKey: .severity)
     try c.encode(self.message, forKey: .message)
   }
@@ -398,7 +398,7 @@ extension API.AndroidExit {
     self.importance = try c.decode(Int.self, forKey: .importance)
     self.pssKB = try c.decode(Int64.self, forKey: .pssKB)
     self.rssKB = try c.decode(Int64.self, forKey: .rssKB)
-    self.at = try c.timeIfPresent(forKey: .at)
+    self.at = try c.time(forKey: .at)
     self.description = try c.decodeIfPresent(String.self, forKey: .description)
     self.processName = try c.decode(String.self, forKey: .processName)
     self.pid = try c.decode(Int.self, forKey: .pid)
@@ -415,7 +415,7 @@ extension API.AndroidExit {
     try c.encode(self.importance, forKey: .importance)
     try c.encode(self.pssKB, forKey: .pssKB)
     try c.encode(self.rssKB, forKey: .rssKB)
-    try c.encodeIfPresent(time: self.at, forKey: .at)
+    try c.encode(time: self.at, forKey: .at)
     try c.encodeIfPresent(self.description, forKey: .description)
     try c.encode(self.processName, forKey: .processName)
     try c.encode(self.pid, forKey: .pid)

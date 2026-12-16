@@ -63,7 +63,7 @@ enum Environment: String {
 
 /// A line the app logged through the SDK.
 struct Log {
-  var at: Date?
+  var at: Date
   var severity: LogSeverity
   var message: String
 }
@@ -88,7 +88,7 @@ struct AndroidExit {
   var importance: Int
   var pssKB: Int64
   var rssKB: Int64
-  var at: Date?
+  var at: Date
   var description: String?
   var processName: String
   var pid: Int

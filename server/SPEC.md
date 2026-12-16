@@ -242,7 +242,7 @@ a version or a build does: no dSYM could be found for its frames.
   fields), `environment`, `osVersion`, `deviceModel`, and `platform`, which is `ios` or `android` with what that
   platform's builds alone have; `logs` is the lines, and `reports` what the platform kept of a process's end or a hang,
   each an `androidExit` or a `metricKitDiagnostic`. Ingest (`Ingest.plan`) refuses with 400 a batch whose ids are no
-  UUIDs, an empty `version` or `build` (no release is named ""), a time left out, an exit record's `traceBase64` that
+  UUIDs, an empty `version` or `build` (no release is named ""), an exit record's `traceBase64` that
   is no base64 or a number of its past Android's 32 bits, each naming its field's path; it skips a line of a severity
   it does not know, counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key it does
   not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a refusal. A
@@ -263,7 +263,7 @@ a version or a build does: no dSYM could be found for its frames.
   … for top-activity` a few milliseconds after `has died`, with no `Force finishing activity` between), so an app
   that crashes there is at times counted two sessions and two crashes for one tap, which is what its user saw.
 - `platform.android.r8MapID` is left out for a build R8 did not process.
-- A time is OneRPC's, `Date?` in Swift and `Instant?` in Kotlin, the milliseconds since the epoch on the wire (`at`).
+- A time is OneRPC's, `Date` in Swift and `Instant` in Kotlin, the milliseconds since the epoch on the wire (`at`).
   A time outside the years OneRPC takes is its 400, which names the field in `source` too, so the SDK drops the batch.
   `Timestamp` (Int64 microseconds) holds every time inside them.
 - `payloadJSON` keeps MetricKit's bytes exactly as Apple wrote them; the server decodes only the fields it reads. A

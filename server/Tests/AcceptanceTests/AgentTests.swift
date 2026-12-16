@@ -58,7 +58,7 @@ func newErrors(
       // the lines' times are the client's, which writes them as the server's clock reaches 2.0
       let shifted = lines.map { line in
         var shifted = line
-        shifted.at = line.at?.addingTimeInterval(TimeInterval(hourSeconds))
+        shifted.at = line.at.addingTimeInterval(TimeInterval(hourSeconds))
         return shifted
       }
       try await sendRelease(
