@@ -109,7 +109,9 @@ import Testing
   let queue = LogQueue(dir: dir)
   _ = try queue.open(launch: launch("2.1"))
   try queue.sealStart()
-  #expect(try queue.seal(API.MetricKitDiagnostic(payloadJSON: #"{"crashDiagnostics":[]}"#)))
+  #expect(
+    try queue.seal(
+      .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: #"{"crashDiagnostics":[]}"#))))
   for lines in [["oldest 1", "oldest 2"], ["old"], ["new"]] {
     for message in lines {
       _ = try queue.append(line(message))
@@ -140,7 +142,9 @@ import Testing
   let queue = LogQueue(dir: try temporaryDirectory(), cap: 4096)
   _ = try queue.open(launch: launch("2.1"))
   #expect(
-    try !queue.seal(API.MetricKitDiagnostic(payloadJSON: String(repeating: "x", count: 5000))))
+    try !queue.seal(
+      .metricKitDiagnostic(
+        API.MetricKitDiagnostic(payloadJSON: String(repeating: "x", count: 5000)))))
   _ = try queue.append(line(String(repeating: "y", count: 5000)))
   #expect(try queue.seal() == 1)
   #expect(try queue.batches() == [])
