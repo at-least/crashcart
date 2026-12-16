@@ -991,7 +991,7 @@ Each was met in the Go server this one replaces or in the Swift ports; the mecha
   Bot API and systemd's notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `CrashcartWire` (to build batches)
   and, on macOS, `CrashcartSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
   through them. Every process of a test's folder reads the test's own clock (`ServerClock`), which stands still until the test moves it, so no test rests on
-  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
+  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
   committed.
 - **Unit tests** of the decision targets take values and no database. `Store` tests write a SQLite file of their own.

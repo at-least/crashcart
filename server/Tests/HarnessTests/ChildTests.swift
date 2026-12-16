@@ -66,6 +66,32 @@ import Testing
   #expect(refused.end == .exited(2))
 }
 
+/// A test past the slots waits for one: with every test's servers started at once a small machine answers none in time.
+@Test func aTestPastTheSlotsWaitsUntilOneIsGivenBack() async throws {
+  let slots = TestSlots(count: 2)
+  await slots.take()
+  await slots.take()
+  let hasTaken = Mutex(false)
+  let third = Task {
+    await slots.take()
+    hasTaken.withLock { $0 = true }
+  }
+  while await slots.waitingCount == 0 && !hasTaken.withLock({ $0 }) {
+    await Task.yield()
+  }
+  #expect(!hasTaken.withLock { $0 })
+  await slots.giveBack()
+  await third.value
+  #expect(await slots.waitingCount == 0)
+}
+
+@Test func aFolderAskedForInsideAnotherIsRefusedRatherThanWaitedFor() async throws {
+  try await withFolder { _ in
+    let refusal = await #expect(throws: HarnessError.self) { try await withFolder { _ in } }
+    #expect(refusal?.description.contains("inside another's body") == true)
+  }
+}
+
 @Test func aMachineLockIsHeldByOneTakerAtATime() async throws {
   let name = "harness-test-\(UUID().uuidString)"
   let path = "/tmp/crashcart-\(name).lock"

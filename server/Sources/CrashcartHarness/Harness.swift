@@ -134,8 +134,27 @@ public func withServer<T>(_ body: (Server) async throws -> T) async throws -> T 
   try await withFolder { folder in try await withServer(in: folder, body) }
 }
 
-/// Runs `body` with a new folder of the test's own, deleted when it returns or throws.
+/// Runs `body` with a new folder of the test's own, deleted when it returns or throws, once one of `testSlots` is free.
+/// It refuses a `withFolder` inside another, which could wait for a slot that only its caller gives back.
 public func withFolder<T>(_ body: (URL) async throws -> T) async throws -> T {
+  guard !isHoldingASlot else {
+    throw HarnessError(
+      description:
+        "withFolder, or withServer without a folder, was called inside another's body: give the inner one a folder made "
+        + "in the outer's")
+  }
+  await testSlots.take()
+  do {
+    let result = try await $isHoldingASlot.withValue(true) { try await withFolderNow(body) }
+    await testSlots.giveBack()
+    return result
+  } catch {
+    await testSlots.giveBack()
+    throw error
+  }
+}
+
+private func withFolderNow<T>(_ body: (URL) async throws -> T) async throws -> T {
   let folder = FileManager.default.temporaryDirectory.appending(
     path: "crashcart-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
