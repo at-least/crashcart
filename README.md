@@ -57,7 +57,8 @@ OneGate's command (github.com/at-least/OneGate, whose README installs it), which
 builds and runs this repository's Gate/. It needs:
 
 - For the server's gate: Swift 6 and swift-format (on Linux, swift.org's
-  6.4.3 toolchain, installed by swiftly, has both); its first
+  6.4.3 toolchain, installed by swiftly, has both), and on Linux zlib's
+  headers (Debian's zlib1g-dev), which the build links; its first
   build fetches the server's packages, so it needs the network.
 - For the end-to-end test of the Android SDK, part of the server's gate on
   Linux: Java, the Android SDK (with its command-line tools) and NDK at
