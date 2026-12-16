@@ -1,0 +1,110 @@
+https://github.com/at-least/crashcart/actions/runs/49899295557
+-- Linux
+Linux, Swift 6.4.3: testdata-scripts server kotlin-sdk swift-sdk; left to macOS: server/tests-on-macos swift-sdk
+it passed
+-- macOS
+server: tests-on-macos failed after 886s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-211333-A038.txt
+-- its last lines
+is made, as this machine of GitHub's keeps none: its first minutes are slow, the tests' touches with them
+simulator: xcrun simctl bootstatus 4FE3A5AA-0F30-4FE7-9CBB-7FAAAB36FEC1 -b has run for 30s and is waited for, at most 600s
+simulator: made onegate-crashcart-crashcart-B1F3439A, iPhone 17 Pro on iOS 27.2 (4FE3A5AA-0F30-4FE7-9CBB-7FAAAB36FEC1), on after 111s
+simulator: deleted onegate-crashcart-crashcart-B1F3439A
+server: tests-on-macos failed after 886s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-211333-A038.txt
+(963 of the 973 lines printed are left out, 0 of them marked as a failure's)
+✔ Test aTestsClockThatWouldGoBackIsRefused() passed after 157.766 seconds.
+✔ Test aLineOfAnUnknownSeverityIsLeftOut() passed after 158.186 seconds.
+✔ Test theTestLeversSetAreAWarningAtStart() passed after 158.344 seconds.
+✔ Test answersAndRowIdsAreTheSameInTwoProcesses() passed after 158.446 seconds.
+✔ Test aReportWhoseBodyIsGoneIsRaw() passed after 159.112 seconds.
+✔ Test aRateDismissedAgainHoldsAtTheRateItReopenedAt() passed after 159.761 seconds.
+✔ Test serveGoesOnWhenItsJournalsReaderIsGone() passed after 248.647 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 314.918 seconds.
+✔ Test run with 403 tests in 0 suiteswarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+ passed after 314.927 seconds.
+swift test ended with exit status 0 and a run failed: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 149, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 19, GroupingTests 16, HarnessTests 9, IngestTests 19, JournalTests 3, KeepTests 3, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 31, SwiftDemangleT
+ReaderFuzz: 970 inputs, seed 1797455645: none aborted, hung or grew past its bounds
+server: fuzz passed (52s)
+kotlin-sdk: not run here, as it is left to Linux
+Building for debugging...
+[Pre-planning 1 / 95]
+[Planning deferred tasks]
+[23 / 42] CrashcartSDK
+[25 / 42]
+[26 / 43] CrashcartWire
+[30 / 80]
+[32 / 80]
+[35 / 80]
+[36 / 80]
+[38 / 80]
+[43 / 80]
+[45 / 80]
+[48 / 80]
+[49 / 80]
+[50 / 80]
+[52 / 80]
+[54 / 80]
+[57 / 80]
+[58 / 80]
+[59 / 80]
+[60 / 80]
+[63 / 80] CrashcartWire
+[70 / 81]
+[70 / 81] CrashcartSDK
+[72 / 90]
+[73 / 90]
+[75 / 90]
+[78 / 90] CrashcartSDK
+[79 / 90] CrashcartSDK
+[85 / 90] CrashcartWire
+[87 / 90] CrashcartSDK
+Build complete! (26.11 sec)
+swift-sdk: root-build passed (29s)
+Building for debugging...
+[Provisioning 1 / 8]
+[Pre-planning 1 / 211]
+[Planning deferred tasks]
+[42 / 84]
+[43 / 85] CrashcartWire
+[47 / 122]
+[50 / 122]
+[52 / 122]
+[55 / 122]
+[58 / 122]
+[60 / 122]
+[62 / 122]
+[65 / 122]
+[66 / 122]
+[67 / 122]
+[69 / 122]
+[71 / 122]
+[74 / 122]
+[75 / 122]
+[76 / 122]
+[77 / 122]
+[80 / 122] CrashcartWire
+[87 / 123]
+[89 / 125] CrashcartWireServer
+[89 / 125]
+[96 / 126] CrashcartSDK
+[98 / 135]
+[99 / 135]
+[101 / 135]
+[103 / 135] CrashcartSDK
+[104 / 135] CrashcartSDK
+[105 / 135] CrashcartWire
+[113 / 135] CrashcartSDKTests-product
+[114 / 135] CrashcartSDK-product
+[119 / 135] CrashcartSDK
+[125 / 136] CrashcartSDKTests-product
+[126 / 142]
+[131 / 142] CrashcartSDKTests-product
+[132 / 142] CrashcartSDKTests-product
+[136 / 142] CrashcartSDKTests-product
+[138 / 142] CrashcartSDKTests-product
+[139 / 142] CrashcartSDKTests-product
+[140 / 142] CrashcartSDKTests-product
+Build complete! (27.19 sec)
+swift-sdk: build passed (44s)
+swift-sdk: unit passed (7s)
+swift-sdk: passed root-build build unit
+gate: failed at server/tests-on-macos
