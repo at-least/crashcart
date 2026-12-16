@@ -1,0 +1,120 @@
+https://github.com/at-least/crashcart/actions/runs/49780811011
+-- Linux
+Linux, Swift 6.4.3: testdata-scripts server kotlin-sdk swift-sdk; left to macOS: server/tests-on-macos swift-sdk
+it passed
+-- macOS
+server: tests-on-macos failed after 1097s: all it printed: /Users/runner/.cache/onegate/failures/crashcart-2026-12-16-113040-A17A.txt
+-- its last lines
+yCanPass() failed after 313.673 seconds with 1 issue.
+✘ Test aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass() recorded an issue at UnsymbolicatedTests.swift:178:3: Expectation failed: second.verification.reason == "unsymbolicated"
+↳ second.verification.reason == "unsymbolicated" → false
+↳   second.verification.reason → "tooFewBefore"
+↳     some → "tooFewBefore"
+↳     some → "unsymbolicated"
+✘ Test aDeployWithAnUnsymbolicatedCrashInItsWindowCannotPass() failed after 318.455 seconds with 1 issue.
+fItsOwn() passed after 319.250 seconds.
+✔ Test aNewCrashAfterAVerdictIsFoundAtTheNextRoundsFirstLook() passed after 319.816 seconds.
+✔ Test aDismissedRateReopensOnlyAboveItsRate() passed after 320.859 seconds.
+✔ Test aNewerReleaseEndsNoRound() passed after 320.681 seconds.
+✔ Test aRoundWaitsForAReportOfTheTimeSinceTheLastVerdict() passed after 321.122 seconds.
+✔ Test aRateDismissedAgainHoldsAtTheRateItReopenedAt() passed after 324.062 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 518.187 seconds.
+✘ Test run with 431 tests in 0 suites failed after 519.122 seconds with 19 issues.
+Note: Some test targets reported failures:
+  - crashcart-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 180, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 19, GroupingTests 13, HarnessTests 5, IngestTests 17, JournalTests 3, KeepTests 3, ReportsTests 11, RetraceTests 11, SetupTests 4, StoreTests 32, SwiftDemangleTests 19, Symbolic
+the tests started and not ended: aRateThatRisesAgainAfterItsFixIsAFindingOfItsOwn()
+ReaderFuzz: 1152 inputs, seed 1797420660: none aborted, hung or grew past its bounds
+server: fuzz passed (44s)
+kotlin-sdk: not run here, as it is left to Linux
+Building for debugging...
+[Constructing description]
+[Planning 3 / 95]
+[Planning deferred tasks]
+[17 / 42] CrashcartWire
+[25 / 42]
+[26 / 43] CrashcartWire
+[30 / 80]
+[33 / 80]
+[35 / 80]
+[36 / 80]
+[38 / 80]
+[41 / 80]
+[43 / 80]
+[44 / 80]
+[45 / 80]
+[48 / 80]
+[49 / 80]
+[50 / 80]
+[51 / 80]
+[52 / 80]
+[54 / 80]
+[57 / 80]
+[58 / 80]
+[59 / 80]
+[60 / 80]
+[63 / 80] CrashcartWire
+[65 / 80] CrashcartWire
+[70 / 81]
+[72 / 90]
+[73 / 90]
+[75 / 90]
+[78 / 90] CrashcartSDK
+[81 / 90] CrashcartSDK
+[85 / 90] CrashcartWire
+[88 / 90] CrashcartWire
+Build complete! (26.61 sec)
+swift-sdk: root-build passed (29s)
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 211]
+[Planning deferred tasks]
+[19 / 84] CrashcartWire-product
+[42 / 84]
+[43 / 85] CrashcartWire
+[47 / 122]
+[50 / 122]
+[53 / 122]
+[55 / 122]
+[60 / 122]
+[61 / 122]
+[62 / 122]
+[65 / 122]
+[66 / 122]
+[68 / 122]
+[69 / 122]
+[71 / 122]
+[74 / 122]
+[75 / 122]
+[76 / 122]
+[77 / 122]
+[80 / 122] CrashcartWire
+[87 / 123]
+[88 / 124]
+[90 / 126] CrashcartWireServer
+[91 / 126] CrashcartWireServer
+[93 / 135] CrashcartWireServer
+[98 / 135] CrashcartWireServer
+[99 / 135] CrashcartWireServer-product
+[101 / 135]
+[101 / 135] CrashcartWireServer-product
+[102 / 135] CrashcartWireServer-product
+[103 / 135] CrashcartWireServer
+[106 / 135] CrashcartSDK
+[114 / 135]
+[119 / 135] CrashcartSDK
+[125 / 136]
+[125 / 136] CrashcartSDKTests-product
+[126 / 142]
+[127 / 142]
+[131 / 142] CrashcartSDKTests-product
+[132 / 142] CrashcartSDKTests-product
+[136 / 142] CrashcartSDKTests-product
+[138 / 142] CrashcartSDKTests-product
+[139 / 142] CrashcartSDKTests-product
+[141 / 142] CrashcartSDKTests-product
+Build complete! (31.71 sec)
+swift-sdk: build passed (46s)
+swift-sdk: unit passed (10s)
+swift-sdk: passed root-build build unit
+gate: failed at server/tests-on-macos
