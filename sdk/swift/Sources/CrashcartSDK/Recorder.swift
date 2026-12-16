@@ -61,13 +61,14 @@ final class Recorder: Sendable {
   }
 
   /// Appends the line; an `error` or a `fatal` the launch logs for the first time at `site` is also sealed as a
-  /// logged error of its own, so a loop that logs one error a hundred times sends one report.
-  func log(_ severity: Crashcart.Severity, _ message: String, site: API.SwiftSite) {
+  /// logged error of its own, so a loop that logs one error a hundred times sends one report. The SDK's own lines
+  /// have no site, nil, and send none.
+  func log(_ severity: Crashcart.Severity, _ message: String, site: API.SwiftSite?) {
     let at = now()
     queue.async {
       self.run {
         try $0.append(severity, message, at: at)
-        guard severity == .error || severity == .fatal,
+        guard let site, severity == .error || severity == .fatal,
           $0.reportedSites.insert(site).inserted
         else { return }
         let logged = API.LoggedError(

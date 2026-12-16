@@ -143,7 +143,7 @@ public enum Crashcart: Sendable {
     } else {
       recorder.start()
       if replaced {
-        recorder.log(.warn, "crashcart.install status=unreadable_id action=new_install")
+        recorder.log(.warn, "crashcart.install status=unreadable_id action=new_install", site: nil)
       }
     }
     return recorder
