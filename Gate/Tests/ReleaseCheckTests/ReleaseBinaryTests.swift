@@ -20,11 +20,11 @@ import Testing
   #expect(throws: Refused.self) { try libraries(inLdd: "\tlibcurl.so.4 => not found") }
 }
 
-@Test func aJournalsErrorLineIsRefusedButTheUnansweredGetMe() throws {
-  let getMe = #"{"level":"error","msg":"telegram: getMe failed"}"# + "\n"
-  try refuseErrors(inJournal: getMe + #"{"level":"info","msg":"sweep"}"# + "\n")
+@Test func aJournalsErrorLineIsRefused() throws {
+  try refuseErrors(
+    inJournal: #"{"level":"warning","msg":"x"}"# + "\n" + #"{"level":"info","msg":"sweep"}"# + "\n")
   #expect(throws: Refused.self) {
-    try refuseErrors(inJournal: getMe + #"{"level":"error","msg":"worker: failed"}"# + "\n")
+    try refuseErrors(inJournal: #"{"level":"error","msg":"worker: failed"}"# + "\n")
   }
   #expect(throws: Refused.self) { try refuseErrors(inJournal: "Fatal error: x\n") }
 }

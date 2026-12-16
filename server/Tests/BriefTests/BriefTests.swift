@@ -183,20 +183,6 @@ let briefs: [(name: String, markdown: String)] = {
                 .fixed(
                   commit: CommitSHA(rawValue: "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9"),
                   declaredAt: time(90), by: agent))),
-            LoggedEntry(
-              at: time(120), author: "crashcart",
-              entry: .told(
-                .staleFix,
-                unsettled: [
-                  UnsettledFix(deploy: DeployID(rawValue: 8), round: 1, why: .tooFewSessions(60))
-                ])),
-            LoggedEntry(
-              at: time(130), author: "crashcart",
-              entry: .untold(
-                .staleFix,
-                unsettled: [
-                  UnsettledFix(deploy: DeployID(rawValue: 9), round: 2, why: .decidedBefore)
-                ])),
           ],
           unsettledFix: [
             UnsettledFix(deploy: DeployID(rawValue: 8), round: 1, why: .tooFewSessions(60)),

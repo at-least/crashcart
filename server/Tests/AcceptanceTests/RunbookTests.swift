@@ -12,7 +12,7 @@ private func runbookQueries() throws -> [String] {
 
 /// RUNBOOK.md's queries are what an operator runs on the box when something is wrong: each runs here with the
 /// sqlite3 CLI on a database the server made (two deploys, a finding fixed and gone stale, an unsymbolicated crash,
-/// a symbol file, a notification), so a query naming a table or column the schema no longer has fails here.
+/// a symbol file), so a query naming a table or column the schema no longer has fails here.
 @Test func theRunbooksQueriesRunOnADatabaseTheServerMade() async throws {
   guard try outcome(["sqlite3", "-version"]).end == .exited(0) else {
     throw HarnessError(
@@ -38,19 +38,10 @@ private func runbookQueries() throws -> [String] {
         try await step(server)
       }
     }
-    try await withFakeTelegram { telegram in
-      try await withServer(
-        in: folder, clockOffsetSeconds: 2 * hourSeconds + 8 * daySeconds,
-        telegram: telegram.settings(chats: [42])
-      ) { server in
-        try await waitForTheStartPasses(server)
-        _ = try await waitForMessages(telegram, 1)
-      }
-    }
 
     let queries = try runbookQueries()
-    // the key's INSERT, the deploy check's read and the fifteen of Diagnosis
-    #expect(queries.count == 17)
+    // the key's INSERT, the deploy check's read and the fourteen of Diagnosis
+    #expect(queries.count == 16)
     // those that answer no row here: no deploy check was sent, no report waits or failed, and an INSERT prints none
     let emptyHere = [
       "dec0de00-0000-4000-8000-000000000001", "next_try_at IS NOT NULL", "INSERT INTO",

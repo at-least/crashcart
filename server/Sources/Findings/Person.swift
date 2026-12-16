@@ -14,41 +14,24 @@ public struct PersonFacts: Equatable, Sendable {
   public var escalation: Escalation?
   /// The deploys whose releases registered the commit of its fix, by id.
   public var fixDeploys: [FixDeploy]
-  /// What the log says of each reason a person was told of, or was not (an `untold` entry), oldest first.
-  public var logged: [LoggedReason]
 
   public init(
-    state: FindingState, openSince: Timestamp, escalation: Escalation?, fixDeploys: [FixDeploy],
-    logged: [LoggedReason]
+    state: FindingState, openSince: Timestamp, escalation: Escalation?, fixDeploys: [FixDeploy]
   ) {
     self.state = state
     self.openSince = openSince
     self.escalation = escalation
     self.fixDeploys = fixDeploys
-    self.logged = logged
   }
 }
 
-/// The finding's log says at `at` that a person was told of `reason`, or, where `isTold` is false, was not.
-public struct LoggedReason: Equatable, Sendable {
-  public var reason: PersonReason
-  public var isTold: Bool
-  public var at: Timestamp
-
-  public init(_ reason: PersonReason, isTold: Bool, at: Timestamp) {
-    self.reason = reason
-    self.isTold = isTold
-    self.at = at
-  }
-}
-
-/// A reason a person is asked about a finding now, and when its occasion began: a person is told once an occasion.
+/// A reason a person is asked about a finding now, and when its occasion began.
 public struct StandingReason: Equatable, Sendable {
   public var reason: PersonReason
   public var since: Timestamp
 }
 
-/// The one list of reasons the attention tool and Telegram read: an escalation of an open or fixed finding; an open finding no
+/// The reasons the attention tool names a finding for: an escalation of an open or fixed finding; an open finding no
 /// agent took within `agentWait`; a fix no deploy settled within `fixStaleAfter`, while none that could still watches.
 public func standingReasons(_ facts: PersonFacts, now: Timestamp) -> [StandingReason] {
   var reasons: [StandingReason] = []
@@ -96,30 +79,4 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
     }
     return UnsettledFix(deploy: held.deploy, round: evidence.round.number, why: why)
   }
-}
-
-/// What a person was told of a standing reason since its occasion began.
-public enum Telling: Equatable, Sendable {
-  /// Nothing, and the log does not say so yet: the reason is due.
-  case due
-  /// Nothing, as the log says with an `untold` entry.
-  case leftUntold
-  /// Told in a message of its own.
-  case alone
-  /// Told after it was left untold, in the one message that counts the findings left so.
-  case counted
-}
-
-/// What the finding's log says a person was told of `standing`. A reason left untold is told later in no other way than
-/// the count, so an untold entry before the told one says which message told it.
-public func telling(of standing: StandingReason, _ facts: PersonFacts) -> Telling {
-  let logged = facts.logged.filter { $0.reason == standing.reason && $0.at >= standing.since }
-  guard let last = logged.last else { return .due }
-  guard last.isTold else { return .leftUntold }
-  return logged.contains { !$0.isTold } ? .counted : .alone
-}
-
-/// The standing reasons of which a person was told as `wanted` says.
-public func reasons(_ wanted: Telling, _ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
-  standingReasons(facts, now: now).filter { telling(of: $0, facts) == wanted }.map(\.reason)
 }

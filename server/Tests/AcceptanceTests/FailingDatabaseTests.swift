@@ -67,7 +67,6 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       }
       #expect(causes.count == 1, "\(causes)")
       try await waitForJournal(server, #""msg":"verify: stopped""#)
-      try await waitForJournal(server, #""msg":"person: stopped""#)
       // a failure of the server's is found by its level, whatever its msg
       let failures = try server.journal().filter {
         $0.contains("failingByLever") && !$0.contains(#""level":"error""#)

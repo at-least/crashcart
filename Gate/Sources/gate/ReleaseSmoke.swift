@@ -7,11 +7,9 @@ import ReleaseCheck
 /// of debian/packages.txt (what the box installs, RUNBOOK.md Install step 1), needs a glibc symbol newer than Debian
 /// 13's, or says another version than scripts/release-version.sh; then makes its database with `init` on an empty directory and starts it there as the
 /// unit does (umask 027, the settings of crashcart.env), creates a project, sends RUNBOOK.md's deploy-check batch and
-/// one to /v1/batches, reads /health, asks the attention tool, and stops it with SIGTERM. Telegram's API is an address
-/// where nothing listens: the run tells no one, and its one getMe that gets no answer is the journal's one error line
-/// let stand. serve starts without Telegram's settings too, but that getMe is the one request this binary sends in the
-/// run (curl sends the others): without it the release build's HTTP client would run nowhere before the box, and nothing
-/// would show that this binary serves when Telegram does not answer. With `inDebian` the binary runs alone in a bare
+/// one to /v1/batches, reads /health, asks the attention tool through the binary's own CLI, and stops it with SIGTERM.
+/// curl sends every other request: the CLI's is the one that runs the release build's HTTP client before the box, and
+/// the journal holds no error line. With `inDebian` the binary runs alone in a bare
 /// debian:trixie container holding only the run section's packages, as an account without rights; that needs Docker and
 /// Debian's mirror.
 func releaseSmoke(inDebian: Bool) throws {
@@ -145,8 +143,7 @@ private struct Journal {
 
 private func smoke(_ box: Box, version: String, journal: Journal, errors: String) throws {
   let settings =
-    "DATABASE_PATH=\(box.data)/crashcart.db PUBLIC_URL=https://crashcart.example LISTEN_ADDR=\(box.listen) "
-    + "TELEGRAM_BOT_TOKEN=1:release-smoke TELEGRAM_CHAT_IDS=1 TELEGRAM_API_URL=http://127.0.0.1:9"
+    "DATABASE_PATH=\(box.data)/crashcart.db PUBLIC_URL=https://crashcart.example LISTEN_ADDR=\(box.listen)"
   let said = try answer(box.words("\(box.program) version"))
   guard said == "crashcart \(version)" else {
     throw Refused("`crashcart version` says '\(said)', not 'crashcart \(version)'")
@@ -192,7 +189,6 @@ private func tail(_ path: String) -> String {
 private func askEverything(
   _ box: Box, settings: String, version: String, journal: Journal, errors: String
 ) throws {
-  // serve waits about 10 s for the answer to its getMe, which no one gives here, before it listens
   guard let listening = try journal.line(upTo: 20, where: { $0.msg == "serve: listening" }),
     let port = listening.port
   else {
@@ -221,8 +217,14 @@ private func askEverything(
   guard let secret = token.firstMatch(of: /token release-smoke \(agent\): (\S+)/)?.1 else {
     throw Refused("token create printed no token")
   }
-  try expect(
-    200, "the attention tool", of: url + "/api/v1/attention", key: String(secret), body: nil)
+  // the server's own port, as the box's shell reaches it
+  let asked = try attempt(
+    box.words(
+      "CRASHCART_URL=http://127.0.0.1:\(port) CRASHCART_TOKEN=\(secret) \(box.program) attention"))
+  guard asked.end == .exited(0), asked.text.contains(#""needs":"#) else {
+    throw Refused(
+      "crashcart attention, the binary's own HTTP client, answered \(asked.end): \(asked.text)")
+  }
   let stored = try journal.line(upTo: 5) { $0.msg == "ingest: stored" && $0.reports == 1 }
   guard stored != nil else {
     throw Refused("the journal has no ingest: stored line with the batch's report")

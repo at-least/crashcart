@@ -187,47 +187,6 @@ extension Settings {
     return (String(host), port)
   }
 
-  /// Telegram, which reaches a person who asked nothing, or nil where neither its token nor its chats are given:
-  /// serve then runs with it off. One without the other, or a value that cannot be read, is refused, so a mistake is
-  /// never taken for off.
-  func telegramIfSet() throws -> Telegram? {
-    // the token is in the URL: plain http only to this machine, where the tests' fake answers
-    guard let api = URL(string: telegramAPI),
-      api.scheme == "https"
-        || (api.scheme == "http" && api.host == "127.0.0.1")
-    else {
-      throw Mistake(
-        words: "TELEGRAM_API_URL is \(telegramAPI), not an https URL (http only to 127.0.0.1)")
-    }
-    switch (telegramBotToken, telegramChatIDs) {
-    case (nil, nil):
-      return nil
-    case (let token?, let ids?):
-      let chats = ids.split(separator: ",", omittingEmptySubsequences: false).map {
-        $0.trimmingCharacters(in: .whitespaces)
-      }
-      let parsed = chats.compactMap { Int64($0) }
-      guard parsed.count == chats.count else {
-        throw Mistake(
-          words:
-            "TELEGRAM_CHAT_IDS is \(ids), not chat ids (whole numbers, a group's negative) apart by commas"
-        )
-      }
-      return Telegram(token: token, api: api, chats: Array(Set(parsed)).sorted())
-    case (nil, _?):
-      throw Mistake(
-        words:
-          "TELEGRAM_CHAT_IDS is given without TELEGRAM_BOT_TOKEN: give the token BotFather printed too"
-      )
-    case (_?, nil):
-      throw Mistake(
-        words:
-          "TELEGRAM_BOT_TOKEN is given without TELEGRAM_CHAT_IDS: give the ids of the chats to tell too, apart "
-          + "by commas"
-      )
-    }
-  }
-
   func requirePublicURL() throws -> String {
     guard let publicURL else {
       throw Mistake(words: "PUBLIC_URL is required: the address apps and CI reach crashcart at")
@@ -377,18 +336,12 @@ struct Serve: AsyncParsableCommand {
     if !settings.testLevers.isEmpty {
       journal(TestLeversSet(levers: settings.testLevers))
     }
-    let telegram = try settings.telegramIfSet()
-    if let telegram {
-      try await telegram.checkToken()
-    } else {
-      journal(TelegramOff())
-    }
     let notifier = settings.notifySocket.map(SystemdNotifier.init)
     let (wakes, wake) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     try await withThrowingTaskGroup { group in
       group.addTask {
         try await HTTP.serve(
-          service, host: host, port: port, version: version, chats: telegram?.chats, clock: now,
+          service, host: host, port: port, version: version, clock: now,
           reportsStored: { wake.yield() },
           listening: {
             if notifier?.send("READY=1") == false {
@@ -404,7 +357,7 @@ struct Serve: AsyncParsableCommand {
         }
       }
       group.addTask {
-        try await runPasses(service, telegram: telegram, notifier: notifier, wake: wake)
+        try await runPasses(service, notifier: notifier, wake: wake)
       }
       do {
         try await group.next()
@@ -433,11 +386,10 @@ func words(_ failure: ListenFailure, listenAddress: String) -> Mistake {
   }
 }
 
-/// Each second, in this order: the daily pass at start and every 24 hours, the verifications due, the person pass, and
-/// the worker woken for a failed read come due; then the watchdog is fed. What is due is read from the domain rows,
+/// Each second, in this order: the daily pass at start and every 24 hours, the verifications due, and the worker woken for a failed read come due; then the watchdog is fed. What is due is read from the domain rows,
 /// so a start's pass is the ordinary one and nothing is recovered separately.
 func runPasses(
-  _ service: Service, telegram: Telegram?, notifier: SystemdNotifier?,
+  _ service: Service, notifier: SystemdNotifier?,
   wake: AsyncStream<Void>.Continuation
 ) async throws {
   var nextDaily = now()
@@ -450,7 +402,6 @@ func runPasses(
       nextDaily = now().adding(isDone ? 86_400_000_000 : 3_600_000_000)
     }
     await watched(.verify, { await verify(service) })
-    await watched(.person, { await personPass(service, telegram: telegram) })
     declared = await journalDeclarations(service, since: declared)
     wake.yield()
     if notifier?.send("WATCHDOG=1") == false {
@@ -505,8 +456,7 @@ struct BinaryDeclaration: JournalEvent {
   }
 }
 
-/// How long a pass of the tick runs before the journal names it: the sweep of a month at once took 19 s, and a
-/// Telegram that does not answer holds the person pass 10 s.
+/// How long a pass of the tick runs before the journal names it: the sweep of a month at once took 19 s.
 let passRunsLongAfter: Duration = .seconds(30)
 
 /// Runs one pass of the tick, journaled by name when it runs long, so the line before systemd's `Watchdog timeout`
@@ -519,7 +469,7 @@ func watched<T>(_ pass: TickPass, _ run: () async -> T) async -> T {
 }
 
 enum TickPass: String, Encodable {
-  case daily, verify, person
+  case daily, verify
 }
 
 struct PassRunningLong: JournalEvent {

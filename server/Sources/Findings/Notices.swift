@@ -42,12 +42,8 @@ public struct ProjectFacts: Equatable, Sendable {
   }
 }
 
-/// What a person is told that no finding holds, so no agent has it as work.
+/// What the attention tool names for a person that no finding holds, so no agent has it as work.
 public enum Notice: Equatable, Sendable {
-  /// serve runs without Telegram's settings, so no finding reaches a person who asked nothing.
-  case telegramOff
-  /// Telegram refused the chat last, so nothing reaches it.
-  case chatRefuses(Int64)
   /// Reports have waited to be read since `oldestAt`, past `backlogStaleAfter`.
   case reportsWaiting(Int, oldestAt: Timestamp)
   /// Reports whose read failed, each read again later.
@@ -62,23 +58,10 @@ public enum Notice: Equatable, Sendable {
   case noDeploy(project: String)
 }
 
-/// Whether serve tells a person over Telegram.
-public enum TelegramState: Equatable, Sendable {
-  case off
-  /// `refusingChats` are those of the chats it is set to tell that Telegram refuses.
-  case on(refusingChats: [Int64])
-}
-
-/// The notices that stand now: Telegram off, or the chats it refuses; a backlog of reports; and each project's, by slug.
-public func standingNotices(
-  telegram: TelegramState, backlog: Backlog, projects: [ProjectFacts],
-  now: Timestamp
-) -> [Notice] {
-  var notices: [Notice] =
-    switch telegram {
-    case .off: [.telegramOff]
-    case .on(let refusingChats): refusingChats.map(Notice.chatRefuses)
-    }
+/// The notices that stand now: a backlog of reports, then each project's, by slug.
+public func standingNotices(backlog: Backlog, projects: [ProjectFacts], now: Timestamp) -> [Notice]
+{
+  var notices: [Notice] = []
   if let oldest = backlog.oldestWaitingAt, now >= oldest.adding(backlogStaleAfter) {
     notices.append(.reportsWaiting(backlog.waiting, oldestAt: oldest))
   }

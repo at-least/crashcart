@@ -212,23 +212,6 @@ let schema: [SQL] = [
   )
   """,
   """
-  CREATE TABLE "notifications" (
-    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
-    "finding_id" INTEGER NOT NULL REFERENCES "findings"("id") ON DELETE CASCADE,
-    "reason" TEXT NOT NULL,
-    "chat" INTEGER NOT NULL,
-    "due_at" INTEGER NOT NULL,
-    "sent_at" INTEGER
-  )
-  """,
-  """
-  CREATE TABLE "chats" (
-    "chat" INTEGER PRIMARY KEY,
-    "last_delivered_at" INTEGER,
-    "last_refused_at" INTEGER
-  )
-  """,
-  """
   CREATE TABLE "tool_days" (
     "day" INTEGER NOT NULL,
     "tool" TEXT NOT NULL,

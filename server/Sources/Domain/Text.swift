@@ -10,7 +10,7 @@ public func isActingCharacter(_ scalar: Unicode.Scalar) -> Bool {
 }
 
 /// `text` with a question mark for each character acted on rather than shown: what every surface shows of a text a
-/// client or an agent wrote (the brief, Telegram, a tool's answer), so the text is no longer than it was
+/// client or an agent wrote (the brief, a tool's answer), so the text is no longer than it was
 /// and reorders, hides or erases nothing beside it.
 public func withoutActingCharacters(_ text: String) -> String {
   guard text.unicodeScalars.contains(where: isActingCharacter) else { return text }
@@ -46,7 +46,7 @@ public func installsWords(_ installs: Int) -> String {
   installs >= maxCountedInstalls ? "at least \(installs) installs" : "\(installs) installs"
 }
 
-/// Why no deploy settled a fix, in the one wording the attention tool, Telegram and the brief show: the deploys that held its
+/// Why no deploy settled a fix, in the one wording the attention tool and the brief show: the deploys that held its
 /// commit, by what kept each from judging it; with none, the question whether the commit ever shipped.
 public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> String {
   guard !unsettled.isEmpty else {

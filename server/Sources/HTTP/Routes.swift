@@ -11,8 +11,6 @@ struct Routes: Sendable {
   let service: Service
   let limiter = IngestLimiter()
   let oldFormat = OldFormatRefusals()
-  /// The chats Telegram is set to tell, or nil while it is off.
-  let chats: [Int64]?
   let version: String
   let reportsStored: @Sendable () -> Void
   /// The time now: main reads the clock and hands it here.

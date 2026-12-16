@@ -117,85 +117,46 @@ let hourMicros: Int64 = 3_600_000_000
 
 func facts(
   _ state: FindingState, openSince: Timestamp = now, escalation: Escalation? = nil,
-  fixDeploys: [FixDeploy] = [], logged: [LoggedReason] = []
+  fixDeploys: [FixDeploy] = []
 ) -> PersonFacts {
   PersonFacts(
-    state: state, openSince: openSince, escalation: escalation, fixDeploys: fixDeploys,
-    logged: logged)
+    state: state, openSince: openSince, escalation: escalation, fixDeploys: fixDeploys)
 }
 
 func hours(_ count: Int64) -> Timestamp {
   Timestamp(rawValue: now.rawValue + count * hourMicros)
 }
 
-@Test func aFindingNoAgentTookForADayWaitsForAPersonOnce() {
-  #expect(reasons(.due, facts(.open), now: hours(24)) == [])
-  #expect(reasons(.due, facts(.open), now: hours(25)) == [.waiting])
-  #expect(
-    reasons(
-      .due, facts(.open, logged: [LoggedReason(.waiting, isTold: true, at: hours(25))]),
-      now: hours(30))
-      == [])
-  // reopened later, it waits again
-  #expect(
-    reasons(
-      .due,
-      facts(
-        .open, openSince: hours(40), logged: [LoggedReason(.waiting, isTold: true, at: hours(25))]),
-      now: hours(65))
-      == [.waiting])
+/// The reasons a person is asked about a finding of `facts` at `now`.
+func reasons(_ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
+  standingReasons(facts, now: now).map(\.reason)
 }
 
-@Test func anEscalationAsksOncePerEscalation() {
+@Test func aFindingNoAgentTookForADayWaitsForAPerson() {
+  #expect(reasons(facts(.open), now: hours(24)) == [])
+  #expect(reasons(facts(.open), now: hours(25)) == [.waiting])
+  // reopened later, it waits a day again, from then
+  #expect(reasons(facts(.open, openSince: hours(40)), now: hours(64)) == [])
+  #expect(reasons(facts(.open, openSince: hours(40)), now: hours(65)) == [.waiting])
+}
+
+@Test func anEscalationAsksForAPersonWhileItStands() {
   let asked = Escalation(reason: "whose?", at: hours(1))
-  #expect(reasons(.due, facts(.open, escalation: asked), now: hours(1)) == [.escalated])
-  #expect(reasons(.due, facts(.open, escalation: asked), now: hours(30)) == [.escalated])
+  #expect(reasons(facts(.open, escalation: asked), now: hours(1)) == [.escalated])
+  #expect(reasons(facts(.open, escalation: asked), now: hours(30)) == [.escalated])
   #expect(
-    reasons(
-      .due,
-      facts(
-        .open, escalation: asked, logged: [LoggedReason(.escalated, isTold: true, at: hours(1))]),
-      now: hours(30))
-      == [])
-  let again = Escalation(reason: "still?", at: hours(50))
-  #expect(
-    reasons(
-      .due,
-      facts(
-        .open, escalation: again, logged: [LoggedReason(.escalated, isTold: true, at: hours(1))]),
-      now: hours(50))
-      == [.escalated])
+    standingReasons(facts(.open, escalation: asked), now: hours(30)).map(\.since) == [hours(1)])
   let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
-  #expect(reasons(.due, facts(dismissed, escalation: asked), now: hours(30)) == [])
-}
-
-/// What the log says decides it, entry by entry, and an entry from before the occasion began says nothing of it.
-@Test func aReasonLeftUntoldIsCountedOnceAndAgainOnlyWhenItIsLeftUntoldAgain() throws {
-  func told(_ entries: [(isTold: Bool, hour: Int64)]) throws -> Telling {
-    let open = facts(
-      .open, openSince: hours(10),
-      logged: [LoggedReason(.escalated, isTold: false, at: hours(11))]
-        + entries.map { LoggedReason(.waiting, isTold: $0.isTold, at: hours($0.hour)) })
-    return telling(of: try #require(standingReasons(open, now: hours(60)).first), open)
-  }
-  #expect(try told([]) == .due)
-  #expect(try told([(false, 9), (true, 9)]) == .due)
-  #expect(try told([(true, 35)]) == .alone)
-  #expect(try told([(false, 9), (true, 35)]) == .alone)
-  #expect(try told([(false, 35)]) == .leftUntold)
-  #expect(try told([(false, 35), (true, 40)]) == .counted)
-  #expect(try told([(true, 35), (false, 40)]) == .leftUntold)
-  #expect(try told([(false, 35), (true, 40), (false, 45)]) == .leftUntold)
-  #expect(try told([(false, 35), (true, 40), (false, 45), (true, 50)]) == .counted)
+  #expect(reasons(facts(dismissed, escalation: asked), now: hours(30)) == [])
 }
 
 @Test func aFixNoDeploySettledInAWeekIsStale() {
   let fixed = FindingState.fixed(commit: commit, declaredAt: now, by: agent)
-  #expect(reasons(.due, facts(fixed), now: hours(24 * 7 - 1)) == [])
-  #expect(reasons(.due, facts(fixed), now: hours(24 * 7)) == [.staleFix])
+  #expect(reasons(facts(fixed), now: hours(24 * 7 - 1)) == [])
+  #expect(reasons(facts(fixed), now: hours(24 * 7)) == [.staleFix])
   let watching = FixDeploy(
     deploy: DeployID(rawValue: 3), registeredAt: now, verification: .watching(nextLookAt: now))
-  #expect(reasons(.due, facts(fixed, fixDeploys: [watching]), now: hours(24 * 8)) == [])
+  #expect(reasons(facts(fixed, fixDeploys: [watching]), now: hours(24 * 8)) == [])
 }
 
 /// A deploy registered at `registered` hours whose verdict at `looked` hours saw `sessions` and `unsymbolicated`.

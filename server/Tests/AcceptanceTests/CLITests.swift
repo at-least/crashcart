@@ -51,3 +51,25 @@ import Testing
     #expect(try errors(Data(revoked.stdout.utf8)).map(\.code) == ["NOT_AUTHORIZED"])
   }
 }
+
+/// A tool's call that an address answers with a redirect goes nowhere it names, though crashcart answers there: a POST
+/// sent on as a GET elsewhere would be a call nobody made, and the token would go to whatever the answer names.
+@Test func aToolsCallThatIsRedirectedIsFollowedNowhere() async throws {
+  try await withFolder { folder in
+    try await withServer(in: folder) { server in
+      let token = try await createToken(server, "daily-agent")
+      let location = server.url.absoluteString + "/api/v1/attention"
+      try await withRedirectingAddress(in: folder.appending(path: "redirect"), location: location) {
+        redirecting, asked in
+        let run = try await redirecting.run(
+          ["attention"], environment: ["CRASHCART_TOKEN=\(token)"])
+        #expect(run.end == .exited(1), "\(run.stderr)")
+        #expect(
+          run.stderr.contains("a redirect to \(location), which is not followed"), "\(run.stderr)")
+        #expect(asked() == ["/api/v1/attention"])
+        let calls = try server.journal().filter { $0.contains(#""msg":"tool""#) }
+        #expect(calls.isEmpty, "\(calls)")
+      }
+    }
+  }
+}

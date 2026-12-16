@@ -8,7 +8,7 @@ extension Routes {
   func attention(now: Timestamp) async throws -> Data {
     let answer: Attention
     do {
-      answer = try await service.attention(chats: chats, limit: maxWorkRows, now: now)
+      answer = try await service.attention(limit: maxWorkRows, now: now)
     } catch {
       throw words(error)
     }
@@ -101,10 +101,9 @@ struct AttentionJSON: Encodable {
   }
 
   struct NoticeJSON: Encodable {
-    /// telegramOff, chatRefuses, reportsWaiting, reportsFailed, unsymbolicated, noSignal, staleSignal or noDeploy.
+    /// reportsWaiting, reportsFailed, unsymbolicated, noSignal, staleSignal or noDeploy.
     var notice: String
     var project: String?
-    var chat: Int64?
     var reports: Int?
     var oldestAtMs: Int64?
     var lastBatchAtMs: Int64?
@@ -113,26 +112,13 @@ struct AttentionJSON: Encodable {
     var detail: String
 
     enum CodingKeys: String, CodingKey {
-      case notice, project, chat, reports, unsymbolicated, detail
+      case notice, project, reports, unsymbolicated, detail
       case oldestAtMs = "oldest_at_ms"
       case lastBatchAtMs = "last_batch_at_ms"
     }
 
     init(_ notice: Notice) {
       switch notice {
-      case .telegramOff:
-        self.notice = "telegramOff"
-        detail =
-          "crashcart runs without Telegram, so no finding reaches a person who does not ask here. Set "
-          + "TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS for crashcart serve and restart it: one message then says how "
-          + "many findings came to need a person while it was off and still do, and what begins to need one from then "
-          + "has a message of its own."
-      case .chatRefuses(let chat):
-        self.notice = "chatRefuses"
-        self.chat = chat
-        detail =
-          "Telegram refuses the chat: it blocked or removed the bot, or Telegram does not know it, so nothing "
-          + "reaches it. Open the bot in that chat, or correct TELEGRAM_CHAT_IDS."
       case .reportsWaiting(let reports, let oldestAt):
         self.notice = "reportsWaiting"
         self.reports = reports

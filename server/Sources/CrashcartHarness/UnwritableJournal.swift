@@ -24,23 +24,13 @@ public enum UnwritableJournal: Sendable {
 public func withServer(
   in folder: URL, unwritable journal: UnwritableJournal, _ body: (Server) async throws -> Void
 ) async throws -> ChildEnd? {
-  try await withFakeTelegram { fake in
-    try await withServer(
-      in: folder, unwritable: journal, telegram: fake.settings(chats: [harnessChat]), body)
-  }
-}
-
-private func withServer(
-  in folder: URL, unwritable journal: UnwritableJournal, telegram: TelegramSettings,
-  _ body: (Server) async throws -> Void
-) async throws -> ChildEnd? {
   let port = try freePort()
   guard let url = URL(string: "http://127.0.0.1:\(port)") else {
     throw HarnessError(description: "port \(port) makes no URL")
   }
   let clock = ServerClock(folder: folder)
   try clock.set(offsetSeconds: 0)
-  let server = Server(url: url, folder: folder, standingClock: clock, telegram: telegram)
+  let server = Server(url: url, folder: folder, standingClock: clock)
   try await server.installIfNew()
   let output: String
   var reader: Int32?

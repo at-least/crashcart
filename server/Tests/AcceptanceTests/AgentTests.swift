@@ -107,40 +107,33 @@ func newErrors(
     let agent = try await newErrors(
       folder, version: "2.0\u{202E}",
       exits: (1...3).map { javaCrash(pid: $0, message: "nul\u{0} \(acting)", method: "save") })
-    try await withFakeTelegram { telegram in
-      try await withServer(
-        in: folder, clockOffsetSeconds: 2 * hourSeconds,
-        telegram: telegram.settings(chats: [42])
-      ) { server in
-        try await waitForTheStartPasses(server)
-        try await must(server, token: agent, ["note", "--id", "1", "--text", acting])
-        try await must(server, token: agent, ["escalate", "--id", "1", "--reason", acting])
-        let messages = try await waitForMessages(telegram, 1)
-        shown.append(("Telegram", messages.compactMap(\.text).joined()))
-        let escalated = try await verb(server, token: agent, ["attention"])
-        shown.append(("attention, escalated", escalated.stdout))
-        struct Groups: Decodable {
-          struct Row: Decodable {
-            var id: Int64
-          }
-          var rows: [Row]
+    try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
+      try await waitForTheStartPasses(server)
+      try await must(server, token: agent, ["note", "--id", "1", "--text", acting])
+      try await must(server, token: agent, ["escalate", "--id", "1", "--reason", acting])
+      let escalated = try await verb(server, token: agent, ["attention"])
+      shown.append(("attention, escalated", escalated.stdout))
+      struct Groups: Decodable {
+        struct Row: Decodable {
+          var id: Int64
         }
-        let listed = try await verb(server, token: agent, ["groups", "--project", "shop"])
-        let group = try #require(
-          try JSONDecoder().decode(Groups.self, from: Data(listed.stdout.utf8)).rows.first?.id)
-        for tool in [
-          ["findings", "--all"], ["groups", "--project", "shop"],
-          ["events", "--project", "shop", "--group", "\(group)"], ["event", "--id", "1"],
-          ["deploys", "--project", "shop"], ["brief", "--id", "1"],
-        ] {
-          let run = try await verb(server, token: agent, tool)
-          #expect(run.end == .exited(0), "\(tool): \(run.stderr) \(run.stdout)")
-          shown.append((tool.joined(separator: " "), run.stdout))
-        }
-        try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", acting])
-        let dismissed = try await verb(server, token: agent, ["attention"])
-        shown.append(("attention, dismissed", dismissed.stdout))
+        var rows: [Row]
       }
+      let listed = try await verb(server, token: agent, ["groups", "--project", "shop"])
+      let group = try #require(
+        try JSONDecoder().decode(Groups.self, from: Data(listed.stdout.utf8)).rows.first?.id)
+      for tool in [
+        ["findings", "--all"], ["groups", "--project", "shop"],
+        ["events", "--project", "shop", "--group", "\(group)"], ["event", "--id", "1"],
+        ["deploys", "--project", "shop"], ["brief", "--id", "1"],
+      ] {
+        let run = try await verb(server, token: agent, tool)
+        #expect(run.end == .exited(0), "\(tool): \(run.stderr) \(run.stdout)")
+        shown.append((tool.joined(separator: " "), run.stdout))
+      }
+      try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", acting])
+      let dismissed = try await verb(server, token: agent, ["attention"])
+      shown.append(("attention, dismissed", dismissed.stdout))
     }
   }
   for (surface, answer) in shown {
@@ -149,7 +142,7 @@ func newErrors(
     let text = json.map { strings(in: $0).joined(separator: "\n") } ?? answer
     let found = text.unicodeScalars.filter { scalars.contains($0) }.map(\.value)
     #expect(found == [], "\(surface)")
-    if ["Telegram", "attention, escalated", "attention, dismissed", "groups --project shop"]
+    if ["attention, escalated", "attention, dismissed", "groups --project shop"]
       .contains(surface)
     {
       // the text beside them stands, and what a client wrote as six plain characters is no escape

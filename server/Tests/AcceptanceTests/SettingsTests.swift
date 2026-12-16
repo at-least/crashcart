@@ -27,7 +27,6 @@ import Testing
     try files.copyItem(at: folder.appending(path: "crashcart.db"), to: readOnly)
     try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
     let port = try #require(server.url.port)
-    let free = ["LISTEN_ADDR=127.0.0.1:0"]
     let cases: [(settings: [String], words: [String])] = [
       (["DATABASE_PATH="], ["DATABASE_PATH is required"]),
       (
@@ -85,38 +84,6 @@ import Testing
         ["LISTEN_ADDR is no-such-host.invalid:0", "names no address of this machine"]
       ),
       (
-        free + [
-          "TELEGRAM_BOT_TOKEN=", "TELEGRAM_CHAT_IDS=", "TELEGRAM_API_URL=http://example.com",
-        ],
-        ["TELEGRAM_API_URL is http://example.com, not an https URL (http only to 127.0.0.1)"]
-      ),
-      (
-        free + ["TELEGRAM_BOT_TOKEN=123:fake", "TELEGRAM_CHAT_IDS=42,x"],
-        ["TELEGRAM_CHAT_IDS is 42,x, not chat ids"]
-      ),
-      (
-        free + ["TELEGRAM_BOT_TOKEN=123:fake", "TELEGRAM_CHAT_IDS="],
-        ["TELEGRAM_BOT_TOKEN is given without TELEGRAM_CHAT_IDS"]
-      ),
-      (
-        free + ["TELEGRAM_BOT_TOKEN=", "TELEGRAM_CHAT_IDS=42"],
-        ["TELEGRAM_CHAT_IDS is given without TELEGRAM_BOT_TOKEN"]
-      ),
-      (
-        free + [
-          "TELEGRAM_BOT_TOKEN=123:fake", "TELEGRAM_CHAT_IDS=42",
-          "TELEGRAM_API_URL=http://example.com",
-        ],
-        ["TELEGRAM_API_URL is http://example.com, not an https URL (http only to 127.0.0.1)"]
-      ),
-      (
-        free + [
-          "TELEGRAM_BOT_TOKEN=123:fake", "TELEGRAM_CHAT_IDS=42",
-          "TELEGRAM_API_URL=http://localhost:1",
-        ],
-        ["TELEGRAM_API_URL is http://localhost:1, not an https URL (http only to 127.0.0.1)"]
-      ),
-      (
         ["CLOCK_FILE=/nowhere"],
         ["CLOCK_FILE is /nowhere, which cannot be read", "leave CLOCK_FILE"]
       ),
@@ -132,12 +99,10 @@ import Testing
       }
       #expect(run.stderr.hasPrefix("crashcart: "), "\(settings): \(run.stderr)")
     }
-    // IPv6's brackets hold the host's colons: the port is what follows the last one
-    let bracketed = try await server.run(
-      ["serve"],
-      environment: ["LISTEN_ADDR=[::1]:\(port)", "TELEGRAM_BOT_TOKEN="])
+    // IPv6's brackets hold the host's colons: the port is what follows the last one, here one past the range
+    let bracketed = try await server.run(["serve"], environment: ["LISTEN_ADDR=[::1]:99999"])
     #expect(
-      bracketed.stderr.contains("TELEGRAM_CHAT_IDS is given without TELEGRAM_BOT_TOKEN"),
+      bracketed.stderr.contains("LISTEN_ADDR is [::1]:99999: a port is 0 to 65535"),
       "\(bracketed.stderr)")
   }
 }

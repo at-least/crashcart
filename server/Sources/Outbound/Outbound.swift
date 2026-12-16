@@ -3,7 +3,7 @@ public import Foundation
 import NIOCore
 import NIOHTTP1
 
-/// One HTTP request crashcart sends: the CLI's to its server, the harness's, Telegram's.
+/// One HTTP request crashcart sends: the CLI's to its server and the harness's.
 public struct OutboundRequest: Sendable {
   public enum Method: String, Sendable {
     case get = "GET"
@@ -56,7 +56,7 @@ public enum OutboundError: Error, Sendable, CustomStringConvertible {
 }
 
 /// The one client, for the process's life. It follows no redirect: an answer is the status the address gave, which a
-/// caller reads, and no POST of the CLI's or Telegram's is sent on as a GET elsewhere.
+/// caller reads, and no POST of the CLI's is sent on as a GET elsewhere.
 private let client: HTTPClient = {
   var configuration = HTTPClient.Configuration.singletonConfiguration
   configuration.redirectConfiguration = .disallow

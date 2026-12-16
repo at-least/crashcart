@@ -48,11 +48,9 @@ public func journalLines(_ text: String) throws -> [JournalLine] {
   }
 }
 
-/// Refuses a journal with an error line, but for the getMe that got no answer: the smoke run gives Telegram none.
+/// Refuses a journal with an error line.
 public func refuseErrors(inJournal text: String) throws {
-  let errors = try journalLines(text).filter {
-    $0.level == "error" && $0.msg != "telegram: getMe failed"
-  }
+  let errors = try journalLines(text).filter { $0.level == "error" }
   guard errors.isEmpty else {
     throw Refused("the journal has an error line, \(errors.map(\.msg)):\n\(text)")
   }

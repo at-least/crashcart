@@ -62,7 +62,6 @@ struct AttentionAnswer: Decodable {
     }
     var notice: String
     var project: String?
-    var chat: Int64?
     var reports: Int?
     var oldestAtMs: Int64?
     var lastBatchAtMs: Int64?
@@ -70,7 +69,7 @@ struct AttentionAnswer: Decodable {
     var detail: String
 
     enum CodingKeys: String, CodingKey {
-      case notice, project, chat, reports, unsymbolicated, detail
+      case notice, project, reports, unsymbolicated, detail
       case oldestAtMs = "oldest_at_ms"
       case lastBatchAtMs = "last_batch_at_ms"
     }
@@ -104,87 +103,64 @@ func attention(_ server: Server, token: String) async throws -> AttentionAnswer 
   return try JSONDecoder().decode(AttentionAnswer.self, from: Data(run.stdout.utf8))
 }
 
-/// The reason a Telegram message gives.
-func reasonNamed(_ message: TelegramCall) -> String {
-  let text = message.text ?? ""
-  return [
-    ("escalated", "An agent escalated it"), ("waiting", "no agent took it"),
-    ("staleFix", "no deploy has"),
-  ].first { text.contains($0.1) }?.0 ?? text
-}
-
-/// One finding through each reason a person is told: at each moment the attention tool names the finding for the
-/// reason Telegram's newest message gave, and neither says anything while no reason stands.
-@Test func theAttentionToolAndTelegramReadOneList() async throws {
+/// One finding through each reason a person is asked: at each moment the attention tool names the finding for the
+/// reason that stands, and says nothing while none does.
+@Test func oneFindingAsksForAPersonForEachReasonInTurn() async throws {
   try await withFolder { folder in
     let agent = try await findingOne(folder)
     let fix = "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9"
-    try await withFakeTelegram { telegram in
-      let chats = telegram.settings(chats: [42])
-      func at(_ seconds: Int64, told count: Int, _ body: (Server) async throws -> Void)
-        async throws
-      {
-        try await withServer(in: folder, clockOffsetSeconds: seconds, telegram: chats) {
-          server in
-          try await waitForTheStartPasses(server)
-          _ = try await waitForMessages(telegram, count)
-          try await body(server)
-        }
+    func at(_ seconds: Int64, _ body: (Server) async throws -> Void) async throws {
+      try await withServer(in: folder, clockOffsetSeconds: seconds) { server in
+        try await waitForTheStartPasses(server)
+        try await body(server)
       }
-      try await at(3 * hourSeconds, told: 0) { server in
-        let quiet = try await attention(server, token: agent)
-        #expect(quiet.about.noData)
-        #expect(quiet.needs.isEmpty)
-        #expect(quiet.notices.isEmpty)
-        #expect(telegram.messages.isEmpty)
-      }
-      try await at(28 * hourSeconds, told: 1) { server in
-        let waiting = try await attention(server, token: agent)
-        #expect(!waiting.about.noData)
-        #expect(waiting.needs.map(\.finding.id) == ["1"])
-        #expect(waiting.needs.first?.finding.project == "shop")
-        #expect(waiting.needs.first?.finding.rule == "newError")
-        #expect(waiting.needs.first?.finding.title == "java.lang.IllegalStateException: x")
-        #expect(waiting.reasons == ["waiting"])
-        // open since the look that found it, two hours in
-        let since = try #require(waiting.needs.first?.reasons.first?.sinceMs)
-        let now = try server.clock.milliseconds()
-        #expect(since == now - 26 * hourSeconds * 1_000)
-        #expect(waiting.needs.first?.finding.group != nil)
-        #expect(telegram.messages.map(reasonNamed) == ["waiting"])
-        // shop last sent 27 hours ago: no finding says so, and the notice does
-        #expect(waiting.notices.map(\.notice) == ["staleSignal"])
-        #expect(waiting.notices.first?.project == "shop")
-        let last = try #require(waiting.notices.first?.lastBatchAtMs)
-        #expect(last == now - 27 * hourSeconds * 1_000)
-        #expect(waiting.notices.first?.detail.contains("still sending") == true)
-        try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
-        _ = try await waitForMessages(telegram, 2)
-        let asked = try await attention(server, token: agent)
-        #expect(asked.reasons == ["escalated"])
-        #expect(asked.needs.first?.reasons.first?.words == "whose crash?")
-        #expect(telegram.messages.last.map(reasonNamed) == "escalated")
-        // a fix ends the escalation, and is no one's to chase for a week
-        try await must(server, token: agent, ["fix", "--id", "1", "--commit", fix])
-        #expect(try await attention(server, token: agent).needs.isEmpty)
-      }
-      try await at(28 * hourSeconds + 8 * daySeconds, told: 3) { server in
-        let stale = try await attention(server, token: agent)
-        #expect(stale.needs.map(\.finding.id) == ["1"])
-        #expect(stale.reasons == ["staleFix"])
-        #expect(stale.needs.first?.state.name == "fixed")
-        #expect(stale.needs.first?.state.commit == fix)
-        // no deploy's release holds the commit: the question is whether it shipped
-        let unsettled = try #require(stale.needs.first?.reasons.first?.unsettled)
-        #expect(unsettled.contains("Was it merged and released?"))
-        #expect(telegram.messages.last?.text?.contains("Was it merged and released?") == true)
-        #expect(telegram.messages.map(reasonNamed) == ["waiting", "escalated", "staleFix"])
-        try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a test device"])
-        let dismissed = try await attention(server, token: agent)
-        #expect(dismissed.needs.isEmpty)
-        #expect(dismissed.dismissed.map(\.finding.id) == ["1"])
-      }
-      #expect(telegram.messages.count == 3)
+    }
+    try await at(3 * hourSeconds) { server in
+      let quiet = try await attention(server, token: agent)
+      #expect(quiet.about.noData)
+      #expect(quiet.needs.isEmpty)
+      #expect(quiet.notices.isEmpty)
+    }
+    try await at(28 * hourSeconds) { server in
+      let waiting = try await attention(server, token: agent)
+      #expect(!waiting.about.noData)
+      #expect(waiting.needs.map(\.finding.id) == ["1"])
+      #expect(waiting.needs.first?.finding.project == "shop")
+      #expect(waiting.needs.first?.finding.rule == "newError")
+      #expect(waiting.needs.first?.finding.title == "java.lang.IllegalStateException: x")
+      #expect(waiting.reasons == ["waiting"])
+      // open since the look that found it, two hours in
+      let since = try #require(waiting.needs.first?.reasons.first?.sinceMs)
+      let now = try server.clock.milliseconds()
+      #expect(since == now - 26 * hourSeconds * 1_000)
+      #expect(waiting.needs.first?.finding.group != nil)
+      // shop last sent 27 hours ago: no finding says so, and the notice does
+      #expect(waiting.notices.map(\.notice) == ["staleSignal"])
+      #expect(waiting.notices.first?.project == "shop")
+      let last = try #require(waiting.notices.first?.lastBatchAtMs)
+      #expect(last == now - 27 * hourSeconds * 1_000)
+      #expect(waiting.notices.first?.detail.contains("still sending") == true)
+      try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
+      let asked = try await attention(server, token: agent)
+      #expect(asked.reasons == ["escalated"])
+      #expect(asked.needs.first?.reasons.first?.words == "whose crash?")
+      // a fix ends the escalation, and is no one's to chase for a week
+      try await must(server, token: agent, ["fix", "--id", "1", "--commit", fix])
+      #expect(try await attention(server, token: agent).needs.isEmpty)
+    }
+    try await at(28 * hourSeconds + 8 * daySeconds) { server in
+      let stale = try await attention(server, token: agent)
+      #expect(stale.needs.map(\.finding.id) == ["1"])
+      #expect(stale.reasons == ["staleFix"])
+      #expect(stale.needs.first?.state.name == "fixed")
+      #expect(stale.needs.first?.state.commit == fix)
+      // no deploy's release holds the commit: the question is whether it shipped
+      let unsettled = try #require(stale.needs.first?.reasons.first?.unsettled)
+      #expect(unsettled.contains("Was it merged and released?"))
+      try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", "a test device"])
+      let dismissed = try await attention(server, token: agent)
+      #expect(dismissed.needs.isEmpty)
+      #expect(dismissed.dismissed.map(\.finding.id) == ["1"])
     }
   }
 }
@@ -216,57 +192,6 @@ func reasonNamed(_ message: TelegramCall) -> String {
       server in
       let gone = try await attention(server, token: agent).dismissed
       #expect(gone.isEmpty)
-    }
-  }
-}
-
-@Test func aChatTelegramRefusesIsOneNotice() async throws {
-  func refused(_ server: Server, token: String) async throws -> [Int64?] {
-    try await attention(server, token: token).notices.filter { $0.notice == "chatRefuses" }.map(
-      \.chat)
-  }
-  try await withFolder { folder in
-    let agent = try await findingOne(folder)
-    try await withFakeTelegram(sends: [(7, .blocked)]) { telegram in
-      try await withServer(
-        in: folder, clockOffsetSeconds: 3 * hourSeconds,
-        telegram: telegram.settings(chats: [7, 42])
-      ) { server in
-        try await waitForTheStartPasses(server)
-        #expect(try await refused(server, token: agent) == [])
-        try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash?"])
-        _ = try await waitForSends(server, 2)
-        #expect(try await refused(server, token: agent) == [7])
-        let notices = try await attention(server, token: agent).notices
-        let named = notices.first { $0.notice == "chatRefuses" }
-        let notice = try #require(named)
-        #expect(notice.detail.contains("TELEGRAM_CHAT_IDS"), "\(notice.detail)")
-      }
-      // a chat taken out of TELEGRAM_CHAT_IDS is no longer anyone's to mend
-      try await withServer(
-        in: folder, clockOffsetSeconds: 3 * hourSeconds,
-        telegram: telegram.settings(chats: [42])
-      ) { server in
-        let chats = try await refused(server, token: agent)
-        #expect(chats == [])
-      }
-    }
-    try await withFakeTelegram { telegram in
-      try await withServer(
-        in: folder, clockOffsetSeconds: 4 * hourSeconds,
-        telegram: telegram.settings(chats: [7, 42])
-      ) { server in
-        #expect(try await refused(server, token: agent) == [7])
-        // the chat takes the bot back: its next delivery is newer than its refusal
-        try await must(server, token: agent, ["note", "--id", "1", "--text", "still asking"])
-        try await must(
-          server, token: agent,
-          ["fix", "--id", "1", "--commit", String(repeating: "c9", count: 20)])
-        try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "and now?"])
-        _ = try await waitForMessages(telegram, 2)
-        _ = try await waitForSends(server, 2)
-        #expect(try await refused(server, token: agent) == [])
-      }
     }
   }
 }

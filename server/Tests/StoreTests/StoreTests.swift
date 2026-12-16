@@ -61,7 +61,6 @@ let textColumns: [String: String] = [
   "kept_installs.install_id": "the SDK's install id",
   "lines.blob_key": "a body's key",
   "lines.install_id": "the SDK's install id",
-  "notifications.reason": "PersonReason's raw value",
   "projects.slug": "the name a person gave the project",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
@@ -669,7 +668,7 @@ final class QueryEnd: Sendable {
   #expect(!(try await returned([(.newError, verified), (.errorReturned, dismissed)])))
 }
 
-@Test func theAttentionToolsReadsAreInTheirOrder() async throws {
+@Test func theAttentionToolsDismissalsAreNewestFirst() async throws {
   let (store, _) = try await makeStore()
   let agent = TokenName(rawValue: "a")
   @Sendable func time(_ seconds: Int64) -> Timestamp { now.adding(seconds * 1_000_000) }
@@ -689,20 +688,7 @@ final class QueryEnd: Sendable {
         finding, to: .dismissed(reason: "r", by: agent, at: time(seconds)), by: "a",
         at: time(seconds))
     }
-    try tx.tell(.waiting, unsettled: [], of: ids[0], chats: [9, 7, 8, 6], at: now)
-    // 6 was never refused, 7 refused after its delivery, 8 delivered after its refusal, 9 refused and never delivered
-    for (chat, delivered, refused) in [(7, 5, 6), (8, 6, 5)] {
-      try tx.db.execute(
-        """
-        UPDATE chats SET last_delivered_at = \(delivered), last_refused_at = \(refused) WHERE chat = \(chat)
-        """)
-    }
-    try tx.db.execute("UPDATE chats SET last_refused_at = 1 WHERE chat = 9")
-    return (
-      dismissed: try tx.read.dismissedFindings(since: time(10)).map(\.0.id), ids: ids,
-      chats: try tx.read.refusingChats()
-    )
+    return (dismissed: try tx.read.dismissedFindings(since: time(10)).map(\.0.id), ids: ids)
   }
   #expect(read.dismissed == [read.ids[1], read.ids[0]])
-  #expect(read.chats == [7, 9])
 }

@@ -12,7 +12,7 @@ public struct FindingName: Equatable, Sendable {
   public var groupTitle: String?
 }
 
-/// A finding a person is asked about now, with each standing reason of the list Telegram reads too.
+/// A finding a person is asked about now, with each standing reason.
 public struct Need: Equatable, Sendable {
   public var finding: FindingName
   public var state: FindingState
@@ -51,9 +51,8 @@ public struct Attention: Equatable, Sendable {
 }
 
 extension Service {
-  /// What the attention tool answers, each list of findings at most `limit`; `chats` are those Telegram is set to
-  /// tell, the only ones whose refusal is a person's to mend, or nil while it is off.
-  public func attention(chats: [Int64]?, limit: Int, now: Timestamp) async throws(QueryRefusal)
+  /// What the attention tool answers, each list of findings at most `limit`.
+  public func attention(limit: Int, now: Timestamp) async throws(QueryRefusal)
     -> Attention
   {
     try await query { tx in
@@ -79,9 +78,6 @@ extension Service {
             state: candidate.finding.state, reasons: reasons(candidate, now: now))
         }, needsCount: needs.count,
         notices: standingNotices(
-          telegram: try chats.map { chats in
-            .on(refusingChats: try tx.refusingChats().filter(chats.contains))
-          } ?? .off,
           backlog: Backlog(
             waiting: try tx.waitingReports(), oldestWaitingAt: try tx.oldestWaitingReport(),
             failed: try tx.failedReports()), projects: projects, now: now),
@@ -96,8 +92,7 @@ extension Service {
   }
 }
 
-/// A candidate's standing reasons, of the list the notifications are claimed against, so the attention tool and
-/// Telegram name the same findings for the same reasons.
+/// A candidate's standing reasons, each with what a person reads of it.
 private func reasons(_ candidate: PersonCandidate, now: Timestamp) -> [Need.Reason] {
   standingReasons(facts(candidate), now: now).map { standing in
     switch standing.reason {
@@ -120,4 +115,16 @@ private func name(_ finding: StoredFinding, project: String, _ tx: ReadTx) throw
     }
   return FindingName(
     id: finding.id, project: project, subject: finding.subject, groupTitle: title)
+}
+
+func facts(_ candidate: PersonCandidate) -> PersonFacts {
+  PersonFacts(
+    state: candidate.finding.state, openSince: candidate.openSince,
+    escalation: candidate.finding.escalation, fixDeploys: candidate.fixDeploys)
+}
+
+/// The decided deploys that hold the commit of a candidate's fix, each with why it settled nothing.
+func unsettled(_ candidate: PersonCandidate) -> [UnsettledFix] {
+  guard case .fixed(_, let declaredAt, _) = candidate.finding.state else { return [] }
+  return unsettledFix(candidate.fixDeploys, declaredAt: declaredAt)
 }

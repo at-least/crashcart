@@ -258,7 +258,7 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
     out += "None.\n"
   }
   for entry in log {
-    out += noteText(entry, project: brief.project)
+    out += noteText(entry)
   }
 
   out += "\n## Next\n\n" + nextText(brief)
@@ -391,7 +391,7 @@ func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
   return out
 }
 
-func noteText(_ line: LoggedEntry, project: String) -> String {
+func noteText(_ line: LoggedEntry) -> String {
   let head = "- \(iso(line.at)) \(cut(line.author, to: maxNameBytes)): "
   switch line.entry {
   case .opened:
@@ -408,14 +408,6 @@ func noteText(_ line: LoggedEntry, project: String) -> String {
     return head
       + "recurred: deploy \(deploy.rawValue)'s look at \(iso(evidence.lookedAt)) saw its subject again, in round "
       + "\(evidence.round.number) on \(installsWords(evidence.round.installs)).\n"
-  case .told(let reason, let unsettled):
-    return head + "a person was told (\(reason.rawValue))."
-      + (reason == .staleFix ? " \(unsettledFixWords(unsettled, project: project))" : "") + "\n"
-  case .untold(let reason, let unsettled):
-    return head
-      + "no person was told (\(reason.rawValue)): Telegram was off, or no chat took the message before "
-      + "Telegram went off or the chats it still waited for were taken out of the settings."
-      + (reason == .staleFix ? " \(unsettledFixWords(unsettled, project: project))" : "") + "\n"
   }
 }
 

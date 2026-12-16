@@ -3,15 +3,6 @@ import Foundation
 import OneDB
 
 extension ReadTx {
-  /// The chats whose last refusal is newer than their last delivery, by chat.
-  public func refusingChats() throws -> [Int64] {
-    try db.values(
-      """
-      SELECT chat FROM chats WHERE last_refused_at IS NOT NULL
-      AND last_refused_at > COALESCE(last_delivered_at, 0) ORDER BY chat
-      """)
-  }
-
   /// When the oldest report the worker has not read arrived.
   public func oldestWaitingReport() throws -> Timestamp? {
     try db.row(

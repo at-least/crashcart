@@ -17,8 +17,8 @@ Caddy :443 ─► crashcart 127.0.0.1:9003 ─┬─► SQLite /var/lib/crashcar
    (crashcart.service)                  └─► files /var/lib/crashcart/blobs/
 ```
 
-- crashcart serves no page. A person is told over Telegram (TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_IDS in
-  crashcart.env; with neither nobody is told), and asks an agent the rest: `crashcart attention`.
+- crashcart serves no page and tells no one by itself: the daily agent run reads `crashcart attention` and tells a
+  person what waits on them.
 
 ## Install
 
@@ -97,22 +97,8 @@ in the drop-in alone. `systemctl cat crashcart` prints the unit with its drop-in
 ```
 DATABASE_PATH=/var/lib/crashcart/crashcart.db
 PUBLIC_URL=https://crashcart.example.com
-TELEGRAM_BOT_TOKEN=<the token BotFather printed>
-TELEGRAM_CHAT_IDS=<the chats to tell, apart by commas>
 ```
 
-- `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_IDS` are how a person is told of a finding no agent can act on: serve does
-  not start with one alone, and stops at a token Telegram refuses. A chat's id is a whole number, a group's negative;
-  the bot must have been opened in each chat, or Telegram refuses the chat (`crashcart attention` then names it).
-- Both left out or empty, serve runs without Telegram: it writes `telegram: off` (warning) at start, and `crashcart attention`
-  has the notice `telegramOff` until they are given. What needs a person is in `crashcart attention`'s `needs` as
-  always, and someone has to ask for it. Once they are given and serve is restarted, one message to each chat says how many
-  findings came to need a person while it was off, or waited unsent when it went off, and still do; `needs` has them.
-  What begins to need a person from then is told each in a message of its own.
-  A chat that refused that first message (`telegram: sent` with `refused`: its id is wrong, or the bot was not opened in
-  it), or that is added later, is not sent it again: read `needs` then.
-- A chat taken out of `TELEGRAM_CHAT_IDS` is sent nothing from the restart on: what still waited for it is dropped. Findings
-  that no chat took, and that wait for no other chat, are then told to the chats now set in one message that counts them.
 - *Unchecked from here*: the box's Caddyfile forwards crashcart.example.com to 127.0.0.1:9003.
 - Optional: `BLOB_DIR` (default blobs/ beside the database; elsewhere it needs `ReadWritePaths=` in the unit),
   `LISTEN_ADDR` (default 127.0.0.1:9003), `LOG_LEVEL` (the libraries' records: trace, debug, info, notice, warning,
@@ -297,22 +283,15 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   not be read; it is tried again by itself. `worker: stopped`: the database failed under the worker; the report stays
   due.
 - `verify: failed` (`deploy`, `error`): one deploy's look failed and is made again an hour later. `verify: stopped`,
-  `person: stopped`, `daily: stopped` (`error`): the database or the disk failed under that pass; the next tick runs
+  `daily: stopped` (`error`): the database or the disk failed under that pass; the next tick runs
   it again (the daily pass an hour later).
-- `telegram: getMe failed`: Telegram did not answer at start; nobody is told through it until it does.
-  `telegram: sent` with `"delivery":"failed"`: a send that is tried again.
 - `systemd: notify failed`: serve could not reach systemd's socket; the watchdog will restart it.
 - `api: refused` or `ingest: refused` with a `status` of 500 or more.
 
 **warning**
-- `serve: pass running long` (`pass`: daily, verify or person; `started_at_ms`): a pass of the tick has run 30 s.
+- `serve: pass running long` (`pass`: daily or verify; `started_at_ms`): a pass of the tick has run 30 s.
   When systemd then writes `Watchdog timeout` (after 180 s without a tick) and kills serve, this line names the pass
   that did not return.
-- `telegram: sent` with `"delivery":"refused"` (`chat`, `error`): the chat blocked or removed the bot;
-  `crashcart attention` names the chat until a later message to it is delivered. Add the bot back or take the chat out of
-  TELEGRAM_CHAT_IDS.
-- `telegram: off` (`detail`): serve started with neither of Telegram's settings (Install step 4), so nobody is told
-  through it.
 - `serve: test levers set` (`levers`): crashcart.env holds a setting only tests give; remove it.
 
 **notice**: a client or a person was refused.
@@ -335,14 +314,6 @@ The few lines that are not JSON are a start's refusal (`crashcart: …`, stderr)
   `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `ongoing` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
-- `told` (`finding`, `project`, `reason`), `told together` (`findings`: those left untold before, told in one
-  message that counts them), `untold` (the same, of a reason no chat was told of as Telegram is off, or
-  as no chat took the message before those it still waited for were taken out of the settings),
-  `telegram: on`, `telegram: sent` delivered, `telegram: passed` (a
-  notification deleted unsent, its reason having passed), `telegram: dropped` (one deleted unsent as Telegram is off),
-  `telegram: dropped for chats taken out` (`count`, `chats`: those deleted unsent as TELEGRAM_CHAT_IDS no longer names
-  their chats; a reason no chat took and that waits for no chat still set is then `untold`, and told together to the
-  chats now set).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
 - `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`: serve saw `crashcart-admin binary`
   change the declarations (within a second; one made while serve is stopped has systemd-run's line alone).
@@ -421,18 +392,7 @@ SELECT id, project_id, subject, state, escalation, datetime(opened_at/1000000,'u
 SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_log ORDER BY id;
 ```
 
-8. Whether a person was told (an `untold` entry of query 7's log says that no chat took it, as Telegram was off or the
-   chats it waited for were taken out of the settings, and a `told` one after it that the message counting such findings
-   told it; `sent_at` is set for a chat's refusal too; `telegram: sent` says which):
-
-```sql
-SELECT finding_id, reason, chat, datetime(due_at/1000000,'unixepoch'), datetime(sent_at/1000000,'unixepoch')
-FROM notifications;
-SELECT chat, datetime(last_delivered_at/1000000,'unixepoch'), datetime(last_refused_at/1000000,'unixepoch')
-FROM chats;
-```
-
-9. Reports waiting or failed:
+8. Reports waiting or failed:
 
 ```sql
 SELECT id, project_id, kind, datetime(received_at/1000000,'unixepoch'), datetime(next_try_at/1000000,'unixepoch'),
@@ -440,7 +400,7 @@ SELECT id, project_id, kind, datetime(received_at/1000000,'unixepoch'), datetime
 FROM reports WHERE symbolication = '{"waiting":{}}' OR next_try_at IS NOT NULL;
 ```
 
-10. Unsymbolicated errors with the files they lacked, the binaries declared symbol-less, and reports not read:
+9. Unsymbolicated errors with the files they lacked, the binaries declared symbol-less, and reports not read:
 
 ```sql
 SELECT p.slug, b.name, b.reason, datetime(b.declared_at/1000000,'unixepoch')
@@ -451,13 +411,13 @@ SELECT id, kind, substr(symbolication,1,100) FROM reports
 WHERE json_type(symbolication,'$.raw') IS NOT NULL OR json_type(symbolication,'$.failed') IS NOT NULL;
 ```
 
-11. What was uploaded (its size: `ls -l /var/lib/crashcart/blobs/<blob_key>`):
+10. What was uploaded (its size: `ls -l /var/lib/crashcart/blobs/<blob_key>`):
 
 ```sql
 SELECT kind, debug_id, datetime(uploaded_at/1000000,'unixepoch'), blob_key FROM symbol_files WHERE project_id = ?;
 ```
 
-12. Events counted against bodies kept:
+11. Events counted against bodies kept:
 
 ```sql
 SELECT g.id, substr(g.title,1,50), r.version, gr.events,
@@ -467,13 +427,13 @@ FROM group_releases gr JOIN groups g ON g.id = gr.group_id JOIN releases r ON r.
 WHERE g.project_id = ?;
 ```
 
-13. Tool calls (also `crashcart-admin tool-calls`):
+12. Tool calls (also `crashcart-admin tool-calls`):
 
 ```sql
 SELECT date(day*86400,'unixepoch'), tool, token, calls FROM tool_days ORDER BY day, tool;
 ```
 
-14. Reports by kind and outcome:
+13. Reports by kind and outcome:
 
 ```sql
 SELECT kind, json_extract(symbolication,'$.done._0.outcome'), count(*), sum(blob_key IS NOT NULL),
@@ -481,7 +441,7 @@ SELECT kind, json_extract(symbolication,'$.done._0.outcome'), count(*), sum(blob
 FROM reports GROUP BY 1, 2;
 ```
 
-15. Size:
+14. Size:
 
 ```sql
 SELECT (SELECT count(*) FROM batches), (SELECT count(*) FROM reports), (SELECT count(*) FROM lines),
@@ -489,10 +449,12 @@ SELECT (SELECT count(*) FROM batches), (SELECT count(*) FROM reports), (SELECT c
 ```
 
 Not answerable from the box: why a recurring group opened no ongoing finding (the `ongoing` line is written only for
-one that opened; the rule's thresholds are server/SPEC.md section 6.5, and query 12 with `group_installs` gives its
+one that opened; the rule's thresholds are server/SPEC.md section 6.5, and query 11 with `group_installs` gives its
 counts).
 
 ## Agents' schedule
 
-None runs: no machine starts an agent on crashcart's findings by itself, so a finding is read when a person asks an
-agent to, and one nobody took is told on Telegram, where it is set, 25 hours after it opened (`waiting`).
+crashcart is built for an agent run once a day that takes `crashcart findings`, works each brief, and reads
+`crashcart attention` to the person; it is the one way a person hears of what waits on them, as crashcart tells no one.
+None runs yet: no machine starts that agent by itself, so a finding is read when a person asks an agent to, and one
+nobody took is in `crashcart attention`'s `needs` 25 hours after it opened (`waiting`).

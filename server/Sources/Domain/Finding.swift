@@ -82,14 +82,6 @@ public enum FindingLogEntry: Equatable, Sendable, Codable {
   case escalated(String)
   /// Its subject came back in the window of `deploy`, which logs it once.
   case recurred(Evidence, deploy: DeployID)
-  /// A person was told, once for each occasion of the reason; of a stale fix, with the deploys that held its commit
-  /// and settled nothing, as they stood then.
-  case told(PersonReason, unsettled: [UnsettledFix])
-  /// No person was told of an occasion of the reason, as Telegram was off when it came due, or no chat took the
-  /// message before Telegram went off or the chats it still waited for were taken out of the settings; the same of a
-  /// stale fix. If the reason still stands once Telegram is on, one message counts every finding left so, and a `told`
-  /// entry follows.
-  case untold(PersonReason, unsettled: [UnsettledFix])
 }
 
 /// A deploy whose release registered a fix's commit, as the fix's person reason reads it.
@@ -129,7 +121,7 @@ public struct UnsettledFix: Equatable, Sendable, Codable {
   }
 }
 
-/// Why a person is told: the one list the attention tool and Telegram both read.
+/// Why the attention tool names a finding for a person.
 public enum PersonReason: String, Sendable, Codable, CaseIterable {
   case escalated, waiting, staleFix
 }
