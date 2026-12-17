@@ -9,8 +9,12 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import vigil.sdk.api.GetSettings
+import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.OneRPCJson
+import vigil.sdk.api.OperationBudget
 import vigil.sdk.api.SendRecords
+import vigil.sdk.api.Settings
 
 /** vigil's v1/SendRecords as ingest answers it: 200, or a status and its error body. */
 class HttpSenderTest {
@@ -55,7 +59,7 @@ class HttpSenderTest {
 
     @Test
     fun aStoredBatchArrivesWholeAsGzippedJsonWithTheBearerKey() {
-        assertEquals(Sent.Stored, sender.send(batch))
+        assertEquals(storedAtOne, sender.send(batch))
         assertEquals("/v1/SendRecords", path)
         assertArrayEquals(
             OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray(),
@@ -64,6 +68,42 @@ class HttpSenderTest {
         assertEquals("Bearer key-1", auth)
         assertEquals("application/json", contentType)
         assertEquals("gzip", contentEncoding)
+    }
+
+    /**
+     * A settings call names the install's release and is answered with the service's settings,
+     * which the next launch samples by.
+     */
+    @Test
+    fun aSettingsCallIsAnsweredWithTheServicesSettings() {
+        storedBody =
+            """{"settings":{"rate":0.25,"threshold":"warn",""" +
+                """"budgets":[{"operation":"checkout","milliseconds":800}]}}"""
+        val launch = launchOf("219")
+        val call =
+            GetSettings.Input(
+                installID = launch.installID,
+                version = launch.version,
+                build = launch.build,
+                environment = launch.environment,
+                platform = launch.platform,
+            )
+        assertEquals(
+            Sent.Stored(
+                Settings(
+                    rate = 0.25,
+                    threshold = LogSeverity.warn,
+                    budgets = listOf(OperationBudget("checkout", 800)),
+                ),
+            ),
+            sender.ask(call),
+        )
+        assertEquals("/v1/GetSettings", path)
+        assertEquals("Bearer key-1", auth)
+        assertEquals(
+            OneRPCJson.encodeToString(serializer<GetSettings.Input>(), call),
+            got.toString(Charsets.UTF_8),
+        )
     }
 
     @Test

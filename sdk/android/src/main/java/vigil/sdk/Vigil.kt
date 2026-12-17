@@ -76,7 +76,7 @@ public object Vigil {
                 version = cut(pkg.versionName.orEmpty(), MAX_FIELD_CHARS),
                 build = versionCode(pkg).toString(),
             )
-        val launch = { installID: String ->
+        val launch = { installID: String, sampling: Sampling ->
             Launch(
                 installID = installID,
                 version = release.version,
@@ -85,11 +85,9 @@ public object Vigil {
                 osVersion = cut(Build.VERSION.RELEASE.orEmpty(), MAX_FIELD_CHARS),
                 deviceModel = cut(Build.MODEL.orEmpty(), MAX_FIELD_CHARS),
                 platform = Platform.android(AndroidBuild(r8MapID = r8MapId())),
-                // every launch is sampled at the rate 1 until the SDK keeps the settings vigil
-                // answers (stage 23's sampling): a service set to a lower rate refuses these
-                sampled = true,
-                rate = 1.0,
-                threshold = LogSeverity.error,
+                sampled = sampling.sampled,
+                rate = sampling.rate,
+                threshold = sampling.threshold,
             )
         }
         val dir = File(context.noBackupFilesDir, "vigil")
@@ -111,6 +109,7 @@ public object Vigil {
                 Executors.newSingleThreadScheduledExecutor { run ->
                     Thread(run, "vigil").apply { isDaemon = true }
                 },
+                Process.myPid().toLong(),
             )
         recorder = r
         if (exitRecords) {
@@ -184,9 +183,11 @@ public object Vigil {
      * and the first such line is said once on System.err: a line logged too early does not fail the
      * app.
      *
-     * An `ERROR` or a `FATAL` is also an error vigil groups by where it was logged, the caller's
-     * stack, and judges as it does a crash: the first one a launch logs at a site is sent as a
-     * report of its own. Only these two take the stack, which costs a Throwable.
+     * A line at or above the service's threshold (`ERROR` until vigil has answered, and as `vigil
+     * service set` changes it, from the first launch after vigil's next answer reaches the install,
+     * within a day) is also an error vigil groups by where it was logged, the caller's stack, and
+     * judges as it does a crash: the first one a launch logs at a site is sent as a report of its
+     * own. Only these take the stack, which costs a Throwable.
      */
     public fun log(severity: Severity, message: String) {
         val r = recorder
@@ -206,14 +207,12 @@ public object Vigil {
             }
             return
         }
-        val site =
-            if (severity == Severity.ERROR || severity == Severity.FATAL) {
-                callerSite(Throwable().stackTrace)
-            } else {
-                null
-            }
-        r.log(severity, message, null, site)
+        r.log(severity, message, null, siteOf(severity, r.threshold))
     }
+
+    /** Where a line at or above [threshold] was logged, read from here; none under it. */
+    internal fun siteOf(severity: Severity, threshold: LogSeverity): JVMSite? =
+        if (severity.wire.rank() >= threshold.rank()) callerSite(Throwable().stackTrace) else null
 
     private val droppedBeforeStart = AtomicBoolean(false)
 
@@ -246,14 +245,16 @@ public object Vigil {
 
     /**
      * [start]'s disk work, apart from it so that a test runs it without a Context. [launch] is
-     * given the install's id, which is read here.
+     * given the install's id and its sampling by the kept settings, both read here; [pid] is this
+     * process's.
      */
     internal fun open(
         dir: File,
-        launch: (installID: String) -> Launch,
+        launch: (installID: String, sampling: Sampling) -> Launch,
         sender: Sender,
         now: () -> Long,
         executor: ScheduledExecutorService,
+        pid: Long,
     ): Recorder {
         var diskFailure: IOException? = null
         val stored =
@@ -263,7 +264,10 @@ public object Vigil {
                 diskFailure = e
                 StoredInstallId(UUID.randomUUID().toString(), replaced = false)
             }
-        val r = Recorder(dir, launch(stored.id), sender, now, executor)
+        // no settings kept, or none read, is an install vigil has not answered yet
+        val kept = if (diskFailure == null) KeptSettings.read(dir) else null
+        val sampling = Sampling.of(stored.id, kept, now())
+        val r = Recorder(dir, launch(stored.id, sampling), sender, now, executor, pid, kept)
         if (diskFailure == null) r.start() else r.stop(diskFailure)
         if (stored.replaced) {
             r.log(

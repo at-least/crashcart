@@ -60,13 +60,14 @@ class VigilTest {
         val r =
             Vigil.open(
                 dir,
-                { launchOf("219", installID = it) },
-                { batch ->
+                { id, _ -> launchOf("219", installID = id) },
+                senderOf { batch ->
                     synchronized(sent) { sent += batch }
-                    Sent.Stored
+                    storedAtOne
                 },
                 { 1_000L },
                 executor,
+                1,
             )
         r.tickNow()
         executor.shutdownNow()

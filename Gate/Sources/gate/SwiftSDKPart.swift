@@ -7,7 +7,7 @@ let swiftSDKPart = Part("swift-sdk", on: .macOS) { (steps) throws(PartStopped) i
   try steps.check("build") {
     try run(["swift", "build", "--package-path", "sdk/swift", "--build-tests"])
   }
-  try steps.step("unit", reads: ["sdk/swift"]) {
+  try steps.step("unit", reads: ["sdk/swift", "sdk/testdata"]) {
     // its one test target, built by SwiftPM's default build, which swiftTests counts
     let counts = try swiftTests(package: "sdk/swift")
     let (end, output) = try attempt(["swift", "test", "--skip-build"], in: "sdk/swift")

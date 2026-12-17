@@ -16,7 +16,7 @@ class LaunchTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
     private val sent = mutableListOf<SendRecords.Input>()
 
-    @Volatile private var answer: Sent = Sent.Stored
+    @Volatile private var answer: Sent = storedAtOne
 
     @Volatile private var nowMs = 1_765_400_000_000L
     private val executors = mutableListOf<ScheduledExecutorService>()
@@ -27,12 +27,14 @@ class LaunchTest {
         return Recorder(
             dir,
             launchOf("219"),
-            { batch ->
+            senderOf { batch ->
                 synchronized(sent) { sent += batch }
                 answer
             },
             { nowMs },
             executor,
+            1,
+            null,
         )
     }
 

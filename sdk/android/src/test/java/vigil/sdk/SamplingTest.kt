@@ -1,0 +1,379 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
+package vigil.sdk
+
+import java.io.File
+import java.nio.file.Files
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import vigil.sdk.Vigil.Severity
+import vigil.sdk.api.BatchRecord
+import vigil.sdk.api.GetSettings
+import vigil.sdk.api.JVMFrame
+import vigil.sdk.api.JVMSite
+import vigil.sdk.api.LogSeverity
+import vigil.sdk.api.SendRecords
+
+/** Launches of one install, each sampled by the settings the launches before it kept. */
+class SamplingTest {
+    private val dir: File = Files.createTempDirectory("vigil").toFile()
+    private val sent = mutableListOf<SendRecords.Input>()
+    private val asked = mutableListOf<GetSettings.Input>()
+
+    @Volatile private var answer: Sent = storedAtOne
+
+    @Volatile private var askAnswer: Sent = storedAtOne
+
+    @Volatile private var nowMs = 1_765_400_000_000L
+    private val executors = mutableListOf<ScheduledExecutorService>()
+
+    /** The calls in the order they were made: `ask` or `send`. */
+    private val calls = mutableListOf<String>()
+
+    private val sender =
+        senderOf(
+            ask = { call ->
+                synchronized(sent) {
+                    asked += call
+                    calls += "ask"
+                }
+                askAnswer
+            },
+        ) { batch ->
+            synchronized(sent) {
+                sent += batch
+                calls += "send"
+            }
+            answer
+        }
+
+    init {
+        // the install's id, whose fraction is 0.696 (sdk/testdata/sampling.json)
+        writeAtomically(File(dir, "install_id"), INSTALL.toByteArray())
+    }
+
+    /** A launch of [version] in the process [pid], as `Vigil.start` opens it. */
+    private fun launch(pid: Long, version: String = "219"): Recorder {
+        val executor = Executors.newSingleThreadScheduledExecutor()
+        executors += executor
+        return Vigil.open(
+            dir,
+            { id, sampling ->
+                launchOf(version, installID = id)
+                    .copy(
+                        sampled = sampling.sampled,
+                        rate = sampling.rate,
+                        threshold = sampling.threshold,
+                    )
+            },
+            sender,
+            { nowMs },
+            executor,
+            pid,
+        )
+    }
+
+    @After
+    fun endTheLaunches() {
+        executors.forEach { it.shutdownNow() }
+    }
+
+    private fun sentNow() = synchronized(sent) { sent.toList() }
+
+    private fun keep(rate: Double, version: String = "219", answeredAtMs: Long = nowMs) =
+        KeptSettings.write(
+            dir,
+            KeptSettings(
+                settings = settingsOf(rate),
+                answeredAtMs = answeredAtMs,
+                version = version,
+                build = "1",
+            ),
+        )
+
+    private val site = JVMSite(listOf(JVMFrame("shop.Pay", "pay", "Pay.kt", 3)))
+
+    /**
+     * Both SDKs sample an install alike: the vectors are Python's, apart from either SDK, and hold
+     * an id whose first byte has its top bit set, which a signed read would sample at every rate,
+     * and each id at its own fraction, which a `<=` would sample.
+     */
+    @Test
+    fun theTwoSDKsSampleTheSameInstalls() {
+        val vectors = Json.parseToJsonElement(File("../testdata/sampling.json").readText())
+        val cases = vectors.jsonObject.getValue("cases").jsonArray
+        assertTrue("${cases.size} cases", cases.size >= 8)
+        for (case in cases) {
+            val id = case.jsonObject.getValue("installID").jsonPrimitive.content
+            val fraction = case.jsonObject.getValue("fraction").jsonPrimitive.double
+            assertEquals(id, fraction, Sampling.fractionOf(id), 0.0)
+            for (rated in case.jsonObject.getValue("rates").jsonArray) {
+                val rate = rated.jsonObject.getValue("rate").jsonPrimitive.double
+                val sampled = rated.jsonObject.getValue("sampled").jsonPrimitive.boolean
+                assertEquals("$id at $rate", sampled, Sampling.sampled(id, rate))
+            }
+        }
+    }
+
+    /**
+     * An install vigil has not answered yet sends its problems alone, with the lines before each,
+     * and asks for its settings, which the next launch samples by; no start, no line of itself.
+     */
+    @Test
+    fun anInstallWithNoSettingsYetSendsItsProblemsAlone() {
+        val first = launch(pid = 1)
+        first.log(Severity.INFO, "opened the cart", null, null)
+        first.log(Severity.ERROR, "card declined", null, site)
+        first.tickNow()
+        assertEquals(listOf("219"), asked.map { it.version })
+        val batches = sentNow()
+        assertEquals("one batch, no start: $batches", listOf(false), batches.map { it.launchStart })
+        val problem = batches.single()
+        assertEquals(1, problem.loggedErrors.size)
+        assertEquals(listOf("opened the cart", "card declined"), problem.logs.map { it.message })
+        assertEquals(listOf(2L, 2L), problem.logs.map { it.contextOf })
+        assertEquals(
+            "no settings: the rate 1 and the threshold error",
+            Triple(false, 1.0, LogSeverity.error),
+            Triple(problem.launch.sampled, problem.launch.rate, problem.launch.threshold),
+        )
+
+        // vigil answered the rate 1: the next launch is sampled, and asks no more today
+        val next = launch(pid = 2)
+        next.log(Severity.INFO, "opened the cart", null, null)
+        next.tickNow()
+        assertEquals(1, asked.size)
+        val later = sentNow().drop(1)
+        assertEquals(1, later.count { it.launchStart })
+        assertEquals(listOf(true, true), later.map { it.launch.sampled })
+        assertEquals(listOf("opened the cart"), later.flatMap { it.logs }.map { it.message })
+        assertEquals(listOf(null), later.flatMap { it.logs }.map { it.contextOf })
+    }
+
+    /**
+     * An install outside the sample sends no line of itself and counts no session: each problem
+     * goes with the last 50 lines the device kept, this launch's and the one's before, and the exit
+     * record of the process before with that process's last lines.
+     */
+    @Test
+    fun anInstallNotSampledSendsItsProblemsWithTheirContextAlone() {
+        keep(rate = 0.5)
+        answer = Sent.Stored(settingsOf(0.5))
+        val first = launch(pid = 1)
+        for (n in 1..60) first.log(Severity.INFO, "line $n", null, null)
+        first.tickNow()
+        first.log(Severity.ERROR, "card declined", null, site)
+        first.tickNow()
+        // killed before its tick: the next launch seals it into the ring for the exit record
+        first.log(Severity.INFO, "after the error", null, null)
+        first.drain(5_000)
+        assertEquals(1, sentNow().size)
+        val problem = sentNow().single()
+        assertEquals(false, problem.launch.sampled)
+        assertEquals(0.5, problem.launch.rate, 0.0)
+        assertEquals(
+            (12..60).map { "line $it" } + "card declined",
+            problem.logs.map { it.message },
+        )
+        assertEquals(setOf(50L), problem.logs.map { it.contextOf }.toSet())
+        assertTrue(
+            "the report last: ${problem.records.last()}",
+            problem.records.last() is BatchRecord.loggedError,
+        )
+
+        val next = launch(pid = 2)
+        next.reportExits {
+            listOf(
+                exitOf(1, nowMs, reason = 4),
+                exitOf(7, nowMs - 9, reason = 4),
+                // swiped away while in the background: no problem, and not sent outside the sample
+                exitOf(8, nowMs - 5, reason = 10).copy(importance = 400),
+            )
+        }
+        next.drain(5_000)
+        val exits = sentNow().drop(1)
+        assertEquals(listOf(7L, 1L), exits.flatMap { it.exits }.map { it.pid })
+        assertEquals(emptyList<String>(), exits.first().logs.map { it.message })
+        assertEquals(
+            listOf("card declined", "after the error"),
+            exits.last().logs.map { it.message }.takeLast(2),
+        )
+        assertEquals(50, exits.last().logs.size)
+        assertEquals(listOf(false, false), exits.map { it.launchStart })
+    }
+
+    /**
+     * Every answer carries the settings, which the next launch samples by: a launch's sampling is
+     * fixed at its start. A launch asks for them when none were answered in a day or the last
+     * answer was another release's.
+     */
+    @Test
+    fun theSettingsReachAnInstallInEveryAnswer() {
+        keep(rate = 1.0)
+        val first = launch(pid = 1)
+        answer = Sent.Stored(settingsOf(0.5, LogSeverity.warn))
+        askAnswer = answer
+        first.log(Severity.INFO, "sampled", null, null)
+        first.tickNow()
+        assertEquals(
+            "sampled to its end",
+            listOf(true, true),
+            sentNow().map { it.launch.sampled },
+        )
+        assertEquals(emptyList<GetSettings.Input>(), asked)
+
+        val second = launch(pid = 2)
+        assertEquals(LogSeverity.warn, second.threshold)
+        second.tickNow()
+        assertEquals(emptyList<GetSettings.Input>(), asked)
+
+        nowMs += SETTINGS_MAX_AGE_MS + 1
+        launch(pid = 3).tickNow()
+        assertEquals(1, asked.size)
+        launch(pid = 4, version = "220").tickNow()
+        assertEquals(listOf("219", "220"), asked.map { it.version })
+        assertEquals("the first launch's start alone", 1, sentNow().count { it.launchStart })
+    }
+
+    /**
+     * The exit record of the process before goes under that process's launch, so its crash weighs
+     * as the launch it ended: a first launch, outside the sample, sends its crash with its lines
+     * and counts it in no rate; a sampled one's crash counts beside its session. Under a rate
+     * changed since, which vigil may no longer hold, it goes under the running launch instead.
+     */
+    @Test
+    fun aCrashIsSentUnderTheLaunchItEnded() {
+        val first = launch(pid = 1)
+        first.log(Severity.INFO, "opened the app", null, null)
+        first.tickNow()
+        answer = Sent.Stored(settingsOf(0.9))
+        val second = launch(pid = 2)
+        second.reportExits {
+            listOf(exitOf(1, nowMs, reason = 4), exitOf(9, nowMs - 9, reason = 4))
+        }
+        second.tickNow()
+        val crashes = sentNow().filter { it.exits.isNotEmpty() }
+        assertEquals(listOf(9L, 1L), crashes.flatMap { it.exits }.map { it.pid })
+        assertEquals(listOf(true, false), crashes.map { it.launch.sampled })
+        assertEquals(
+            listOf(emptyList(), listOf("opened the app")),
+            crashes.map { batch ->
+                batch.logs.map { it.message }
+            },
+        )
+
+        // the second launch was sampled at 1, the third at 0.9: the crash goes under the third
+        val third = launch(pid = 3)
+        third.reportExits { listOf(exitOf(2, nowMs, reason = 4)) }
+        third.drain(5_000)
+        val last = sentNow().last { it.exits.isNotEmpty() }
+        assertEquals(listOf(2L), last.exits.map { it.pid })
+        assertEquals(true to 0.9, last.launch.sampled to last.launch.rate)
+    }
+
+    /**
+     * A launch samples by no settings vigil may no longer hold: answered more than two days ago, or
+     * in the clock's future, or kept in a file that cannot be read, they are none: the launch sends
+     * its problems alone, at no rate vigil checks, and asks again.
+     */
+    @Test
+    fun settingsVigilMayNoLongerHoldAreNone() {
+        val twoDays = 2 * SETTINGS_MAX_AGE_MS
+        for ((pid, kept) in
+            listOf<Pair<Long, () -> Unit>>(
+                1L to { keep(rate = 1.0, answeredAtMs = nowMs - twoDays - 1) },
+                2L to { keep(rate = 1.0, answeredAtMs = nowMs + 60_000) },
+                3L to { File(dir, "settings").writeText("{\"settings\":") },
+            )) {
+            kept()
+            val r = launch(pid = pid)
+            r.tickNow()
+            assertEquals("launch $pid", false to LogSeverity.error, false to r.threshold)
+            assertEquals("launch $pid asked", pid.toInt(), asked.size)
+            assertEquals("launch $pid: no start", 0, sentNow().count { it.launchStart })
+        }
+        keep(rate = 1.0, answeredAtMs = nowMs - twoDays)
+        launch(pid = 4).tickNow()
+        assertEquals("settings of two days are still held", 1, sentNow().count { it.launchStart })
+    }
+
+    /**
+     * A launch asks before it sends; vigil out of reach holds the batches back with the call, and a
+     * refusal of the call, said in a line, holds back none.
+     */
+    @Test
+    fun aSettingsCallGoesFirstAndARefusalHoldsNoBatchBack() {
+        // answered a day and a minute ago: due, and still held, so the launch is sampled
+        keep(rate = 1.0, answeredAtMs = nowMs - SETTINGS_MAX_AGE_MS - 60_000)
+        askAnswer = Sent.Later("offline")
+        val first = launch(pid = 1)
+        first.tickNow()
+        assertEquals(listOf("ask"), calls)
+        nowMs += 60 * 60 * 1000L
+        askAnswer = Sent.Refused("no such release")
+        first.log(Severity.INFO, "opened the app", null, null)
+        first.tickNow()
+        assertEquals(listOf("ask", "ask", "send", "send"), calls)
+        first.tickNow()
+        assertEquals(
+            listOf("opened the app", "vigil.settings status=refused reason=no such release"),
+            sentNow().flatMap { it.logs }.map { it.message },
+        )
+        assertEquals("asked no more this launch", 2, asked.size)
+    }
+
+    /**
+     * The ring keeps the lines a sampled launch sent too: a problem of the launch after, outside
+     * the sample, goes with them.
+     */
+    @Test
+    fun theRingKeepsTheLinesASampledLaunchSent() {
+        keep(rate = 1.0)
+        answer = Sent.Stored(settingsOf(0.5))
+        val sampled = launch(pid = 1)
+        sampled.log(Severity.INFO, "sampled line", null, null)
+        sampled.tickNow()
+        val outside = launch(pid = 2)
+        outside.log(Severity.ERROR, "card declined", null, site)
+        outside.tickNow()
+        val problem = sentNow().last()
+        assertEquals(
+            listOf("sampled line", "card declined"),
+            problem.logs.map { it.message },
+        )
+    }
+
+    /** A line at or above the launch's threshold is a logged error, and takes its site. */
+    @Test
+    fun aLineAtOrAboveTheThresholdTakesItsSite() {
+        assertNotNull("a warn at the threshold warn", Vigil.siteOf(Severity.WARN, LogSeverity.warn))
+        assertNotNull(
+            "a fatal over the threshold error",
+            Vigil.siteOf(Severity.FATAL, LogSeverity.error),
+        )
+        assertNull(Vigil.siteOf(Severity.INFO, LogSeverity.warn))
+        assertNull(Vigil.siteOf(Severity.WARN, LogSeverity.error))
+        // a threshold word this SDK does not know is error: no info or warn line sends a report
+        assertNull(Vigil.siteOf(Severity.WARN, LogSeverity("loud")))
+        assertNotNull(
+            "an error at an unknown threshold",
+            Vigil.siteOf(Severity.ERROR, LogSeverity("loud")),
+        )
+    }
+
+    private companion object {
+        const val INSTALL = "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b"
+    }
+}

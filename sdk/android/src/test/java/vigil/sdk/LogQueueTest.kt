@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package vigil.sdk
 
 import java.io.File
@@ -6,6 +8,10 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import vigil.sdk.api.JVMFrame
+import vigil.sdk.api.JVMSite
+import vigil.sdk.api.LogSite
+import vigil.sdk.api.LoggedError
 
 class LogQueueTest {
     private val dir: File = Files.createTempDirectory("logqueue").toFile()
@@ -17,19 +23,47 @@ class LogQueueTest {
     private fun LogQueue.readBack(batch: File) = checkNotNull(read(batch))
 
     /**
+     * A problem outside the sample goes with its context while the batch fits the cap, and without
+     * it past the cap: the problem is worth more than the lines before it, and a batch past the cap
+     * is never sent.
+     */
+    @Test
+    fun aContextThatWouldPassTheCapIsLeftOutAndTheProblemSent() {
+        val logged =
+            LoggedError(
+                at = kotlin.time.Instant.fromEpochMilliseconds(5),
+                severity = vigil.sdk.api.LogSeverity.error,
+                message = "card declined",
+                count = 1,
+                site = LogSite.jvm(JVMSite(listOf(JVMFrame("shop.Pay", "pay", "Pay.kt", 3)))),
+            )
+        for ((lineChars, contextLines) in listOf(10 to 3, 2_000 to 0)) {
+            val folder = Files.createTempDirectory("logqueue").toFile()
+            val q = LogQueue(folder, 4_000)
+            q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
+            repeat(3) { q.append(line("x".repeat(lineChars))) }
+            q.seal(logged)
+            val batch = q.readBack(q.batches().single())
+            assertEquals("lines of $lineChars characters", contextLines, batch.logs.size)
+            assertEquals(listOf("card declined"), batch.loggedErrors.map { it.message })
+            assertEquals("a problem sent is not too large", 0, q.takeTooLarge())
+        }
+    }
+
+    /**
      * A process killed mid-write leaves a partial line: the next launch seals the lines before it
      * under the launch that wrote them, says how many it could not read, and starts its own.
      */
     @Test
     fun aKilledLaunchsLinesAreSealedUnderItsOwnReleaseByTheNext() {
         val first = LogQueue(dir, Long.MAX_VALUE)
-        first.open(launch("219"), nowMs = 10)
+        first.open(launch("219"), nowMs = 10, pid = 1)
         first.append(line("a"))
         first.append(line("b"))
         File(dir, "current.lines").appendBytes("{\"at".toByteArray())
 
         val second = LogQueue(dir, Long.MAX_VALUE)
-        val left = second.open(launch("220"), nowMs = 20)
+        val left = second.open(launch("220"), nowMs = 20, pid = 1)
         assertEquals(LogQueue.SealResult(sealed = true, unreadableLines = 1), left)
         second.append(line("c"))
         second.seal()
@@ -59,7 +93,7 @@ class LogQueueTest {
         val q = LogQueue(dir, Long.MAX_VALUE)
         assertEquals(
             LogQueue.SealResult(sealed = false, unreadableLines = 1),
-            q.open(launch("220"), nowMs = 20),
+            q.open(launch("220"), nowMs = 20, pid = 1),
         )
         assertEquals(
             listOf("220" to true),
@@ -71,7 +105,7 @@ class LogQueueTest {
     @Test
     fun aBatchPastTheCapIsNeverSealed() {
         val q = LogQueue(dir, 1024)
-        q.open(launch("219"), nowMs = 10)
+        q.open(launch("219"), nowMs = 10, pid = 1)
         q.append(line("a".repeat(1024)))
         assertEquals(LogQueue.SealResult(sealed = false, unreadableLines = 0), q.seal())
         assertEquals("the start's batch alone", 1, q.batches().size)
@@ -88,13 +122,13 @@ class LogQueueTest {
     @Test
     fun aBatchAtTheCapIsSealedAndOneAByteShortOfRoomIsNot() {
         val measure = LogQueue(Files.createTempDirectory("measure").toFile(), Long.MAX_VALUE)
-        measure.open(launch("219"), nowMs = 10)
+        measure.open(launch("219"), nowMs = 10, pid = 1)
         measure.append(line("x".repeat(500)))
         measure.seal()
         val size = measure.batches().maxOf { it.length() }
         for ((cap, sealed) in listOf(size to true, size - 1 to false)) {
             val q = LogQueue(Files.createTempDirectory("cap").toFile(), cap)
-            q.open(launch("219"), nowMs = 10)
+            q.open(launch("219"), nowMs = 10, pid = 1)
             q.append(line("x".repeat(500)))
             assertEquals("a cap of $cap bytes", sealed, q.seal().sealed)
         }
@@ -104,7 +138,7 @@ class LogQueueTest {
     @Test
     fun batchesComeBackInTheOrderTheyWereSealed() {
         val q = LogQueue(dir, Long.MAX_VALUE)
-        q.open(launch("219"), nowMs = 10)
+        q.open(launch("219"), nowMs = 10, pid = 1)
         val sealed = (1..300).map { "line $it" }
         for (body in sealed) {
             q.append(line(body))
@@ -119,7 +153,7 @@ class LogQueueTest {
     @Test
     fun trimDeletesTheOldestBatchesPastTheCap() {
         val q = LogQueue(dir, Long.MAX_VALUE)
-        q.open(launch("219"), nowMs = 10)
+        q.open(launch("219"), nowMs = 10, pid = 1)
         q.batches().single().delete()
         q.append(line("old"))
         q.seal()
@@ -142,7 +176,7 @@ class LogQueueTest {
     @Test
     fun aRecordStampedInTheFutureHidesNoLaterRecord() {
         val q = LogQueue(dir, Long.MAX_VALUE)
-        q.open(launch("219"), nowMs = 10)
+        q.open(launch("219"), nowMs = 10, pid = 1)
         val now = 1_765_400_000_000L
         val future = exitOf(pid = 1, atMs = now + 3L * 365 * 24 * 3600 * 1000, reason = 4)
         assertEquals(1, q.appendExits(listOf(future)))
@@ -159,7 +193,7 @@ class LogQueueTest {
     @Test
     fun trimDeletesLinesBeforeStartsAndCrashesAndCountsEachKind() {
         val q = LogQueue(dir, Long.MAX_VALUE)
-        q.open(launch("219"), nowMs = 10)
+        q.open(launch("219"), nowMs = 10, pid = 1)
         Thread.sleep(2)
         q.appendExits(
             listOf(exitOf(pid = 1, atMs = 20, reason = 4, traceBase64 = "A".repeat(4000))),
@@ -204,7 +238,7 @@ class LogQueueTest {
         cut.setLastModified(now - 120_000)
         val underWay = File(dir, "crash-7.tmp")
         underWay.writeText("1")
-        LogQueue(dir, Long.MAX_VALUE).open(launch("219"), nowMs = now)
+        LogQueue(dir, Long.MAX_VALUE).open(launch("219"), nowMs = now, pid = 1)
         assertEquals(
             listOf("crash-7.tmp"),
             dir.names().filter { it.endsWith(".tmp") },

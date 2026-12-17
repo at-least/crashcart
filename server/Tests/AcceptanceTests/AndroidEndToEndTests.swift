@@ -139,6 +139,10 @@
                 "--es", "vigil", "http://127.0.0.1:\(serverPort)", "--es", "key", key,
               ] + extra)
           }
+          // the install's first launch has no settings: it asks for them, counts no session, and its logged error
+          // goes alone; the launches after it are sampled at the rate 1 vigil answers
+          try launch()
+          try await waitForJournal(server, #""msg":"settings: answered""#)
           for (crashes, crash) in zip(1..., ["jvm", "native"]) {
             try launch(["--es", "crash", crash])
             try await waitForTheCrash(adb: adb, serial: serial, crashes)
@@ -152,8 +156,8 @@
               description:
                 "\(error.description)\n\(try launchesSeen(server, adb: adb, serial: serial))")
           }
-          // each of the app's three launches sent its start item, the two that crashed too: with the baseline's four
-          // sessions and 1.0's two, nine, two of them crashed
+          // the three launches after the first, sampled, sent their starts: with the baseline's four sessions and
+          // 1.0's two, nine; each crash went under the launch it ended, sampled, so two of them crashed
           let counted = try await sessions(server, token: agent, "android")
           let seen = counted == (9, 2) ? "" : try launchesSeen(server, adb: adb, serial: serial)
           #expect(counted == (9, 2), "\(seen)")

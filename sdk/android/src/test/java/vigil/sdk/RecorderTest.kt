@@ -35,7 +35,7 @@ class RecorderTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
     private val sent = mutableListOf<SendRecords.Input>()
 
-    @Volatile private var answer: Sent = Sent.Stored
+    @Volatile private var answer: Sent = storedAtOne
 
     @Volatile private var nowMs = 1_000_000L
     private val executors = mutableListOf<ScheduledExecutorService>()
@@ -49,12 +49,14 @@ class RecorderTest {
         return Recorder(
             dir,
             launchOf(version).copy(deviceModel = "M511CD", installID = INSTALL),
-            { batch ->
+            senderOf { batch ->
                 sent += batch
                 answer
             },
             { nowMs },
             executor,
+            PID,
+            null,
         )
     }
 
@@ -178,14 +180,14 @@ class RecorderTest {
         answer = Sent.Refused("release is required")
         recorder.start()
         recorder.drain(5_000)
-        answer = Sent.Stored
+        answer = storedAtOne
         info("op=nav to=login")
         recorder.tickNow()
         // a batch of lines
         answer = Sent.Refused("release is required")
         info("op=nav to=home")
         recorder.tickNow()
-        answer = Sent.Stored
+        answer = storedAtOne
         recorder.tickNow()
         assertEquals(4, sent.size)
         assertEquals(listOf(refused, "op=nav to=login"), sent[1].messages())
@@ -231,7 +233,7 @@ class RecorderTest {
             listOf("vigil could not send, will retry: unavailable: ingest is behind"),
             errLines(),
         )
-        answer = Sent.Stored
+        answer = storedAtOne
         nowMs += 61_000
         recorder.tickNow()
         info("op=nav to=home")
@@ -255,8 +257,8 @@ class RecorderTest {
         val file = Files.createTempFile("vigil", "not-a-directory").toFile()
         val executor = Executors.newSingleThreadScheduledExecutor()
         executors += executor
-        val launch = { id: String -> launchOf("219", installID = id) }
-        val broken = Vigil.open(file, launch, { error("sent") }, { nowMs }, executor)
+        val launch = { id: String, _: Sampling -> launchOf("219", installID = id) }
+        val broken = Vigil.open(file, launch, senderOf { error("sent") }, { nowMs }, executor, PID)
         UUID.fromString(broken.installId)
         broken.log(Severity.INFO, "op=nav to=login", null, null)
         broken.tickNow()
@@ -376,7 +378,7 @@ class RecorderTest {
         recorder.start()
         recorder.tickNow()
         sent.clear()
-        answer = Sent.Stored
+        answer = storedAtOne
         nowMs += 30_000
         recorder.tickNow()
         // the line is sealed by the next tick
@@ -504,9 +506,13 @@ class RecorderTest {
             Recorder(
                 dir,
                 launchOf("219"),
-                { throw SecurityException("no INTERNET") },
+                senderOf(ask = { throw SecurityException("no INTERNET") }) {
+                    throw SecurityException("no INTERNET")
+                },
                 { nowMs },
                 executor,
+                PID,
+                null,
             )
         throwing.start()
         throwing.tickNow()
@@ -763,5 +769,6 @@ class RecorderTest {
 
     private companion object {
         const val INSTALL = "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b"
+        const val PID = 4242L
     }
 }

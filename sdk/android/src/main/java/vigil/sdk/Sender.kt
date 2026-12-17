@@ -9,6 +9,7 @@ import java.util.zip.GZIPOutputStream
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import vigil.sdk.api.GetSettings
 import vigil.sdk.api.OneRPCCallException
 import vigil.sdk.api.OneRPCRefused
 import vigil.sdk.api.OneRPCRequest
@@ -17,13 +18,19 @@ import vigil.sdk.api.OneRPCSignedInTransport
 import vigil.sdk.api.OneRPCUnreadableAnswer
 import vigil.sdk.api.OneRPCUnwritableInput
 import vigil.sdk.api.SendRecords
+import vigil.sdk.api.Settings
+import vigil.sdk.api.getSettings
 import vigil.sdk.api.sendRecords
 
-/** What vigil said to a batch. */
+/** What vigil said to a batch, or to a call for the settings. */
 internal sealed interface Sent {
-    data object Stored : Sent
+    /** Stored, or answered: the service's settings, which every answer carries. */
+    data class Stored(val settings: Settings) : Sent
 
-    /** 400: vigil never stores this batch; it is deleted. */
+    /**
+     * 400: vigil never stores this batch, which is deleted; or never answers this settings call,
+     * asked again at the next launch.
+     */
     data class Refused(val reason: String) : Sent
 
     /**
@@ -33,15 +40,19 @@ internal sealed interface Sent {
     data class Later(val reason: String) : Sent
 }
 
-internal fun interface Sender {
+internal interface Sender {
     /** [batch] is a sealed batch as [LogQueue] read it back. */
     fun send(batch: SendRecords.Input): Sent
+
+    /** Asks for the install's settings, naming the release it runs. */
+    fun ask(call: GetSettings.Input): Sent
 }
 
 /**
- * Sends a batch with the API's `sendRecords`, over an [OneRPCSignedInTransport] that POSTs its body
- * gzipped (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into
- * the app, so it cannot meet another version of one there.
+ * Sends a batch with the API's `sendRecords`, and asks for the settings with its `getSettings`,
+ * over an [OneRPCSignedInTransport] that POSTs its body gzipped (java.util.zip) on the platform's
+ * HttpURLConnection: the SDK brings no HTTP library into the app, so it cannot meet another version
+ * of one there.
  */
 internal class HttpSender(private val url: String, private val key: String) : Sender {
     /**
@@ -59,11 +70,19 @@ internal class HttpSender(private val url: String, private val key: String) : Se
             null
         }
 
-    override fun send(batch: SendRecords.Input): Sent {
+    override fun send(batch: SendRecords.Input): Sent = call { transport ->
+        transport.sendRecords(batch).settings
+    }
+
+    override fun ask(call: GetSettings.Input): Sent = call { transport ->
+        transport.getSettings(call).settings
+    }
+
+    /** One of the API's calls, its answer's settings or what failed it. */
+    private fun call(block: suspend (Transport) -> Settings): Sent {
         val transport = Transport(base ?: return Sent.Later("$url is not a URL"))
         return try {
-            inPlace { transport.sendRecords(batch) }
-            Sent.Stored
+            Sent.Stored(inPlace { block(transport) })
         } catch (e: OneRPCCallException) {
             when (e) {
                 // a batch JSON cannot hold is one it never will
@@ -145,8 +164,8 @@ internal class HttpSender(private val url: String, private val key: String) : Se
  * [OneRPCSignedInTransport.send], and [HttpSender]'s returns without suspending, so no coroutine
  * library is needed.
  */
-private fun inPlace(block: suspend () -> Unit) {
-    var result: Result<Unit>? = null
+private fun <T> inPlace(block: suspend () -> T): T {
+    var result: Result<T>? = null
     block.startCoroutine(Continuation(EmptyCoroutineContext) { result = it })
-    checkNotNull(result) { "the API's call suspended" }.getOrThrow()
+    return checkNotNull(result) { "the API's call suspended" }.getOrThrow()
 }

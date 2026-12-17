@@ -53,12 +53,14 @@ private func productsFolder(of package: String) throws -> String {
   try answer(["swift", "build", "--package-path", package, "--show-bin-path"] + native)
 }
 
-/// ShellCheck over the scripts that record server/testdata's answers: OneGate's standard reads no testdata folder.
+/// ShellCheck over the scripts that record server/testdata's answers and sdk/testdata's vectors: OneGate's standard
+/// reads no testdata folder.
 private func shellCheckTestdata() throws {
-  let scripts = try answer(["git", "ls-files", "server/testdata/*.sh"])
+  let scripts = try answer(["git", "ls-files", "server/testdata/*.sh", "sdk/testdata/*.sh"])
     .split(separator: "\n").map(String.init)
   guard !scripts.isEmpty else {
-    throw Refused("git lists no script in server/testdata: delete this check, which reads none")
+    throw Refused(
+      "git lists no script in server/testdata or sdk/testdata: delete this check, which reads none")
   }
   try run(["shellcheck", "-x", "-P", "SCRIPTDIR"] + scripts)
 }

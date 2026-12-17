@@ -8,12 +8,14 @@ import vigil.sdk.api.AndroidBuild
 import vigil.sdk.api.AndroidExit
 import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.Environment
+import vigil.sdk.api.GetSettings
 import vigil.sdk.api.Launch
 import vigil.sdk.api.LogLine
 import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LoggedError
 import vigil.sdk.api.Platform
 import vigil.sdk.api.SendRecords
+import vigil.sdk.api.Settings
 
 /**
  * The names in a folder a test wrote: one that is missing fails, where an empty list would pass for
@@ -60,6 +62,24 @@ internal fun launchOf(
         rate = 1.0,
         threshold = LogSeverity.error,
     )
+
+/** Settings as `vigil service set` writes them, no budget unless named. */
+internal fun settingsOf(rate: Double, threshold: LogSeverity = LogSeverity.error) =
+    Settings(rate = rate, threshold = threshold, budgets = emptyList())
+
+/** vigil's answer of a stored batch or a settings call, at the rate 1. */
+internal val storedAtOne = Sent.Stored(settingsOf(1.0))
+
+/** A sender of a test's own: what it sends, and what it asks for the settings, each answered. */
+internal fun senderOf(
+    ask: (GetSettings.Input) -> Sent = { storedAtOne },
+    send: (SendRecords.Input) -> Sent,
+): Sender =
+    object : Sender {
+        override fun send(batch: SendRecords.Input): Sent = send(batch)
+
+        override fun ask(call: GetSettings.Input): Sent = ask(call)
+    }
 
 /** A batch of [launch] with what a test names, the rest empty. */
 internal fun batchOf(

@@ -289,18 +289,28 @@ processes and an iOS app extension record nothing (below).
 **What an install sends.** An install is sampled when the first 8 bytes of the SHA-256 of its install id, read as a
 fraction, are under its service's rate; the trace ids it makes carry that as their sampled flag, and its rate in
 vigil's `tracestate` entry with its service (`vigil=s:<service>;r:<rate>`), so a server follows it (5.4). A sampled install sends everything: its launch (a session), its lines, its operations and its problems. Any other
-install sends its problems alone: a platform report, a logged error, a failed operation and one past its time
-budget, each with the last `contextLines` lines the device kept before it (a ring of the launch's lines and the
-launch's before, which the SDK keeps on disk whether or not it sends them), and those lines count nothing (`weight`
-0): they are there for the agent who reads the problem. A site's logged error is sent once a launch, by every install, and an
+install sends its problems alone: a platform report that is one (on Android a crash, an ANR or a kill while
+visible, as ingest reads it; an exit record that is none is not sent), a logged error, a failed operation and one
+past its time budget, each with the last `contextLines` lines the device kept before it (a ring of the last lines,
+which the SDK keeps on disk whether or not it sends them; an exit record of the process before goes with that
+process's last lines), and those lines count nothing (`weight` 0): they are there for the agent who reads the
+problem; a context that would carry its problem's batch past the cap is left out, as the problem is worth more. The
+SDK's own lines (a trim, a refusal) of a launch outside the sample go the same way, as a later problem's context.
+Android sends the exit record of the process before under that process's own launch, so its crash weighs as the
+launch it ended (counted beside its session, or in no rate with its lines); a sampled one only at the rate the
+running launch samples by, as vigil refuses a rate it replaced two days before, and the record with it: else under
+the running launch. A site's logged error is sent once a launch, by every install, and an
 operation's failure once a launch by an install not sampled (a sampled one sends every operation), the first with how
 many times it came in the launch: an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
 install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
-time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app) or
-was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
-so every install, sampled or not, tells vigil once of each release it runs; an install that has no settings yet
-sends its problems alone, so a large app taking the SDK cannot flood vigil before it has answered once.
+time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app), is
+in the clock's future, or was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
+so every install, sampled or not, tells vigil once of each release it runs. A launch's sampling is fixed at its
+start by the settings kept then: an install that has none yet, or whose last answer is older than vigil holds a rate
+(two days, `rateHeldFor`) or in the clock's future, or kept in a file it cannot read, samples by none and sends its
+problems alone, at the rate 1 and the threshold `error`, so a large app taking the SDK cannot flood vigil before it
+has answered once.
 
 Every batch goes to `POST /v1/SendRecords`, and the settings come from `POST /v1/GetSettings`, both with the project's `app`
 ingest key as `Authorization: Bearer`, answered 200 and the batch's `batchID` with the settings, or a status and the error
@@ -428,7 +438,8 @@ unsent, its lines counted as a trim's are. A send HttpURLConnection refuses by t
 break, a permission) is a failed send, said once a streak, and a URL that is none or not http's or https's fails no
 `start`: every send waits; any other runtime exception on the SDK's thread (Android's, across IPC) stops recording for
 the launch with one line, as a disk failure does. A sealed batch file the SDK cannot decode is deleted unsent, said in
-a `vigil.send status=refused` line; a launch or line file it cannot decode is read as nothing, counted in the next
+a `vigil.send status=refused` line, and a settings call refused with 400 in a `vigil.settings status=refused` line
+(asked again at the next launch); a launch or line file it cannot decode is read as nothing, counted in the next
 launch's line. OneRPC decodes a file as it does a body, so one that lacks a field not written `T?` (an older SDK's) is
 such a file.
 
@@ -830,9 +841,11 @@ installs.
   exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
   the estimated sessions or roots (`error_rate`, a logged error's fix): sampling adds the noise of an estimate to the
   exposure alone, and a rate changed between the windows biases neither. `crash_rate` reads the sampled installs'
-  sessions and their crashes (a crash weighed by the sampling of the launch that sends it, the next one: around a
-  change of rate an install whose sample changed between the two counts one crash where its session was not counted,
-  or not where it was, a cost stated, as a MetricKit payload names no launch it came from), and `failure_rate`, `duration` and `volume` the sampled operations (a failure an install or a trace outside
+  sessions and their crashes (an Android crash weighed by the sampling of the launch it ended, but across a change
+  of rate; an iOS crash by the launch that sends it, the next one, as a MetricKit payload names no launch it came
+  from: so an iOS install's first launch, which has no settings yet and counts no session, and around a change of
+  rate an install whose sample changed between the two, counts one crash where its session was not counted, or not
+  where it was, a cost stated), and `failure_rate`, `duration` and `volume` the sampled operations (a failure an install or a trace outside
   the sample sent is in its name's `problems`, never in theirs, 6.1), each origin's a population
   of its own: whether an install or a trace is sampled is a hash of its id, which nothing about its outcome moves, so
   within one origin the sampled operations' failure share and durations are the whole's, at any rate and across a

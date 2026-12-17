@@ -30,7 +30,8 @@ An agent configuring an app follows this; `vigil-admin project create` prints th
 - An error the app caught and cannot recover from is logged at `error` (or `fatal`): a request that failed for good,
   a purchase or a save that did not go through, a response it could not decode. vigil groups it by where it was
   logged and judges it as a crash, so an agent gets a finding of it; a condition the app handles as designed (the
-  user offline, a cancel) is `warn` or `info`, a line alone, or it opens findings no fix can close. The message names
+  user offline, a cancel) is under the service's threshold (`error` unless `vigil service set` lowers it), a line
+  alone, or it opens findings no fix can close. The message names
   what failed and why, never an id or the user's data: the title quotes its first line, and the group is the site's
   whatever the message.
 - A logger of the app's own that calls `Vigil.log` makes every error its own site unless it passes the caller's

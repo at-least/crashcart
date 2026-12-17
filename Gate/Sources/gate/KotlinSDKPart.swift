@@ -16,7 +16,7 @@ func kotlinSDKPart(environment: [String: String]) -> Part {
     try steps.check("compile") {
       try run(gradle(["-q", "compileDebugUnitTestSources"]), in: sdk)
     }
-    try steps.step("unit", reads: ["sdk/android"]) {
+    try steps.step("unit", reads: ["sdk/android", "sdk/testdata"]) {
       let declared = try kotlinFiles(in: "\(sdk)/src/test").reduce(0) {
         $0 + kotlinTestsDeclared(in: try String(contentsOfFile: $1, encoding: .utf8))
       }

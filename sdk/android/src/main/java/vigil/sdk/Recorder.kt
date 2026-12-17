@@ -9,12 +9,15 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Instant
 import vigil.sdk.Vigil.Severity
 import vigil.sdk.api.AndroidExit
+import vigil.sdk.api.GetSettings
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
 import vigil.sdk.api.Launch
 import vigil.sdk.api.LogLine
+import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LogSite
 import vigil.sdk.api.LoggedError
+import vigil.sdk.api.Settings
 
 /**
  * One launch's lines, kept on the device and sent in batches. [log] returns at once; the one thread
@@ -24,6 +27,9 @@ import vigil.sdk.api.LoggedError
  * launch and is written to System.err, which Android sends to logcat: the app it runs in must not
  * fail over its logging. Without [run] the executor would keep a disk failure in a Future nobody
  * reads and, for the tick, stop calling it, both silently.
+ *
+ * [kept] is the settings the launch was sampled by, read once by [Vigil.open]: null where none were
+ * kept or none could be read, and the launch asks for them.
  */
 internal class Recorder(
     private val dir: File,
@@ -31,11 +37,20 @@ internal class Recorder(
     private val sender: Sender,
     private val now: () -> Long,
     private val executor: ScheduledExecutorService,
+    private val pid: Long,
+    private val kept: KeptSettings?,
 ) {
     private val queue = LogQueue(dir, BATCH_LIMIT_BYTES)
     private var failures = 0
     private var nextSendAtMs = 0L
     private var stopped = false
+
+    /** Whether this launch asks vigil for its settings, which [start] reads from [kept]. */
+    private var settingsDue = false
+
+    /** A line at or above it is also a logged error: the launch's, as vigil refuses one under. */
+    val threshold: LogSeverity
+        get() = launch.threshold
 
     /** The sites the launch reported a logged error of, by their frames. */
     private val reportedSites = HashSet<List<JVMFrame>>()
@@ -65,7 +80,9 @@ internal class Recorder(
     fun start() {
         executor.execute {
             run {
-                val left = queue.open(launch, nowMs = now())
+                val left = queue.open(launch, nowMs = now(), pid = pid)
+                settingsDue =
+                    kept?.due(version = launch.version, build = launch.build, nowMs = now()) ?: true
                 if (left.unreadableLines > 0) {
                     append(
                         Severity.WARN,
@@ -172,9 +189,9 @@ internal class Recorder(
     private fun crashFile(pid: Long) = crashFile(dir, pid)
 
     /**
-     * Appends the line. With a [site] (the app's `error` or `fatal`), the launch's first line at
-     * that site is also sealed as a logged error of its own, so a loop that logs one error a
-     * hundred times sends one report.
+     * Appends the line. With a [site] (a line at or above the launch's [threshold]), the launch's
+     * first line at that site is also sealed as a logged error of its own, so a loop that logs one
+     * error a hundred times sends one report.
      */
     fun log(severity: Severity, message: String, throwable: Throwable?, site: JVMSite?) {
         val at = now()
@@ -276,8 +293,10 @@ internal class Recorder(
     }
 
     /**
-     * Sends the batches queued, oldest first, unless a failure's backoff waits; while vigil cannot
-     * take them, the oldest past the cap are deleted.
+     * Asks for the settings where the launch is due to, then sends the batches queued, oldest
+     * first, unless a failure's backoff waits; while vigil cannot take them, the oldest past the
+     * cap are deleted. Every answer's settings are kept for the next launch, with the release of
+     * the launch it answered.
      */
     private fun send() {
         sayTooLarge()
@@ -286,13 +305,40 @@ internal class Recorder(
             trimWhileUnsent()
             return
         }
+        if (settingsDue) {
+            when (val asked = sender.ask(callFor(launch))) {
+                is Sent.Stored -> {
+                    keep(asked.settings, launch)
+                    settingsDue = false
+                }
+
+                is Sent.Refused -> {
+                    // asked again at the next launch: this one's batches still go
+                    settingsDue = false
+                    append(
+                        Severity.WARN,
+                        "vigil.settings status=refused reason=${asked.reason}",
+                        null,
+                        now(),
+                    )
+                }
+
+                is Sent.Later -> {
+                    later(asked.reason)
+                    return
+                }
+            }
+        }
         for (file in queue.batches()) {
             // a file that holds no batch this SDK reads is answered as vigil would answer it
+            val batch = queue.read(file)
             val sent =
-                queue.read(file)?.let(sender::send)
-                    ?: Sent.Refused("the file holds no batch this SDK reads")
+                batch?.let(sender::send) ?: Sent.Refused("the file holds no batch this SDK reads")
             when (sent) {
-                Sent.Stored -> file.delete()
+                is Sent.Stored -> {
+                    file.delete()
+                    keep(sent.settings, checkNotNull(batch).launch)
+                }
 
                 is Sent.Refused -> {
                     file.delete()
@@ -305,22 +351,37 @@ internal class Recorder(
                 }
 
                 is Sent.Later -> {
-                    if (failures == 0) {
-                        System.err.println("vigil could not send, will retry: ${sent.reason}")
-                    }
-                    failures++
-                    nextSendAtMs =
-                        now() +
-                            minOf(
-                                MAX_BACKOFF_MS,
-                                TICK_SECONDS * 1000L shl minOf(failures - 1, BACKOFF_STEPS),
-                            )
-                    trimWhileUnsent()
+                    later(sent.reason)
                     return
                 }
             }
         }
         failures = 0
+    }
+
+    /** vigil could not be reached: said once a streak, and sent again after a backoff. */
+    private fun later(reason: String) {
+        if (failures == 0) {
+            System.err.println("vigil could not send, will retry: $reason")
+        }
+        failures++
+        nextSendAtMs =
+            now() +
+                minOf(MAX_BACKOFF_MS, TICK_SECONDS * 1000L shl minOf(failures - 1, BACKOFF_STEPS))
+        trimWhileUnsent()
+    }
+
+    /** Keeps [settings] as answered now to [answered]'s release, for the next launch to send by. */
+    private fun keep(settings: Settings, answered: Launch) {
+        KeptSettings.write(
+            dir,
+            KeptSettings(
+                settings = settings,
+                answeredAtMs = now(),
+                version = answered.version,
+                build = answered.build,
+            ),
+        )
     }
 
     private companion object {
@@ -343,6 +404,16 @@ internal class Recorder(
 }
 
 private fun crashFile(dir: File, pid: Long) = File(dir, "crash-$pid")
+
+/** The settings call of [launch]'s install and release. */
+private fun callFor(launch: Launch) =
+    GetSettings.Input(
+        installID = launch.installID,
+        version = launch.version,
+        build = launch.build,
+        environment = launch.environment,
+        platform = launch.platform,
+    )
 
 /** [Recorder.keepCrash]'s file, which another process of the app writes too. */
 internal fun keepCrash(dir: File, pid: Long, atMs: Long, throwable: Throwable) {

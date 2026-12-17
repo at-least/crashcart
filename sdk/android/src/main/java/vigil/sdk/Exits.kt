@@ -164,3 +164,35 @@ internal fun cut(text: String, limit: Int): String {
     val end = if (text[limit - 1].isHighSurrogate()) limit - 1 else limit
     return text.substring(0, end)
 }
+
+/**
+ * Whether vigil reads [exit] as a problem, as its ingest does (server/Sources/Reports/
+ * AndroidExit.swift, `outcome`): a crash, a native crash, an ANR, a crash whose Java stack this SDK
+ * kept, or a kill for memory or resources (or a SIGKILL) while the app was visible. A launch
+ * outside the sample sends these alone.
+ */
+internal fun isProblem(exit: AndroidExit): Boolean {
+    val visible = exit.importance <= IMPORTANCE_VISIBLE
+    return when (exit.reason) {
+        REASON_CRASH,
+        REASON_CRASH_NATIVE,
+        REASON_ANR -> true
+        REASON_LOW_MEMORY,
+        REASON_EXCESSIVE_RESOURCE_USAGE,
+        REASON_MEMORY_LIMITER -> visible
+        REASON_SIGNALED -> exit.status == SIGKILL && visible
+        else -> false
+    } || exit.javaStackTrace != null
+}
+
+// ApplicationExitInfo's reasons and ActivityManager.RunningAppProcessInfo's IMPORTANCE_VISIBLE, as
+// numbers: a JVM test has no Android behind those constants
+private const val REASON_SIGNALED = 2L
+private const val REASON_LOW_MEMORY = 3L
+private const val REASON_CRASH = 4L
+private const val REASON_CRASH_NATIVE = 5L
+private const val REASON_ANR = 6L
+private const val REASON_EXCESSIVE_RESOURCE_USAGE = 9L
+private const val REASON_MEMORY_LIMITER = 17L
+private const val IMPORTANCE_VISIBLE = 200L
+private const val SIGKILL = 9L
