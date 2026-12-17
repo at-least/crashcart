@@ -96,6 +96,38 @@ private let kotlin = """
     ])
 }
 
+@Test func aRawStringEndingInABackslashEndsAtItsQuotes() {
+  let source = #"""
+    public object Paths {
+        public val dir: String = """C:\"""
+        public fun extra() {}
+    }
+    """#
+  #expect(kotlinSurface(source) == ["paths", "paths.dir", "paths.extra"])
+}
+
+@Test func aCharLiteralInsideAnInterpolationOpensNoString() {
+  let source = #"""
+    public object Text {
+        public fun said(text: String): String = "${text.replace('"', ' ')}"
+        public fun extra() {}
+    }
+    """#
+  #expect(kotlinSurface(source) == ["text", "text.said", "text.extra"])
+}
+
+@Test func aGenericClassesConstructorPropertiesAreRead() {
+  let source = """
+    public class Box<T>(public val value: T)
+    public class Pair<A : Comparable<A>, B> (public val first: A, private val second: B)
+    public class Late constructor(public val at: Long)
+    """
+  #expect(
+    kotlinSurface(source) == [
+      "box", "box.value", "pair", "pair.first", "late", "late.at",
+    ])
+}
+
 private let swift = """
   import VigilWire
 

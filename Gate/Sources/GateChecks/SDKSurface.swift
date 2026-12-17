@@ -135,19 +135,21 @@ private struct Scope {
 /// unless it or a declaration around it says otherwise.
 func kotlinSurface(_ source: String) -> [String] {
   // a line that declares: its annotations and modifiers, then `object`, which may take no name, or a keyword and the
-  // name it declares
+  // name it declares, with a class's type parameters (one level of brackets inside them), past which its constructor
+  // opens
   let declaration =
     #/
     ^[\ \t]*
     ((?:@[\w.:]+(?:\([^)]*\))?[\ \t]+|\w+(?:\(set\))?[\ \t]+)*)
     (?:(object)\b(?:[\ \t]+(\w+))?|(class|interface|fun|val|var|typealias)[\ \t]+(?:<[^>]*>[\ \t]*)?([\w.]+))
+    (?:[\ \t]*<(?:[^<>]|<[^<>]*>)*>)?
     /#
   let hidden = #/\b(?:private|internal|protected)\b/#
   let setterAccess = #/\w+\(set\)/#
   let constructorProperty = #/((?:\w+\s+)*)(?:val|var)\s+(\w+)/#
   // an enum class's entry, which its body begins with: a name, then its arguments, its body, or the next entry
   let entry = #/^[\ \t]*(?:@[\w.:]+(?:\([^)]*\))?[\ \t]+)*(\w+)[\ \t]*(?:[(,;{]|$)/#
-  let code = codeOf(source, interpolation: "${", charLiterals: true)
+  let code = kotlinCodeOf(source)
   var names: [String] = []
   var scopes = [Scope(name: "", isOpen: true)]
   // the scope the next brace opens, once a type's declaration is read
@@ -171,7 +173,10 @@ func kotlinSurface(_ source: String) -> [String] {
     let header = headed
     headed = nil
     var declared: Scope?
-    if parens == 0, let type = header, let open = constructorParenthesis(code[line.startIndex...]) {
+    // a line that declares a type of its own goes on with none
+    if parens == 0, let type = header, line.firstMatch(of: declaration) == nil,
+      let open = constructorParenthesis(code[line.startIndex...])
+    {
       body = type
       readConstructor(of: type, code[open...])
     } else if parens == 0, let match = line.firstMatch(of: declaration) {
@@ -241,11 +246,11 @@ func kotlinSurface(_ source: String) -> [String] {
   return names
 }
 
-/// Where the parenthesis of a constructor that begins `text` opens: at once after a class's name, or after its
-/// modifiers and `constructor` (`internal constructor(`), which may begin the line after the name.
+/// Where the parenthesis of a constructor that begins `text` opens: after a class's name and type parameters, spaced
+/// or not, or after its modifiers and `constructor` (`internal constructor(`), which may begin the line after the name.
 private func constructorParenthesis(_ text: Substring) -> Substring.Index? {
-  if text.hasPrefix("(") { return text.startIndex }
-  let constructor = #/^[\ \t]*(?:(?:@[\w.:]+(?:\([^)]*\))?|\w+)[\ \t]+)*constructor[\ \t]*\(/#
+  let constructor =
+    #/^[\ \t]*(?:(?:(?:@[\w.:]+(?:\([^)]*\))?|\w+)[\ \t]+)*constructor[\ \t]*)?\(/#
   guard let match = text.prefixMatch(of: constructor) else { return nil }
   return text.index(before: match.range.upperBound)
 }
@@ -261,21 +266,18 @@ private func closingParenthesis(_ text: Substring) -> Substring.Index? {
   return nil
 }
 
-/// `source` with the text of every comment and literal as spaces, line for line, so a brace or a keyword inside one
-/// is not read as code; code inside a string, which `interpolation` opens, is part of it.
-func codeOf(_ source: String, interpolation: String, charLiterals: Bool) -> String {
+/// Kotlin's `source` with the text of every comment and literal as spaces, line for line, so a brace or a keyword
+/// inside one is not read as code; code inside a string's `${…}` is part of it.
+func kotlinCodeOf(_ source: String) -> String {
   let bytes = Array(source.utf8)
   var out = bytes
   var index = 0
   while index < bytes.count {
-    let opens =
-      bytes[index] == UInt8(ascii: "\"") || (charLiterals && bytes[index] == UInt8(ascii: "'"))
-      || bytes.holds("//", at: index) || bytes.holds("/*", at: index)
-    guard opens else {
+    guard opensALiteral(bytes, at: index) else {
       index += 1
       continue
     }
-    let end = literalEnd(bytes, index, interpolation: interpolation)
+    let end = literalEnd(bytes, index)
     for blank in index..<end where out[blank] != UInt8(ascii: "\n") {
       out[blank] = UInt8(ascii: " ")
     }
@@ -284,8 +286,15 @@ func codeOf(_ source: String, interpolation: String, charLiterals: Bool) -> Stri
   return String(decoding: out, as: UTF8.self)
 }
 
-/// Where the string literal, char literal or comment that opens at `start` ends.
-private func literalEnd(_ bytes: [UInt8], _ start: Int, interpolation: String) -> Int {
+/// Whether a string literal, a char literal or a comment opens at `index`.
+private func opensALiteral(_ bytes: [UInt8], at index: Int) -> Bool {
+  bytes[index] == UInt8(ascii: "\"") || bytes[index] == UInt8(ascii: "'")
+    || bytes.holds("//", at: index) || bytes.holds("/*", at: index)
+}
+
+/// Where the string literal, char literal or comment that opens at `start` ends. A raw string (`\"\"\"`) has no
+/// escapes, and a string's `${…}` holds code, whose own literals are read the same way.
+private func literalEnd(_ bytes: [UInt8], _ start: Int) -> Int {
   if bytes.holds("//", at: start) {
     return bytes[start...].firstIndex(of: UInt8(ascii: "\n")) ?? bytes.count
   }
@@ -294,26 +303,30 @@ private func literalEnd(_ bytes: [UInt8], _ start: Int, interpolation: String) -
     while at < bytes.count, !bytes.holds("*/", at: at) { at += 1 }
     return min(at + 2, bytes.count)
   }
-  let quote = bytes.holds("\"\"\"", at: start) ? "\"\"\"" : String(UnicodeScalar(bytes[start]))
+  let isRaw = bytes.holds("\"\"\"", at: start)
+  let quote = isRaw ? "\"\"\"" : String(UnicodeScalar(bytes[start]))
   var at = start + quote.utf8.count
   while at < bytes.count {
     if bytes.holds(quote, at: at) {
       return at + quote.utf8.count
     }
-    if bytes.holds(interpolation, at: at) {
+    if bytes.holds("${", at: at) {
       var depth = 0
       at += 1
       while at < bytes.count {
+        if opensALiteral(bytes, at: at) {
+          at = literalEnd(bytes, at)
+          continue
+        }
         switch bytes[at] {
         case UInt8(ascii: "("), UInt8(ascii: "{"): depth += 1
         case UInt8(ascii: ")"), UInt8(ascii: "}"): depth -= 1
-        case UInt8(ascii: "\""): at = literalEnd(bytes, at, interpolation: interpolation) - 1
         default: break
         }
         if depth == 0 { break }
         at += 1
       }
-    } else if bytes[at] == UInt8(ascii: "\\") {
+    } else if !isRaw, bytes[at] == UInt8(ascii: "\\") {
       at += 1
     }
     at += 1
