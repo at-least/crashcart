@@ -130,6 +130,26 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
   }
 }
 
+/// A read tool answered while the database's writer fails and its readers answer writes one api: unexpected line, its
+/// error beginning "not counted": the call was answered, its count was lost, and no 500 or other line went with it.
+@Test func aReadToolAnsweredWhoseCountFailsWritesNotCountedAlone() async throws {
+  try await withFolder { folder in
+    let lever = lever(in: folder)
+    try await withServer(in: folder, environment: [lever.setting]) { server in
+      _ = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      try Data("writes".utf8).write(to: lever.file)
+      let answered = try await server.send(
+        .get, "/api/v1/projects", headers: [(name: "Authorization", value: "Bearer \(agent)")])
+      #expect(answered.status == 200, "\(String(decoding: answered.body, as: UTF8.self))")
+      let lines = try server.journal().filter { $0.contains(#""msg":"api: unexpected""#) }
+      #expect(lines.count == 1, "\(lines)")
+      #expect(lines.first?.contains(#""error":"not counted"#) == true, "\(lines)")
+      #expect(lines.first?.contains(#""path":"/api/v1/projects""#) == true, "\(lines)")
+    }
+  }
+}
+
 @Test func aReportWaitsWhileTheDatabaseFailsAndIsReadOnceItAnswers() async throws {
   try await withFolder { folder in
     let lever = lever(in: folder)
