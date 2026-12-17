@@ -42,7 +42,8 @@ class LogQueueTest {
             val q = LogQueue(folder, 4_000)
             q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
             repeat(3) { q.append(line("x".repeat(lineChars))) }
-            q.seal(logged)
+            q.release(checkNotNull(q.hold(logged)) { "the problem was held" }, count = 1)
+            assertEquals(1, q.batches().size)
             val batch = q.readBack(q.batches().single())
             assertEquals("lines of $lineChars characters", contextLines, batch.logs.size)
             assertEquals(listOf("card declined"), batch.loggedErrors.map { it.message })

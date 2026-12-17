@@ -55,6 +55,14 @@ internal class Recorder(
     /** The sites the launch reported a logged error of, by their frames. */
     private val reportedSites = HashSet<List<JVMFrame>>()
 
+    /**
+     * The logged errors written but held, by their site's frames, with the times the site came
+     * since: [releaseHeld] makes them batches at the next tick, or as the process crashes.
+     */
+    private val heldSites = LinkedHashMap<List<JVMFrame>, Held>()
+
+    private class Held(val file: File, var count: Long)
+
     val installId: String
         get() = launch.installID
 
@@ -190,38 +198,51 @@ internal class Recorder(
 
     /**
      * Appends the line. With a [site] (a line at or above the launch's [threshold]), the launch's
-     * first line at that site is also sealed as a logged error of its own, so a loop that logs one
-     * error a hundred times sends one report.
+     * first line at that site is also written as a logged error of its own, held until the next
+     * tick, which sends it with the times the site came meanwhile: a loop that logs one error a
+     * hundred times sends one report with its count. The site sends no more in the launch.
      */
     fun log(severity: Severity, message: String, throwable: Throwable?, site: JVMSite?) {
         val at = now()
         executor.execute {
             run {
                 append(severity, message, throwable, at)
-                if (site != null && reportedSites.add(site.frames)) {
+                if (site == null) return@run
+                val held = heldSites[site.frames]
+                if (held != null) {
+                    held.count++
+                } else if (reportedSites.add(site.frames)) {
                     val logged =
                         LoggedError(
                             at = Instant.fromEpochMilliseconds(at),
                             severity = severity.wire,
                             message = cut(message, MAX_MESSAGE_CHARS),
-                            // sent at the site's first line, before a later one could be counted
+                            // the times the site comes until the tick are counted into it there
                             count = 1,
                             site = LogSite.jvm(site),
                         )
                     // one past the cap is said at the next send, as a batch of lines is
-                    queue.seal(logged)
+                    queue.hold(logged)?.let { heldSites[site.frames] = Held(it, count = 1) }
                 }
             }
         }
     }
 
     /**
-     * Waits up to [timeoutMs] for the lines logged so far to reach the disk: a crashing process
-     * ends after it. A timeout or an interrupt ends the wait and is not said: the process is
-     * ending.
+     * Waits up to [timeoutMs] for the lines logged so far to reach the disk, and the held logged
+     * errors to be batches with their counts: a crashing process ends after it. A timeout or an
+     * interrupt ends the wait and is not said: the process is ending.
      */
     fun drain(timeoutMs: Long) {
-        runCatching { executor.submit {}.get(timeoutMs, TimeUnit.MILLISECONDS) }
+        runCatching {
+            executor.submit { run(::releaseHeld) }.get(timeoutMs, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** Makes each held logged error a batch with the times its site came in the launch so far. */
+    private fun releaseHeld() {
+        for (held in heldSites.values) queue.release(held.file, held.count)
+        heldSites.clear()
     }
 
     /**
@@ -288,6 +309,7 @@ internal class Recorder(
 
     /** Seals the launch's lines and sends what is queued: lines wait for it, as a batch each. */
     private fun tick() {
+        releaseHeld()
         if (queue.pendingLines > 0) queue.seal()
         send()
     }

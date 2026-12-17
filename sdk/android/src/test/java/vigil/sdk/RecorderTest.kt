@@ -116,7 +116,8 @@ class RecorderTest {
 
     /**
      * A line with a site is also a logged error, sent once a launch for each site in a batch of its
-     * own; every call is a line too.
+     * own, at the tick after it with the times the site came until then; every call is a line too,
+     * and the site sends no more in the launch.
      */
     @Test
     fun aSiteLoggedManyTimesInOneLaunchIsOneEvent() {
@@ -131,9 +132,44 @@ class RecorderTest {
         assertEquals(listOf("order 0 failed", "no profile"), logged.map { it.message })
         assertEquals(listOf(LogSeverity.error, LogSeverity.fatal), logged.map { it.severity })
         assertEquals(listOf(LogSite.jvm(pay), LogSite.jvm(load)), logged.map { it.site })
+        assertEquals(listOf(3L, 1L), logged.map { it.count })
         val ownBatches = sent.filter { it.loggedErrors.isNotEmpty() }
         assertEquals(listOf(1, 1), ownBatches.map { it.reports.size + it.logs.size })
         assertEquals(5, sent.flatMap { it.logs }.size)
+
+        recorder.log(Severity.ERROR, "order 3 failed", null, pay)
+        recorder.tickNow()
+        assertEquals("sent once a launch", 2, sent.flatMap { it.loggedErrors }.size)
+    }
+
+    /**
+     * A crashing process's drain makes its held logged errors batches with their counts, and a
+     * launch killed before its tick leaves them held: the next launch sends them as they were
+     * written.
+     */
+    @Test
+    fun aHeldLoggedErrorIsSentWhenTheProcessCrashesOrIsKilled() {
+        answer = Sent.Later("offline")
+        recorder.start()
+        val pay = JVMSite(listOf(JVMFrame("shop.Checkout", "pay", "Checkout.kt", 12)))
+        recorder.log(Severity.ERROR, "order 0 failed", null, pay)
+        recorder.log(Severity.ERROR, "order 1 failed", null, pay)
+        recorder.drain(5_000)
+        val load = JVMSite(listOf(JVMFrame("shop.Checkout", "load", "Checkout.kt", 30)))
+        val killedThread = Executors.newSingleThreadScheduledExecutor()
+        val killed = launch("219", killedThread)
+        killed.start()
+        killed.log(Severity.ERROR, "no profile", null, load)
+        killed.log(Severity.ERROR, "no profile again", null, load)
+        // no tick, no drain: the process is killed once its thread wrote what it was given
+        killedThread.submit {}.get()
+        killedThread.shutdownNow()
+        answer = storedAtOne
+        val next = launch("219")
+        next.start()
+        next.tickNow()
+        val logged = sent.flatMap { it.loggedErrors }.map { it.message to it.count }.toSet()
+        assertEquals(setOf("order 0 failed" to 2L, "no profile" to 1L), logged)
     }
 
     /**

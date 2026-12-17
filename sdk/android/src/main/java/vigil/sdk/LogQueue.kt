@@ -82,6 +82,10 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     fun open(launch: Launch, nowMs: Long, pid: Long): SealResult {
         dir.mkdirs()
         deleteCutWrites(nowMs)
+        // a killed launch's held problems go as they were written, with the count they had then
+        for (held in dir.listFiles { f -> f.name.endsWith(HELD) }.orEmpty()) {
+            release(held, count = 1)
+        }
         val left =
             if (currentLaunch.exists()) {
                 this.launch = decodeOrNull(serializer<Launch>(), currentLaunch.readText())
@@ -152,7 +156,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
             sealing != null &&
                 sealing.sampled &&
                 logs.isNotEmpty() &&
-                writeBatch(logs = logs, under = sealing)
+                writeBatch(logs = logs, under = sealing) != null
         val unreadable =
             (if (sealing == null) logs.size else 0) +
                 lines.count { it == null } +
@@ -195,11 +199,43 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     }
 
     /**
-     * Seals an error the app logged in a batch of its own, as an exit record is; one past the cap
-     * is never written, and counted for [takeTooLarge].
+     * Writes an error the app logged in a batch of its own, as an exit record is, but held: a
+     * `.batch.held` file no send reads, which [release] makes a batch with the times its site came
+     * meanwhile. Its context is the lines before it, read now. Returns the file, or null for one
+     * past the cap, never written and counted for [takeTooLarge].
      */
-    fun seal(logged: LoggedError) {
-        writeProblem(BatchRecord.loggedError(logged), context())
+    fun hold(logged: LoggedError): File? =
+        writeProblem(BatchRecord.loggedError(logged), context(), held = true)
+
+    /**
+     * Makes [held] a batch to send, its logged error's `count` set to [count]: written beside, then
+     * the held file deleted, so a kill between the two leaves both and vigil stores the batch once
+     * by its id.
+     */
+    fun release(held: File, count: Long) {
+        val sealed = File(held.path.removeSuffix(HELD))
+        val batch = read(held)
+        if (batch == null || count == 1L) {
+            // as it was written; one that cannot be read is refused at its send, as any such file
+            if (!held.renameTo(sealed)) throw IOException("rename $held to $sealed")
+            return
+        }
+        val counted =
+            batch.copy(
+                records =
+                    batch.records.map {
+                        if (it is BatchRecord.loggedError) {
+                            BatchRecord.loggedError(it.value.copy(count = count))
+                        } else {
+                            it
+                        }
+                    },
+            )
+        writeAtomically(
+            sealed,
+            OneRPCJson.encodeToString(serializer<SendRecords.Input>(), counted).toByteArray(),
+        )
+        held.delete()
     }
 
     /**
@@ -210,22 +246,22 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         report: BatchRecord,
         context: List<LogLine>,
         under: Launch? = launch,
-    ): Boolean {
+        held: Boolean = false,
+    ): File? {
         if (context.isNotEmpty()) {
             // the report's place in the batch is after its context's lines
             val lines = context.map { it.copy(contextOf = context.size.toLong()) }
-            if (
+            val written =
                 writeBatch(
                     logs = lines,
                     reports = listOf(report),
                     under = under,
                     countTooLarge = false,
+                    held = held,
                 )
-            ) {
-                return true
-            }
+            if (written != null) return written
         }
-        return writeBatch(reports = listOf(report), under = under)
+        return writeBatch(reports = listOf(report), under = under, held = held)
     }
 
     /**
@@ -233,7 +269,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      * this launch, named for the time it was sealed, its count in this launch, the lines, reports
      * and starts it holds, which [trim] orders and counts by, and its id; a batch past
      * [maxBatchBytes] is never written, as vigil would never take it, and is counted for
-     * [takeTooLarge] where [countTooLarge] says so. Returns whether it was written.
+     * [takeTooLarge] where [countTooLarge] says so. A [held] batch is named so no send reads it
+     * until [release]. Returns the file written, or null.
      *
      * What vigil refuses of a launch's sampling is refused here first, as a 400 deletes the batch
      * and a problem with it: a sampled launch sends no line as context, and one outside the sample
@@ -245,7 +282,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         launchStart: Boolean = false,
         under: Launch? = launch,
         countTooLarge: Boolean = true,
-    ): Boolean {
+        held: Boolean = false,
+    ): File? {
         val sealing = checkNotNull(under) { "LogQueue sealed a batch before open" }
         check(sealing.sampled || !launchStart) { "a launch outside the sample sent its start" }
         check(logs.all { (it.contextOf != null) != sealing.sampled }) {
@@ -266,13 +304,13 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val body = OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
             if (countTooLarge) tooLarge++
-            return false
+            return null
         }
         // the count orders two batches sealed within one millisecond
         sealedCount++
-        val held =
+        val kinds =
             Dropped(lines = logs.size, payloads = reports.size, starts = if (launchStart) 1 else 0)
-        writeAtomically(
+        val file =
             File(
                 dir,
                 "%013d-%04d-%d-%d-%d-%s.batch"
@@ -280,15 +318,14 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                         Locale.ROOT,
                         System.currentTimeMillis(),
                         sealedCount,
-                        held.lines,
-                        held.payloads,
-                        held.starts,
+                        kinds.lines,
+                        kinds.payloads,
+                        kinds.starts,
                         id,
-                    ),
-            ),
-            body,
-        )
-        return true
+                    ) + if (held) HELD else "",
+            )
+        writeAtomically(file, body)
+        return file
     }
 
     /**
@@ -419,6 +456,9 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
 
         /** The lines a problem outside the sample is sent with: a guess, measured on no app. */
         const val CONTEXT_LINES = 50
+
+        /** What a held batch's name ends with beside `.batch`: no send reads it. */
+        const val HELD = ".held"
     }
 
     private fun openCurrent() {

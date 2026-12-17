@@ -301,7 +301,8 @@ launch it ended (counted beside its session, or in no rate with its lines); a sa
 running launch samples by, as vigil refuses a rate it replaced two days before, and the record with it: else under
 the running launch. A site's logged error is sent once a launch, by every install, and an
 operation's failure once a launch by an install not sampled (a sampled one sends every operation), the first with how
-many times it came in the launch: an app's event is the launch that met it, and the `count` is shown in the brief and
+many times it came in the launch until it was sent, at the SDK's next tick (30 s; at once as the process crashes; a
+launch killed before it sends it at the next launch with the count it had when written): an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
 install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
 time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app), is
