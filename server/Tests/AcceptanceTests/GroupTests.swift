@@ -47,8 +47,8 @@ func ask(_ server: Server, token: String, _ arguments: [String]) async throws ->
   return try JSONDecoder().decode(Rows.self, from: Data(run.stdout.utf8))
 }
 
-/// The project's sessions and crashed sessions sampled over the last day. The apps' wire sends no rate yet, so each
-/// weighs 1 and the estimate is what was sampled: a row whose two differ is refused.
+/// The project's sessions and crashed sessions sampled over the last day. The tests that ask it send launches sampled at
+/// the rate 1, so each weighs 1 and the estimate is what was sampled: a row whose two differ is refused.
 func sessions(_ server: Server, token: String, _ project: String = "shop") async throws -> (
   Int, Int
 ) {

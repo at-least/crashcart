@@ -140,7 +140,7 @@ func answeredCases() throws -> [String] {
       .fileNoSuchFile,
       userInfo: [
         NSLocalizedDescriptionKey:
-          "testdata/cases holds no retraced.txt: run testdata/record-retrace.sh"
+          "server/testdata/retrace/cases holds no retraced.txt: run server/testdata/retrace/record-retrace.sh"
       ])
   }
   return answered.sorted()

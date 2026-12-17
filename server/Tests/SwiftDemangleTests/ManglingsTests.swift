@@ -63,11 +63,8 @@ private func isThunkSymbol(_ name: String) throws -> Bool {
     }
     return false
   }
-  if name.hasPrefix("_T") {
-    let remaining = name.dropFirst(2)
-    return ["To", "TO", "PA_", "PAo_"].contains { remaining.hasPrefix($0) }
-  }
-  return false
+  // of the old mangling's thunks, the inputs hold the ObjC one alone ("_TTo")
+  return name.hasPrefix("_TTo")
 }
 
 private func getThunkTarget(_ name: String) throws -> String {
@@ -87,11 +84,7 @@ private func getThunkTarget(_ name: String) throws -> String {
     }
     return string(mangledName.utf8.dropLast(2))
   }
-  let remaining = name.dropFirst(2)
-  for prefix in ["PA_", "PAo_"] where remaining.hasPrefix(prefix) {
-    return String(remaining.dropFirst(prefix.count))
-  }
-  return "_T" + remaining.dropFirst(2)
+  return "_T" + name.dropFirst(4)
 }
 
 private func hasSwiftCallingConvention(_ global: Node?) throws -> Bool {
@@ -208,51 +201,55 @@ func swiftDemangleOptions() -> DemangleOptions {
   #expect(got == want)
 }
 
+/// Swift's test/Demangle/demangle-special-options.test: where it wants a line to end in " <name>" (the answer after
+/// swift-demangle's arrow), the answer is the name; where it wants the line to hold words, the answer holds them.
 @Test func specialOptions() throws {
+  enum Want {
+    case answer(String)
+    case holding(String)
+  }
   struct Case {
     let name: String
     let change: (inout DemangleOptions) -> Void
     let input: String
-    let want: String
-    let isSuffix: Bool
+    let want: Want
   }
   let cases = [
     Case(
-      name: "display-stdlib-module=true", change: { _ in }, input: "$sSi", want: "Swift.Int",
-      isSuffix: true),
+      name: "display-stdlib-module=true", change: { _ in }, input: "$sSi",
+      want: .answer("Swift.Int")),
     Case(
       name: "display-stdlib-module=false", change: { $0.displayStdlibModule = false },
-      input: "$sSi", want: "Int",
-      isSuffix: true),
+      input: "$sSi", want: .answer("Int")),
     Case(
       name: "display-objc-module=true", change: { _ in }, input: "$sSo6CGRectVD",
-      want: "__C.CGRect", isSuffix: true),
+      want: .answer("__C.CGRect")),
     Case(
       name: "display-objc-module=false", change: { $0.displayObjCModule = false },
-      input: "$sSo6CGRectVD",
-      want: "CGRect", isSuffix: true),
+      input: "$sSo6CGRectVD", want: .answer("CGRect")),
     Case(
       name: "display-local-name-contexts=true", change: { _ in },
-      input: "$s1a4mainyyFySRys5UInt8VGXEfU4_10ByteBufferL_aD", want: "ByteBuffer #1 in closure #6",
-      isSuffix: false),
+      input: "$s1a4mainyyFySRys5UInt8VGXEfU4_10ByteBufferL_aD",
+      want: .holding("ByteBuffer #1 in closure #6")),
     Case(
       name: "display-local-name-contexts=false", change: { $0.displayLocalNameContexts = false },
-      input: "$s1a4mainyyFySRys5UInt8VGXEfU4_10ByteBufferL_aD", want: "ByteBuffer", isSuffix: false),
+      input: "$s1a4mainyyFySRys5UInt8VGXEfU4_10ByteBufferL_aD", want: .answer("ByteBuffer")),
     Case(
       name: "show-closure-signature=false", change: { $0.showClosureSignature = false },
-      input: "$s4mainySiXEfU_ySiXEfU_", want: "closure #1 in closure #1 in main", isSuffix: false),
+      input: "$s4mainySiXEfU_ySiXEfU_", want: .holding("closure #1 in closure #1 in main")),
     Case(
       name: "embedded", change: { _ in }, input: "$e4main8MyStructV3fooyyFAA1XV_Tg5",
-      want: "generic specialization <main.X> of main.MyStruct.foo() -> ()", isSuffix: true),
+      want: .answer("generic specialization <main.X> of main.MyStruct.foo() -> ()")),
   ]
   for c in cases {
     var o = swiftDemangleOptions()
     c.change(&o)
     let got = try demangle(c.input, options: o)
-    if c.isSuffix {
-      #expect(got.hasSuffix(c.want), "\(c.name): \(c.input) = \(got), want it to end in \(c.want)")
-    } else {
-      #expect(got.contains(c.want), "\(c.name): \(c.input) = \(got), want it to hold \(c.want)")
+    switch c.want {
+    case .answer(let want):
+      #expect(got == want, "\(c.name): \(c.input) = \(got), want \(want)")
+    case .holding(let want):
+      #expect(got.contains(want), "\(c.name): \(c.input) = \(got), want it to hold \(want)")
     }
   }
 }

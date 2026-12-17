@@ -15,7 +15,7 @@ func waitForTheStartPasses(_ server: Server) async throws {
   try await waitForJournal(server, #""msg":"serve: caught up""#)
 }
 
-/// `count` crashes of the group crashing in `method`, each in a launch of its own of `version`, from four installs.
+/// `count` exit records of the group crashing in `method`, each of a process of its own: the pids from `firstPid` up.
 func crashes(_ count: Int, method: String = "save", firstPid: Int32 = 1) -> [API.AndroidExit] {
   (0..<count).map { javaCrash(pid: firstPid + Int32($0), message: "x", method: method) }
 }

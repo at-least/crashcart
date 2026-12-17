@@ -20,7 +20,10 @@ import Testing
     let differsByReturnType = got.contains("<") && want.hasSuffix(" " + got)
     if !differsByReturnType { #expect(got == want, "\(name)") }
   }
-  #expect(compared > 0, "testdata/c++filt.txt holds no answer: run testdata/record-cxxfilt.sh")
+  #expect(
+    compared > 0,
+    "server/testdata/debuginfo/c++filt.txt holds no answer: run server/testdata/debuginfo/record-cxxfilt.sh"
+  )
 }
 
 /// No app that reports here holds Rust, so no Rust demangler is carried.

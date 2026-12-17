@@ -119,14 +119,11 @@ struct Answer: Decodable {
     }
   }
   struct Row: Decodable {
-    var atMs: Int64?
     var severity: String?
     var untrustedMessage: String?
-    var slug: String?
 
     enum CodingKeys: String, CodingKey {
-      case atMs = "at_ms"
-      case severity, slug
+      case severity
       case untrustedMessage = "untrusted_message"
     }
   }

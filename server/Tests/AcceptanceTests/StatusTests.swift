@@ -29,19 +29,15 @@ struct StatusAnswer: Decodable {
     var project: String?
     var reports: Int?
     var oldestAtMs: Int64?
-    var lastBatchAtMs: Int64?
     var unsymbolicated: Unsymbolicated?
     var finding: String?
     var commit: String?
-    var declaredAtMs: Int64?
     var gaps: Int?
     var detail: String
 
     enum CodingKeys: String, CodingKey {
       case line, project, reports, unsymbolicated, finding, commit, gaps, detail
       case oldestAtMs = "oldest_at_ms"
-      case lastBatchAtMs = "last_batch_at_ms"
-      case declaredAtMs = "declared_at_ms"
     }
   }
   var about: About

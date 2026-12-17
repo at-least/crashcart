@@ -126,6 +126,7 @@ func nativeFrames(_ resolved: Resolved) -> [NativeFrame] {
   let stack = """
     a.b.e: empty
     \tat a.b.c.b(r8-map-id-\(id):13)
+    \tat a.d.x(r8-map-id-\(id):5)
     \tat java.lang.Thread.run(Thread.java:1012)
     \tat a.b.z.q(r8-map-id-\(id):1)
 
@@ -143,6 +144,10 @@ func nativeFrames(_ resolved: Resolved) -> [NativeFrame] {
           naming: .named(by: r8))),
       .java(
         JavaFrame(
+          className: "com.example.Api", method: "fetch", file: "Api.java", line: 5,
+          naming: .named(by: r8))),
+      .java(
+        JavaFrame(
           className: "java.lang.Thread", method: "run", file: "Thread.java", line: 1012,
           naming: .asSent)),
       .java(
@@ -150,7 +155,7 @@ func nativeFrames(_ resolved: Resolved) -> [NativeFrame] {
           className: "a.b.z", method: "q", file: "r8-map-id-\(id)", line: 1, naming: .unnamed(r8))),
     ])
   let missing = try resolve(report, files: [:])
-  #expect(Namings(missing).noSymbolFile == 2)
+  #expect(Namings(missing).noSymbolFile == 3)
 }
 
 @Test func anExceptionIsSymbolicatedUpToItsBoundOfFrames() throws {

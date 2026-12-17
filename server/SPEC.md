@@ -1099,7 +1099,8 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 3. **Waiting on the network while holding the writer.** OneSQLite's `write` takes a synchronous closure, so an `await` on
    the network inside `Store.write` does not compile. Held by the compiler, and by a gate test that plants such a call
    and expects the build to fail: the gate typechecks server/testdata/plants/await-in-store-write.swift
-   against the built Store as it is and with `-D PLANT`, and expects the compiler's refusal at its line. A blocking wait
+   against the built Store as it is and with `-D PLANT`, and expects the compiler to refuse the closure that holds the
+   planted await as `Store.write`'s argument. A blocking wait
    does compile (a semaphore's `wait`, `sleep`, `usleep`, `nanosleep`): a swift-syntax check refuses one inside a
    closure passed to a call named `write`, or inside a function handed a `WriteTx` or a member of `WriteTx` (in its
    declaration or an extension), which only run inside one.

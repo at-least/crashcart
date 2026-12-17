@@ -71,7 +71,9 @@ func lookupAnswersAsLLVMSymbolizerDoes(_ fixture: Fixture) throws {
   var lookups = WorkBudget(reading: 0)
   let answers = try parseAnswers(text(fixture.answers))
   try #require(
-    !answers.isEmpty, "\(fixture.answers) holds no answer: run testdata/record-llvm-symbolizer.sh")
+    !answers.isEmpty,
+    "server/testdata/debuginfo/\(fixture.answers) holds no answer: run server/testdata/debuginfo/record-llvm-symbolizer.sh"
+  )
   var differing: [String] = []
   for answer in answers {
     let locations = try table.mangledLocations(
@@ -97,7 +99,9 @@ func lookupAnswersAsAtosDoes(_ fixture: Fixture) throws {
   var lookups = WorkBudget(reading: 0)
   let answers = try parseAnswers(text(answersFile))
   try #require(
-    !answers.isEmpty, "\(answersFile) holds no answer: run testdata/record-atos.sh on a Mac")
+    !answers.isEmpty,
+    "server/testdata/debuginfo/\(answersFile) holds no answer: run server/testdata/debuginfo/record-atos.sh on a Mac"
+  )
   var differing: [String] = []
   for answer in answers {
     let locations = try table.locations(at: answer.address - file.loadAddress, budget: &lookups)

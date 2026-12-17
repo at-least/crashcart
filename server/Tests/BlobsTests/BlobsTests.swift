@@ -107,16 +107,16 @@ func makeRoot() throws -> URL {
   let blobs = Blobs(root: try makeRoot())
   let day: Int64 = 86_400_000_000
   let project = ProjectID(rawValue: 1)
-  // 2024-10-04: the last day of November 2024, and the first two of December, come 58, 59 and 60 days later
+  // 2024-10-04: the last day of November 2024, and the first two of December, come 57, 58 and 59 days later
   let start = 20_000 * day
-  for (offset, name) in [(-400, "last-year"), (58, "november"), (59, "december"), (60, "kept")] {
+  for (offset, name) in [(-400, "last-year"), (57, "november"), (58, "december"), (59, "kept")] {
     try blobs.write(
       Data(),
       to: .dated(
         .reports, project: project, at: Timestamp(rawValue: start + Int64(offset) * day), name: name
       ))
   }
-  #expect(try blobs.deleteDays(before: 20_060) == 3)
+  #expect(try blobs.deleteDays(before: 20_059) == 3)
   let folder = blobs.root.appending(path: "reports/1")
   #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["2024"])
   #expect(

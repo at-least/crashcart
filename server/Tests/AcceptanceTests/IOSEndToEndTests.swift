@@ -9,8 +9,8 @@
     else {
       throw HarnessError(
         description: """
-          VIGIL_SIMULATOR names no simulator to run the app in. `gate test --all` gives one; to run this test \
-          alone, from the repository's root:
+          VIGIL_SIMULATOR names no simulator to run the app in. `gate test` on macOS gives one; to run this \
+          test alone, from the repository's root:
           gate simulator "iPhone 17 Pro" newest -- env VIGIL_SIMULATOR={udid} swift test --package-path server \
           --build-system native --filter theIOSAppsReleaseStepAndLaunchReachTheServer
           """)

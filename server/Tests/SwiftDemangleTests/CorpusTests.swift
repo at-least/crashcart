@@ -10,7 +10,8 @@ private let corpusDirectory = ProcessInfo.processInfo.environment["SWIFTDEMANGLE
 
 private func lines(_ file: URL) throws -> [Substring] {
   let text = try String(contentsOf: file, encoding: .utf8)
-  return text.split(separator: "\n", omittingEmptySubsequences: false).dropLast()
+  let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+  return Array(text.hasSuffix("\n") ? lines.dropLast() : lines[...])
 }
 
 private func answers(_ names: [String], _ options: DemangleOptions) async -> [String] {
@@ -40,6 +41,8 @@ func corpusAnswersAsSwiftDemangle(mode: String, simplified: Bool) async throws {
     !$0.isEmpty && !$0.hasPrefix("#")
   }
   .map(String.init)
+  try #require(
+    !names.isEmpty, "\(corpus.path)/names.txt holds no name: run compare/collect.sh first")
   let recorded = Array(try lines(corpus.appending(path: "\(mode).txt")).dropFirst())
   try #require(
     recorded.count == names.count,
@@ -72,4 +75,8 @@ func corpusAnswersAsSwiftDemangle(mode: String, simplified: Bool) async throws {
     "\(mode): \(names.count) names, \(differing.count) differ, \(known) known differences, \(unanswered) unanswered by swift-demangle"
   )
   #expect(Array(differing.prefix(20)) == [], "\(differing.count) of \(names.count) names differ")
+  #expect(
+    unanswered < names.count,
+    "swift-demangle answered none of the \(names.count) names of \(mode).txt: run compare/record.sh again"
+  )
 }

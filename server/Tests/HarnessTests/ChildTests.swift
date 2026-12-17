@@ -42,10 +42,14 @@ import Testing
   // past the 1,350 at which Foundation's Process read beyond readdir's buffer
   let held = (0..<1_500).map { _ in unsafe open("/dev/null", O_RDONLY | O_CLOEXEC) }
   defer {
-    for descriptor in held {
+    for descriptor in held where descriptor >= 0 {
       close(descriptor)
     }
   }
+  let opened = held.count { $0 >= 0 }
+  try #require(
+    opened == held.count,
+    "the soft limit of descriptors (ulimit -n) is under 1,500: run the tests after ulimit -n 4096")
   try await withFolder { folder in
     let output = folder.appending(path: "sleep").path
     let child = try Child(

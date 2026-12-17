@@ -221,20 +221,25 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
 }
 
 @Test func aReportWhoseBodyIsGoneIsRaw() async throws {
-  try await withServer { server in
-    let key = try await createProject(server, "shop")
-    let token = try await createToken(server, "daily-agent")
-    let reports = 200
-    let crashes = (1...reports).map { javaCrash(pid: Int32($0), message: "cart \($0) is empty") }
-    #expect(try await sendRecords(server, key: key, makeBatch(exits: crashes)).status == 200)
-    // the worker reads in id order, so the newest bodies are gone before it reaches them
-    for file in try blobFiles(server) where file.hasPrefix("reports/") {
-      try? FileManager.default.removeItem(at: server.folder.appending(path: "blobs/\(file)"))
+  // a server without its worker stores the report, its body is deleted, and the next server's worker reads it
+  try await withFolder { folder in
+    try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
+      let key = try await createProject(server, "shop")
+      let crash = javaCrash(pid: 1, message: "cart 1 is empty")
+      #expect(try await sendRecords(server, key: key, makeBatch(exits: [crash])).status == 200)
+      let bodies = try blobFiles(server).filter { $0.hasPrefix("reports/") }
+      #expect(bodies.count == 1, "\(bodies)")
+      for file in bodies {
+        try FileManager.default.removeItem(at: server.folder.appending(path: "blobs/\(file)"))
+      }
     }
-    try await waitForTheWorker(server)
-    let last = try await event(server, token: token, Int64(reports))
-    #expect(last.symbolication == "raw")
-    #expect(last.unresolved == "bodyMissing")
+    try await withServer(in: folder) { server in
+      try await waitForTheWorker(server)
+      let token = try await createToken(server, "daily-agent")
+      let read = try await event(server, token: token, 1)
+      #expect(read.symbolication == "raw")
+      #expect(read.unresolved == "bodyMissing")
+    }
   }
 }
 

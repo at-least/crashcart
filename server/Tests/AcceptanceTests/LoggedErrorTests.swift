@@ -53,7 +53,8 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
 /// An install logs an error 40 minutes before its batch arrives (sent once it was back online): the error's sample in
 /// its brief shows the lines the install wrote in the 10 minutes before it logged the error, by its own clock, which
 /// the 10 minutes before the batch arrived would leave out: its last 15 of them, oldest first, the 20 steps before cut
-/// to their last 13, and none of another install's, nor one past the 10 minutes, nor one after the error.
+/// to their last 13, and none of another install's nor one after the error. The other install logs an error of its
+/// own with three lines before it: its sample leaves out the one past the 10 minutes.
 @Test func aLoggedErrorsSampleShowsItsInstallsLinesBeforeItWasLogged() async throws {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
@@ -70,6 +71,7 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
           + [
             log(loggedAt - 3 * 60_000, .info, "checkout opened"),
             log(loggedAt, .error, "payment declined offline"),
+            log(loggedAt + 60_000, .info, "receipt shown"),
           ],
         logged: [
           API.LoggedError(
@@ -78,17 +80,43 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
               API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: 12)))
         ],
         install: UUID())
+      let otherLoggedAt = loggedAt - 60_000
+      try await sendRelease(
+        server, key: key, version: "2.0",
+        logs: [
+          log(otherLoggedAt - 11 * 60_000, .info, "coupon typed"),
+          log(otherLoggedAt - 60_000, .info, "coupon checked"),
+          log(otherLoggedAt, .error, "coupon refused"),
+        ],
+        logged: [
+          API.LoggedError(
+            at: at(otherLoggedAt), severity: .error, message: "coupon refused", count: 1,
+            site: .swift(
+              API.SwiftSite(fileID: "Shop/Coupon.swift", function: "apply(_:)", line: 30)))
+        ],
+        install: UUID())
       try await waitForTheWorker(server)
     }
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForJournal(server, #""msg":"serve: caught up""#)
       let token = try await createToken(server, "daily-agent")
-      let text = try await brief(server, token: token, "1")
+      // the payment's group is the first stored, the coupon's the second
+      let briefs = [
+        try await brief(server, token: token, "1"), try await brief(server, token: token, "2"),
+      ]
+      let payment = briefs.first { $0.contains("newError of group 1\n") }
+      let text = try #require(payment, "\(briefs)")
       #expect(text.contains("before the app logged it"), "\(text)")
       #expect(text.contains("info checkout opened"), "\(text)")
       #expect(text.contains("info step 7\n"), "\(text)")
       #expect(text.contains("info step 19\n"), "\(text)")
       #expect(!text.contains("info step 6\n"), "\(text)")
+      #expect(!text.contains("coupon checked"), "\(text)")
+      #expect(!text.contains("receipt shown"), "\(text)")
+      let coupon = briefs.first { $0.contains("newError of group 2\n") }
+      let other = try #require(coupon, "\(briefs)")
+      #expect(other.contains("info coupon checked"), "\(other)")
+      #expect(!other.contains("coupon typed"), "\(other)")
     }
   }
 }
