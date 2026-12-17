@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# An iOS app's release step with bash and curl alone: each DWARF file of the build's dSYM, then the release with the
+# An iOS app's release step with bash and curl (7.87 or newer, for --url-query) alone: each DWARF file of the build's dSYM, then the release with the
 # commits, its version and build read from the built app's Info.plist, as the SDK reads them, under the service every
 # iOS app's SDK sends as, ios.
 #   VIGIL_URL=… VIGIL_TOKEN=<ci token> release.sh <App.app> <App.app.dSYM> <project>

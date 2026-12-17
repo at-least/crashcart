@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# An Android app's release step with bash and curl alone: the build's R8 mapping and each native library, then the
+# An Android app's release step with bash and curl (7.87 or newer, for --url-query) alone: the build's R8 mapping and each native library, then the
 # release with the commits, its version and build read from the built APK (versionName and versionCode), as the SDK
 # reads them, under the service every Android app's SDK sends as, android. aapt2 is the Android SDK's newest build-tools'.
 #   VIGIL_URL=… VIGIL_TOKEN=<ci token> release.sh <app.apk> <mapping.txt> <native libs dir> <project>

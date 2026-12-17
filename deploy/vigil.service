@@ -1,6 +1,6 @@
-# The unit as RUNBOOK.md installs it: the user, the settings file and the binary are its examples. A server whose own
-# differ changes no line here: it sets them in a drop-in, /etc/systemd/system/vigil.service.d/<any name>.conf
-# (RUNBOOK.md, Install step 3), which vigil-admin reads too
+# The unit as RUNBOOK.md installs it: the user and group, the settings file, the binary and the state directory are its
+# examples. A server whose own differ changes no line here: it sets them in a drop-in,
+# /etc/systemd/system/vigil.service.d/<any name>.conf (RUNBOOK.md, Install step 3), which vigil-admin reads too
 [Unit]
 Description=vigil
 After=network-online.target

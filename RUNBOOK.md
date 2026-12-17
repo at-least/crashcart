@@ -89,8 +89,8 @@ ExecStart=
 ExecStart=<binary> serve
 ```
 
-`vigil-admin` takes the user, the settings file and the binary from the unit as systemd has it, so they are written
-in the drop-in alone. `systemctl cat vigil` prints the unit with its drop-ins.
+`vigil-admin` takes the user and group, the settings file, the binary and the state directory with its mode from the
+unit as systemd has it, so they are written in the drop-in alone. `systemctl cat vigil` prints the unit with its drop-ins.
 
 ### 4. Settings: /etc/vigil/vigil.env (root, 0600)
 
