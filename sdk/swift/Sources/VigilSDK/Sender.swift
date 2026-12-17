@@ -15,10 +15,10 @@ protocol Sender: Sendable {
   /// Sends `batch`, a sealed batch as LogQueue read it back, and answers what vigil said to it. It blocks its
   /// thread until the answer, so an async caller, whose thread the answer's Task may need, cannot call it.
   @available(*, noasync)
-  func send(_ batch: API.SendBatch.Input) -> Sent
+  func send(_ batch: API.SendRecords.Input) -> Sent
 }
 
-/// Sends a batch with the API's `sendBatch` over URLSession, plain: Foundation deflates and has no gzip frame.
+/// Sends a batch with the API's `sendRecords` over URLSession, plain: Foundation deflates and has no gzip frame.
 struct HTTPSender: Sender {
   let url: URL
   let key: String
@@ -28,7 +28,7 @@ struct HTTPSender: Sender {
   private static let maxReasonCharacters = 200
 
   @available(*, noasync)
-  func send(_ batch: API.SendBatch.Input) -> Sent {
+  func send(_ batch: API.SendRecords.Input) -> Sent {
     let transport = Transport(base: url, key: key, session: session)
     // Recorder's queue waits for the answer: one batch at a time, in order
     let answer = Mutex(Sent.later("no answer"))
@@ -42,9 +42,11 @@ struct HTTPSender: Sender {
     return answer.withLock { $0 }
   }
 
-  private static func sent(_ batch: API.SendBatch.Input, over transport: Transport) async -> Sent {
+  private static func sent(
+    _ batch: API.SendRecords.Input, over transport: Transport
+  ) async -> Sent {
     do {
-      _ = try await transport.sendBatch(batch)
+      _ = try await transport.sendRecords(batch)
       return .stored
     } catch {
       switch error {

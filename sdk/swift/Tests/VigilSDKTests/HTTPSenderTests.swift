@@ -7,13 +7,16 @@ import VigilWire
 
 /// What the stub answers and what it was sent, behind one lock: URLSession calls the stub on its own queue.
 private struct Stubbed {
-  var answer: (status: Int, body: String) = (
-    200, #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#
-  )
+  var answer: (status: Int, body: String) = (200, storedAnswer)
   var failure: URLError?
   var request: URLRequest?
   var body = Data()
 }
+
+/// vigil's answer to a stored batch: its id and the service's settings.
+private let storedAnswer =
+  #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b","#
+  + #""settings":{"rate":1,"threshold":"error","budgets":[]}}"#
 
 private let stubbed = Mutex(Stubbed())
 
@@ -71,7 +74,7 @@ private final class StubProtocol: URLProtocol {
 /// The stub's answer is shared: these run one at a time.
 @Suite(.serialized) struct HTTPSenderTests {
   init() {
-    StubProtocol.answer = (200, #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#)
+    StubProtocol.answer = (200, storedAnswer)
     StubProtocol.failure = nil
   }
 
@@ -83,25 +86,25 @@ private final class StubProtocol: URLProtocol {
       session: URLSession(configuration: configuration))
   }
 
-  private let batch = API.SendBatch.Input(
+  private let batch = API.SendRecords.Input(
     batchID: "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b", launch: launch("2.2"), launchStart: true,
-    logs: [line("nav login")], reports: [])
+    records: [.line(line("nav login"))])
 
   /// vigil's error body, every field the API says it always has.
   private func refusal(_ status: Int, _ detail: String) -> String {
     #"{"errors":[{"code":"CODE","detail":"\#(detail)","status":"\#(status)","title":"Title"}]}"#
   }
 
-  /// The API's one method as ingest reads it: plain JSON, the ingest key as a bearer.
+  /// The API's batch method as ingest reads it: plain JSON, the ingest key as a bearer.
   @Test func aStoredBatchIsPostedWholeAsPlainJSONWithTheBearerKey() throws {
     #expect(try sender().send(batch) == .stored)
     let request = try #require(StubProtocol.request)
-    #expect(request.url?.absoluteString == "https://vigil.example.com/v1/SendBatch")
+    #expect(request.url?.absoluteString == "https://vigil.example.com/v1/SendRecords")
     #expect(request.httpMethod == "POST")
     #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
     #expect(request.value(forHTTPHeaderField: "Content-Encoding") == nil)
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer key-1")
-    #expect(try JSONDecoder().decode(API.SendBatch.Input.self, from: StubProtocol.body) == batch)
+    #expect(try JSONDecoder().decode(API.SendRecords.Input.self, from: StubProtocol.body) == batch)
   }
 
   @Test func a400IsRefusedWithVigilsDetail() throws {
@@ -119,8 +122,8 @@ private final class StubProtocol: URLProtocol {
     #expect(try sender().send(batch) == .later("http 401: unknown ingest key"))
   }
 
-  /// `sendBatch` encodes a sealed batch again: its bytes must be the file's, or a batch the cap let through could pass
-  /// it as sent, and the queue measures the cap by the client's encoding (a `/` written `\/`).
+  /// `sendRecords` encodes a sealed batch again: its bytes must be the file's, or a batch the cap let through could
+  /// pass it as sent, and the queue measures the cap by the client's encoding (a `/` written `\/`).
   @Test func aSealedBatchIsSentAsTheBytesItWasSealedAs() throws {
     let queue = LogQueue(dir: try temporaryDirectory())
     _ = try queue.open(launch: launch("2.2"))
@@ -135,7 +138,12 @@ private final class StubProtocol: URLProtocol {
   /// stays on the device.
   @Test func a200ThatIsNotVigilsAnswerIsLater() throws {
     let long = String(repeating: "x", count: 300)
-    for (body, said) in [("", "an empty body"), ("{}", "{}"), (long, String(long.prefix(200)))] {
+    // a batchID alone is no answer of a vigil this SDK speaks to, which answers settings too
+    let noSettings = #"{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"#
+    for (body, said) in [
+      ("", "an empty body"), ("{}", "{}"), (long, String(long.prefix(200))),
+      (noSettings, noSettings),
+    ] {
       StubProtocol.answer = (200, body)
       #expect(try sender().send(batch) == .later("http 200: not vigil's answer: \(said)"))
     }
@@ -152,10 +160,10 @@ private final class StubProtocol: URLProtocol {
   /// No later try could write it either, so the recorder drops it, with a line that names the field.
   @Test func aBatchJSONCannotHoldIsRefusedWithItsFieldAndWhy() throws {
     var unwritable = batch
-    unwritable.logs = [line("nav login", at: Date(timeIntervalSince1970: .infinity))]
+    unwritable.records = [.line(line("nav login", at: Date(timeIntervalSince1970: .infinity)))]
     #expect(
       try sender().send(unwritable)
-        == .refused("logs[0].at: a time outside the years -9999 to 9999"))
+        == .refused("records[0].line.at: a time outside the years -9999 to 9999"))
   }
 
   @Test func aProxysErrorPageIsLaterAndSaidAsItIs() throws {

@@ -3,10 +3,10 @@ import VigilWire
 
 /// The SDK's items on disk until vigil has them, so a crash or an OS kill loses none.
 ///
-/// The running launch's lines are appended to `current.items`, one `API.Log` JSON line each, and `seal` turns them
-/// into a `.batch` file, an `API.SendBatch.Input` as JSON, which never changes again; its `batchID` is fixed then, so
-/// every retry is the same batch to vigil. The launch is kept in `current.launch`, so the lines a killed process left are
-/// sealed by the next launch under the launch that wrote them.
+/// The running launch's lines are appended to `current.items`, one `API.LogLine` JSON line each, and `seal` turns
+/// them into a `.batch` file, an `API.SendRecords.Input` as JSON, which never changes again; its `batchID` is fixed
+/// then, so every retry is the same batch to vigil. The launch is kept in `current.launch`, so the lines a killed
+/// process left are sealed by the next launch under the launch that wrote them.
 ///
 /// Not Sendable: Recorder holds it in its Mutex.
 final class LogQueue {
@@ -19,7 +19,7 @@ final class LogQueue {
   private let current: URL
   private let currentLaunch: URL
   /// The generated client's own encoder (keys sorted, `/` bare), so a batch is held to the cap as the bytes
-  /// `sendBatch` sends, which encodes it again.
+  /// `sendRecords` sends, which encodes it again.
   private let encoder = OneRPCWire.encoder
   private var out: FileHandle?
   private var launch: API.Launch?
@@ -62,7 +62,7 @@ final class LogQueue {
 
   /// Appends `line` to `current.items`, sealing the lines before it first when they would pass a batch's share; the
   /// encoder escapes a newline, so a newline ends each line. Answers the lines that sealing found too large to keep.
-  func append(_ line: API.Log) throws -> Int {
+  func append(_ line: API.LogLine) throws -> Int {
     let bytes = try encoder.encode(line) + Data("\n".utf8)
     var tooLarge = 0
     if pendingLines > 0, pendingBytes + bytes.count > Self.maxPendingBytes {
@@ -98,7 +98,7 @@ final class LogQueue {
   }
 
   /// Seals a MetricKit payload, or an error the app logged, in a batch of its own, and answers whether it fit the cap.
-  func seal(_ report: API.Report) throws -> Bool {
+  func seal(_ report: API.BatchRecord) throws -> Bool {
     try write(reports: [report])
   }
 
@@ -110,9 +110,9 @@ final class LogQueue {
   }
 
   /// The batch `file` holds, or nil for a file that holds none this SDK reads.
-  func read(_ file: URL) throws -> API.SendBatch.Input? {
+  func read(_ file: URL) throws -> API.SendRecords.Input? {
     let body = try Data(contentsOf: file)
-    return try? JSONDecoder().decode(API.SendBatch.Input.self, from: body)
+    return try? JSONDecoder().decode(API.SendRecords.Input.self, from: body)
   }
 
   /// What a trim deleted, by kind.
@@ -152,18 +152,19 @@ final class LogQueue {
     return dropped
   }
 
-  /// Writes a `.batch` file under a new id, unless it would pass the cap. Its name holds the time it was sealed and
-  /// its count in this launch (two sealed within one millisecond), so `batches()` is oldest first, then the lines,
-  /// payloads and starts it holds, which `trim` orders and counts by, and its id.
+  /// Writes a `.batch` file under a new id, unless it would pass the cap: its records are `logs` as lines, then
+  /// `reports`, its records that are no line. Its name holds the time it was sealed and its count in this launch (two
+  /// sealed within one millisecond), so `batches()` is oldest first, then the lines, payloads and starts it holds,
+  /// which `trim` orders and counts by, and its id.
   private func write(
-    logs: [API.Log] = [], reports: [API.Report] = [], start: Bool = false
+    logs: [API.LogLine] = [], reports: [API.BatchRecord] = [], start: Bool = false
   ) throws -> Bool {
     guard let launch else { preconditionFailure("LogQueue.write before open") }
     let id = UUID()
     let body = try encoder.encode(
-      API.SendBatch.Input(
-        batchID: id.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
-        reports: reports))
+      API.SendRecords.Input(
+        batchID: id.uuidString.lowercased(), launch: launch, launchStart: start,
+        records: logs.map { .line($0) } + reports))
     guard body.count <= cap else { return false }
     sealedCount += 1
     let held = Dropped(lines: logs.count, payloads: reports.count, starts: start ? 1 : 0)
@@ -185,15 +186,15 @@ final class LogQueue {
 
   /// The lines in `current.items` and how many could not be read. The file is absent when a launch ended between
   /// writing `current.launch` and creating it.
-  private func readCurrent() throws -> (lines: [API.Log], unreadable: Int) {
+  private func readCurrent() throws -> (lines: [API.LogLine], unreadable: Int) {
     guard FileManager.default.fileExists(atPath: current.path) else { return ([], 0) }
     let written = try Data(contentsOf: current).split(
       separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false)
-    var lines: [API.Log] = []
+    var lines: [API.LogLine] = []
     // what follows the last newline is empty after a whole line
     var unreadable = written.last?.isEmpty == false ? 1 : 0
     for bytes in written.dropLast() {
-      if let line = try? JSONDecoder().decode(API.Log.self, from: Data(bytes)) {
+      if let line = try? JSONDecoder().decode(API.LogLine.self, from: Data(bytes)) {
         lines.append(line)
       } else {
         unreadable += 1

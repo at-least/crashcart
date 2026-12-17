@@ -40,7 +40,7 @@
       let launch = API.Launch(
         installID: UUID().uuidString.lowercased(), version: version, build: build,
         environment: .production, osVersion: "18.2", deviceModel: "iPhone17,3",
-        platform: platform)
+        platform: platform, sampled: true, rate: 1, threshold: .error)
       let sender = HTTPSender(
         url: server.url, key: key, session: URLSession(configuration: .ephemeral))
       recorder = Recorder(

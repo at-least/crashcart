@@ -71,8 +71,9 @@ final class Recorder: Sendable {
         guard let site, severity == .error || severity == .fatal,
           $0.reportedSites.insert(site).inserted
         else { return }
+        // sent at the site's first line, before a later one could be counted
         let logged = API.LoggedError(
-          at: at, severity: severity.wire, message: message, site: .swift(site))
+          at: at, severity: severity.wire, message: message, count: 1, site: .swift(site))
         if !(try $0.items.seal(.loggedError(logged))) {
           try $0.append(
             .warn,
@@ -153,7 +154,7 @@ private struct Recording {
 
   mutating func append(_ severity: Vigil.Severity, _ message: String, at: Date) throws {
     let tooLarge = try items.append(
-      API.Log(at: at, severity: severity.wire, message: message))
+      API.LogLine(at: at, severity: severity.wire, message: message, attributes: []))
     if tooLarge > 0 {
       try append(.warn, "vigil.queue status=too_large dropped_lines=\(tooLarge)", at: now())
     }

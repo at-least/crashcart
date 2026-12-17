@@ -82,6 +82,8 @@ private struct Recording {
   #expect(reports.map(\.message) == ["order 0 failed", "no profile"])
   #expect(reports.map(\.severity) == [.error, .fatal])
   #expect(reports.map(\.site) == [.swift(pay), .swift(load)])
+  #expect(
+    reports.map(\.count) == [1, 1], "sent at the site's first line, before a later one is counted")
   #expect(recording.sender.sent.flatMap(\.messages).count == 5, "every call is a line too")
 }
 
@@ -227,7 +229,7 @@ private struct Recording {
   recorder.log(.info, "nav login", site: site)
   recorder.settle()
   recording.sender.answer = .refused(
-    "logs[0].at is past what a timestamp holds")
+    "records[0].line.at is past what a timestamp holds")
   recorder.tickNow()
   recording.sender.answer = .stored
   recorder.tickNow()
@@ -236,7 +238,7 @@ private struct Recording {
   #expect(sent.last?.logs.map(\.severity) == [.warn])
   #expect(
     sent.last?.messages == [
-      "vigil.send status=refused reason=logs[0].at is past what a timestamp holds"
+      "vigil.send status=refused reason=records[0].line.at is past what a timestamp holds"
     ])
 }
 

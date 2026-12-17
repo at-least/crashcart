@@ -95,7 +95,10 @@ public enum Vigil: Sendable {
           deviceModel: deviceModel(),
           platform: .ios(
             API.IOSBuild(
-              executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)))
+              executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)),
+          // every launch is sampled at the rate 1 until the SDK keeps the settings vigil answers (stage 23's
+          // sampling): a service set to a lower rate refuses these
+          sampled: true, rate: 1, threshold: .error)
       },
       sender: HTTPSender(url: url, key: key, session: URLSession(configuration: .ephemeral)),
       say: systemLog

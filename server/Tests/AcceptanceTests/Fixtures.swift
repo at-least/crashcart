@@ -59,9 +59,11 @@ func operation(
   _ name: String = "checkout", span: Int, outcome: API.OperationOutcome = .ok,
   reason: String? = nil
 ) -> API.Operation {
-  API.Operation(
+  // 16 lowercase hex digits; String(format:) takes a CVarArg, which macOS's strict memory safety refuses unmarked
+  let hex = String(span, radix: 16)
+  return API.Operation(
     name: name, traceID: "4bf92f3577b34da6a3ce929d0e0e4736",
-    spanID: String(format: "%016x", span), parentSpanID: nil,
+    spanID: String(repeating: "0", count: 16 - hex.count) + hex, parentSpanID: nil,
     start: at(runStartMilliseconds - 5_000),
     durationMs: 120, outcome: outcome, reason: reason, attributes: [], count: 1)
 }
