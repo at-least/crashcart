@@ -1,8 +1,11 @@
 // Copyright (c) 2014 - 2019 Apple Inc. and the Swift project authors; Apache License 2.0 with Runtime Library Exception (THIRD_PARTY_NOTICES.md).
 
 extension Printer {
-  /// Prints "<A, each B, let C: Swift.Int where A: P>": the parameter counts of each depth come first, then the
-  /// markers of pack and value parameters, then the requirements.
+  /// Prints "<each A, B where A: P>": the parameter counts of each depth come first, then the markers of pack
+  /// and value parameters, then the requirements. A marker is matched as swift-demangle 6.4.3 matches it, its
+  /// parameter's depth against the index and its index against the depth, so a parameter whose depth and index
+  /// differ is printed unmarked (`$s4main1fyyx_q_tRv_r0_lF`, whose B is a pack, prints `<A, B>`); and a value
+  /// parameter's type is not printed.
   mutating func printGenericSignature(_ signature: Node, depth: Int) throws(Failure) {
     output.write("<")
     let children = signature.children
@@ -25,25 +28,22 @@ extension Printer {
     }
     let markers = children[depthCount..<firstRequirement]
 
-    /// The marker's parameter type when it marks the parameter at `index` of `parameterDepth`.
-    func markedType(
-      _ marker: Node, kind: Kind, parameterDepth: UInt32, index: UInt32
-    ) throws(Failure) -> Node? {
-      guard marker.kind == kind else {
-        return nil
+    /// Whether one of the markers of `kind` marks the parameter at `index` of `parameterDepth`.
+    func isMarked(_ kind: Kind, parameterDepth: UInt32, index: UInt32) throws(Failure) -> Bool {
+      for marker in markers where marker.kind == kind {
+        let type = try marker.child(at: 0)
+        guard type.kind == .type else {
+          continue
+        }
+        let parameter = try type.child(at: 0)
+        if parameter.kind == .dependentGenericParamType,
+          try UInt64(index) == parameter.child(at: 0).index,
+          try UInt64(parameterDepth) == parameter.child(at: 1).index
+        {
+          return true
+        }
       }
-      let type = try marker.child(at: 0)
-      guard type.kind == .type else {
-        return nil
-      }
-      let parameter = try type.child(at: 0)
-      guard parameter.kind == .dependentGenericParamType,
-        try UInt64(index) == parameter.child(at: 0).index,
-        try UInt64(parameterDepth) == parameter.child(at: 1).index
-      else {
-        return nil
-      }
-      return type
+      return false
     }
 
     for parameterDepth in 0..<depthCount {
@@ -62,34 +62,17 @@ extension Printer {
           break
         }
         let depthOfParameter = UInt32(parameterDepth)
-        for marker in markers
-        where try markedType(
-          marker, kind: .dependentGenericParamPackMarker, parameterDepth: depthOfParameter,
-          index: index) != nil
+        if try isMarked(
+          .dependentGenericParamPackMarker, parameterDepth: depthOfParameter, index: index)
         {
           output.write("each ")
-          break
         }
-        var valueType: Node?
-        var isValue = false
-        for marker in markers {
-          if let type = try markedType(
-            marker, kind: .dependentGenericParamValueMarker, parameterDepth: depthOfParameter,
-            index: index)
-          {
-            isValue = true
-            valueType = type.childIfPresent(at: 1)
-            break
-          }
-        }
-        if isValue {
+        if try isMarked(
+          .dependentGenericParamValueMarker, parameterDepth: depthOfParameter, index: index)
+        {
           output.write("let ")
         }
         output.write(genericParameterName(depth: UInt64(parameterDepth), index: UInt64(index)))
-        if let valueType {
-          output.write(": ")
-          try print(valueType, depth: depth + 1)
-        }
         index += 1
       }
     }

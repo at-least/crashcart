@@ -149,17 +149,4 @@ extension Printer {
     }
     output.write(")")
   }
-
-  mutating func printImplInvocationSubstitutions(_ node: Node, depth: Int) throws(Failure) {
-    output.write("for <")
-    try printChildren(of: node.childIfPresent(at: 0), depth: depth, separator: ", ")
-    output.write(">")
-  }
-
-  mutating func printImplPatternSubstitutions(_ node: Node, depth: Int) throws(Failure) {
-    try print("@substituted ", then: node, depth: depth)
-    output.write(" for <")
-    try printChildren(of: node.childIfPresent(at: 1), depth: depth, separator: ", ")
-    output.write(">")
-  }
 }

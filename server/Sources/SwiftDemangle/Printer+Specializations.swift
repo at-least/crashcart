@@ -81,7 +81,9 @@ extension Printer {
         output.write("[")
         try printChild()
         output.write(" : ")
-        try printNextPayload(of: parameter, after: &payloadPosition, kind: kind, depth: depth)
+        try printNextPayload(
+          of: parameter, after: &payloadPosition,
+          as: kind == .constantPropagatedStruct ? .node : .symbol, depth: depth)
         output.write("]")
       case .constantPropagatedInteger, .constantPropagatedFloat:
         if position + 2 > end {
@@ -101,18 +103,18 @@ extension Printer {
         output.write(" : ")
         try printChild()
         output.write("'")
-        try printNextPayload(of: parameter, after: &payloadPosition, kind: kind, depth: depth)
+        try printNextPayload(of: parameter, after: &payloadPosition, as: .string, depth: depth)
         output.write("'")
         output.write("]")
       case .constantPropagatedKeyPath:
         output.write("[")
         try printChild()
         output.write(" : ")
-        try printNextPayload(of: parameter, after: &payloadPosition, kind: kind, depth: depth)
+        try printNextPayload(of: parameter, after: &payloadPosition, as: .node, depth: depth)
         output.write("<")
-        try printNextPayload(of: parameter, after: &payloadPosition, kind: kind, depth: depth)
+        try printNextPayload(of: parameter, after: &payloadPosition, as: .node, depth: depth)
         output.write(",")
-        try printNextPayload(of: parameter, after: &payloadPosition, kind: kind, depth: depth)
+        try printNextPayload(of: parameter, after: &payloadPosition, as: .node, depth: depth)
         output.write(">]")
       case .closurePropagated, .escapingClosurePropagated:
         if position + 2 > end {
@@ -148,9 +150,15 @@ extension Printer {
     }
   }
 
+  /// How a payload prints: the symbol its text names, demangled; a string's text, or its node when that is no text
+  /// after `_`; or its node.
+  private enum PayloadForm {
+    case symbol, string, node
+  }
+
   /// Prints the first child from `position` on that is neither a parameter kind nor a payload, and moves past it.
   private mutating func printNextPayload(
-    of parameter: Node, after position: inout Int, kind: FunctionSignatureParameterKind, depth: Int
+    of parameter: Node, after position: inout Int, as form: PayloadForm, depth: Int
   ) throws(Failure) {
     while position < parameter.children.count {
       let child = try parameter.child(at: position)
@@ -160,34 +168,20 @@ extension Printer {
       {
         continue
       }
-      switch kind {
-      case .constantPropagatedInteger, .constantPropagatedFloat:
-        guard let text = child.text else {
-          return
-        }
-        output.write(try demangleNested(text, depth: depth + 1))
-      case .constantPropagatedString:
+      switch form {
+      case .string:
         if let text = child.text, text.utf8.first == UInt8(ascii: "_") {
           output.write(String(decoding: text.utf8.dropFirst(), as: UTF8.self))
           return
         }
         try print(child, depth: depth + 1)
-      case .constantPropagatedFunction, .constantPropagatedGlobal:
+      case .symbol:
         output.write(try demangleNested(child.requiredText, depth: depth + 1))
-      case .constantPropagatedStruct, .constantPropagatedKeyPath, .closurePropagated, .boxToValue,
-        .boxToStack,
-        .inOutToOut,
-        .closurePropagatedSameAsArgument, .escapingClosurePropagated:
+      case .node:
         try print(child, depth: depth + 1)
       }
       return
     }
-  }
-
-  mutating func printDroppedArgument(_ argument: Node) throws(Failure) {
-    output.write("param")
-    output.write(try argument.requiredIndex)
-    output.write("-removed")
   }
 
   /// Prints "Swift.Int with P and Q": a specialization's argument and its conformances.

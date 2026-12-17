@@ -34,15 +34,6 @@ private func kinds(of name: String) -> Set<Kind> {
   return kinds
 }
 
-/// What no name builds: a symbolic reference ends the demangling, since no resolver is given, and the last four kinds
-/// swift-demangle's demangler builds nowhere either.
-private let unbuilt: Set<Kind> = [
-  .protocolSymbolicReference, .typeSymbolicReference, .objectiveCProtocolSymbolicReference,
-  .opaqueTypeDescriptorSymbolicReference, .uniqueExtendedExistentialTypeShapeSymbolicReference,
-  .nonUniqueExtendedExistentialTypeShapeSymbolicReference, .symbolicExtendedExistentialType,
-  .associatedType, .declContext, .vTableAttribute, .accessorFunctionReference,
-]
-
 @Test func theRecordedNamesBuildEveryKind() async throws {
   let names = try recordedNames()
   let built = try #require(
@@ -50,7 +41,5 @@ private let unbuilt: Set<Kind> = [
       names.reduce(into: Set<Kind>()) { $0.formUnion(kinds(of: $1)) }
     })
   let missing = Set(Kind.allCases).subtracting(built)
-  #expect(
-    missing.map { "\($0)" }.sorted() == unbuilt.map { "\($0)" }.sorted(),
-    "kinds no recorded name builds")
+  #expect(missing.map { "\($0)" }.sorted() == [], "kinds no recorded name builds")
 }

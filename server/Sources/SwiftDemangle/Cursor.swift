@@ -47,13 +47,6 @@ struct Cursor {
     position -= 1
   }
 
-  func previous() throws(Failure) -> Unicode.Scalar {
-    guard position >= 1 else {
-      throw .malformed("no character before the name's start")
-    }
-    return Unicode.Scalar(bytes[position - 1])
-  }
-
   mutating func take(_ count: Int) -> ArraySlice<UInt8>? {
     guard count >= 0, bytes.count - position >= count else {
       return nil
@@ -67,7 +60,9 @@ struct Cursor {
     return bytes[position...]
   }
 
-  /// A decimal number, or nil when none starts here or it passes Int32.max, as swift-demangle's int does.
+  /// A decimal number, or nil when none starts here. Its digits are summed in a wrapping Int32, as swift-demangle's
+  /// int is: nil only when a digit makes the sum wrap below the one before it, so a number past Int32.max can wrap
+  /// to a smaller one that is answered (swift-demangle 6.4.3 prints `$s$5000000000_` as 705032705).
   mutating func readNatural() -> Int? {
     guard let first = peek(), isDigit(first) else {
       return nil

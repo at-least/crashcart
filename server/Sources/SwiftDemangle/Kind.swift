@@ -5,7 +5,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case anonymousContext
   case anyProtocolConformanceList
   case argumentTuple
-  case associatedType
   case associatedTypeRef
   case associatedTypeMetadataAccessor
   case defaultAssociatedTypeMetadataAccessor
@@ -35,7 +34,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case constructor
   case coroutineContinuationPrototype
   case deallocator
-  case declContext
   case defaultArgumentInitializer
   case dependentAssociatedConformance
   case dependentAssociatedTypeRef
@@ -195,7 +193,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case propertyWrappedFieldInitAccessor
   case propertyWrapperInitFromProjectedValue
   case `protocol`
-  case protocolSymbolicReference
   case protocolConformance
   case protocolConformanceRefInTypeModule
   case protocolConformanceRefInProtocolModule
@@ -248,7 +245,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case packElement
   case packElementLevel
   case type
-  case typeSymbolicReference
   case typeAlias
   case typeList
   case typeMangling
@@ -272,7 +268,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case valueWitnessTable
   case variable
   case vTableThunk
-  case vTableAttribute
   case willSet
   case reflectionMetadataBuiltinDescriptor
   case reflectionMetadataFieldDescriptor
@@ -317,9 +312,7 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case sugaredDictionary
   case sugaredInlineArray
   case sugaredParen
-  case accessorFunctionReference
   case opaqueType
-  case opaqueTypeDescriptorSymbolicReference
   case opaqueTypeDescriptor
   case opaqueTypeDescriptorRecord
   case opaqueTypeDescriptorAccessor
@@ -354,9 +347,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case backDeploymentFallback
   case extendedExistentialTypeShape
   case uniquable
-  case uniqueExtendedExistentialTypeShapeSymbolicReference
-  case nonUniqueExtendedExistentialTypeShapeSymbolicReference
-  case symbolicExtendedExistentialType
   case droppedArgument
   case hasSymbolQuery
   case opaqueReturnTypeIndex
@@ -365,7 +355,6 @@ enum Kind: UInt16, Sendable, CaseIterable {
   case outlinedEnumGetTag
   case asyncRemoved
   case representationChanged
-  case objectiveCProtocolSymbolicReference
   case outlinedInitializeWithTakeNoValueWitness
   case outlinedInitializeWithCopyNoValueWitness
   case outlinedAssignWithTakeNoValueWitness
@@ -421,14 +410,12 @@ extension Kind {
       .propertyWrappedFieldInitAccessor,
       .propertyWrapperInitFromProjectedValue,
       .protocol,
-      .protocolSymbolicReference,
       .readAccessor,
       .yieldingBorrowAccessor,
       .setter,
       .static,
       .structure,
       .subscript,
-      .typeSymbolicReference,
       .typeAlias,
       .unsafeAddressor,
       .unsafeMutableAddressor,
@@ -460,7 +447,6 @@ extension Kind {
       .nonObjCAttribute,
       .dynamicAttribute,
       .directMethodReferenceAttribute,
-      .vTableAttribute,
       .partialApplyForwarder,
       .partialApplyObjCForwarder,
       .outlinedVariable,
@@ -490,8 +476,7 @@ extension Kind {
   var isDeclName: Bool {
     switch self {
     case .identifier, .localDeclName, .privateDeclName, .relatedEntityDeclName, .prefixOperator,
-      .postfixOperator, .infixOperator, .typeSymbolicReference, .protocolSymbolicReference,
-      .objectiveCProtocolSymbolicReference:
+      .postfixOperator, .infixOperator:
       true
     default:
       false
@@ -501,9 +486,7 @@ extension Kind {
   /// A nominal type, or what a mangling binds generic arguments to as one.
   var isAnyGeneric: Bool {
     switch self {
-    case .structure, .class, .enum, .protocol, .protocolSymbolicReference,
-      .objectiveCProtocolSymbolicReference, .otherNominalType, .typeAlias, .typeSymbolicReference,
-      .builtinTupleType:
+    case .structure, .class, .enum, .protocol, .otherNominalType, .typeAlias, .builtinTupleType:
       true
     default:
       false

@@ -39,10 +39,6 @@ struct Output {
     write(String(number))
   }
 
-  mutating func write(hex number: UInt64) {
-    write(String(number, radix: 16, uppercase: true))
-  }
-
   mutating func write(quoted value: String) {
     let hexDigits = Array("0123456789ABCDEF".utf8)
     write("\"")
@@ -337,7 +333,7 @@ struct Printer {
       try printAnonymousContext(node, depth: depth)
     case .static:
       try print("static ", then: node, depth: depth)
-    case .declContext, .type:
+    case .type:
       try print(node.childIfPresent(at: 0), depth: depth + 1)
     case .typeMangling:
       try printTypeMangling(node, depth: depth)
@@ -347,7 +343,7 @@ struct Printer {
       output.write(Int64(bitPattern: try node.requiredIndex))
     case .unknownIndex:
       output.write("unknown index")
-    case .labelList, .associatedType, .opaqueReturnTypeIndex:
+    case .labelList, .opaqueReturnTypeIndex:
       break
 
     // Types.
@@ -359,7 +355,7 @@ struct Printer {
       try printParameters(
         of: node, labels: nil, depth: depth, showingTypes: options.showFunctionArgumentTypes)
     case .returnType:
-      try printReturnType(node, depth: depth)
+      try printChildren(of: node, depth: depth)
     case .tuple:
       try printDelimited(node, opening: "(", closing: ")", depth: depth)
     case .tupleElement:
@@ -458,20 +454,6 @@ struct Printer {
         node, opening: "<<opaque return type of ", closing: ">>", separator: "", depth: depth)
     case .opaqueType:
       try printOpaqueType(node, depth: depth)
-    case .typeSymbolicReference:
-      try printSymbolicReference(node, named: "type", ifAny: true)
-    case .opaqueTypeDescriptorSymbolicReference:
-      try printSymbolicReference(node, named: "opaque type", ifAny: true)
-    case .protocolSymbolicReference:
-      try printSymbolicReference(node, named: "protocol", ifAny: false)
-    case .objectiveCProtocolSymbolicReference:
-      try printSymbolicReference(node, named: "objective-c protocol", ifAny: false)
-    case .uniqueExtendedExistentialTypeShapeSymbolicReference:
-      try printSymbolicReference(node, named: "unique existential shape", ifAny: false)
-    case .nonUniqueExtendedExistentialTypeShapeSymbolicReference:
-      try printSymbolicReference(node, named: "non-unique existential shape", ifAny: false)
-    case .symbolicExtendedExistentialType:
-      try printSymbolicExtendedExistentialType(node, depth: depth)
     case .extendedExistentialTypeShape:
       try printExtendedExistentialTypeShape(node, depth: depth)
     case .concurrentFunctionType:
@@ -559,10 +541,8 @@ struct Printer {
       try printImplFunctionConvention(node, depth: depth)
     case .implFunctionConventionName:
       throw .malformed("an impl function convention's name printed outside its convention")
-    case .implInvocationSubstitutions:
-      try printImplInvocationSubstitutions(node, depth: depth)
-    case .implPatternSubstitutions:
-      try printImplPatternSubstitutions(node, depth: depth)
+    case .implInvocationSubstitutions, .implPatternSubstitutions:
+      throw .malformed("an impl function type's substitutions printed outside its type")
 
     // Specializations.
     case .functionSignatureSpecialization:
@@ -587,7 +567,7 @@ struct Printer {
     case .isSerialized:
       output.write("serialized")
     case .droppedArgument:
-      try printDroppedArgument(node)
+      throw .malformed("a dropped argument printed outside its specialization")
     case .genericSpecializationParam:
       try printSpecializationArgument(node, depth: depth)
     case .functionSignatureSpecializationParam, .functionSignatureSpecializationReturn:
@@ -658,8 +638,6 @@ struct Printer {
       output.write("super ")
     case .dynamicAttribute:
       output.write("dynamic ")
-    case .vTableAttribute:
-      output.write("override ")
     case .mergedFunction:
       printUnlessShortened("merged ")
     case .distributedThunk:
@@ -891,9 +869,6 @@ struct Printer {
         node, named: "one-time initialization function for ", depth: depth)
     case .globalVariableOnceDeclList:
       try printGlobalVariableOnceDeclarations(node, depth: depth)
-    case .accessorFunctionReference:
-      output.write("accessor function at ")
-      output.write(try node.requiredIndex)
     case .protocolConformance:
       try printProtocolConformance(node, depth: depth)
 

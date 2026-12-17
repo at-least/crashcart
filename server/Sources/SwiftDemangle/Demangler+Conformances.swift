@@ -8,11 +8,6 @@ extension Demangler {
       }
       return type
     }
-    if let reference = popIfPresent(.protocolSymbolicReference)
-      ?? popIfPresent(.objectiveCProtocolSymbolicReference)
-    {
-      return reference
-    }
     let name = try pop(where: \.isDeclName)
     let context = try popContext()
     return try .type(Node(.protocol, children: [context, name]))
@@ -155,11 +150,6 @@ extension Node {
       }
       node = content
     }
-    switch node.kind {
-    case .protocol, .protocolSymbolicReference, .objectiveCProtocolSymbolicReference:
-      return true
-    default:
-      return false
-    }
+    return node.kind == .protocol
   }
 }

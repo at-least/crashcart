@@ -45,12 +45,6 @@ extension Demangler {
     guard typeLists.indices.contains(first) else {
       throw .malformed("no generic arguments for \(nominal.kind)")
     }
-    if nominal.kind == .typeSymbolicReference || nominal.kind == .protocolSymbolicReference {
-      let remaining = typeLists[first...].reversed().flatMap(\.children)
-      return try Node(
-        .boundGenericOtherNominalType,
-        children: [.type(nominal), Node(.typeList, children: remaining)])
-    }
     var nominal = nominal
     let context = try nominal.firstChild()
     let consumesArguments = nominal.kind.consumesGenericArguments

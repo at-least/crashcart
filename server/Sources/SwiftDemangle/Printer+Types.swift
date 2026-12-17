@@ -216,14 +216,6 @@ extension Printer {
     }
   }
 
-  mutating func printReturnType(_ node: Node, depth: Int) throws(Failure) {
-    if node.children.count == 0 {
-      output.write(try node.requiredText)
-    } else {
-      try printChildren(of: node, depth: depth)
-    }
-  }
-
   mutating func printTupleElement(_ element: Node, depth: Int) throws(Failure) {
     if let label = element.firstChild(ofKind: .tupleElementName) {
       output.write(try label.requiredText)
@@ -285,13 +277,8 @@ extension Printer {
     output.write(">")
   }
 
+  /// The sugar of a bound generic type of two children, as `printBoundGeneric` asks.
   private func sugar(of node: Node) throws(Failure) -> Sugar? {
-    if node.children.count == 1 && node.kind == .type {
-      return try sugar(of: node.child(at: 0))
-    }
-    if node.children.count != 2 {
-      return nil
-    }
     if node.kind != .boundGenericEnum && node.kind != .boundGenericStructure {
       return nil
     }
@@ -355,7 +342,7 @@ extension Printer {
 
   private func isSimpleType(_ node: Node) throws(Failure) -> Bool {
     switch node.kind {
-    case .associatedType, .associatedTypeRef, .boundGenericClass, .boundGenericEnum,
+    case .associatedTypeRef, .boundGenericClass, .boundGenericEnum,
       .boundGenericStructure,
       .boundGenericProtocol, .boundGenericOtherNominalType, .boundGenericTypeAlias,
       .boundGenericFunction,
@@ -365,10 +352,9 @@ extension Printer {
       .existentialMetatype,
       .metatype, .metatypeRepresentation, .module, .tuple, .pack, .silPackDirect, .silPackIndirect,
       .constrainedExistentialRequirementList, .constrainedExistentialSelf, .protocol,
-      .protocolSymbolicReference,
       .returnType, .silBoxType, .silBoxTypeWithLayout, .structure, .otherNominalType,
       .tupleElementName,
-      .typeAlias, .typeList, .labelList, .typeSymbolicReference, .sugaredOptional, .sugaredArray,
+      .typeAlias, .typeList, .labelList, .sugaredOptional, .sugaredArray,
       .sugaredInlineArray, .sugaredDictionary, .sugaredParen, .integer, .negativeInteger:
       return true
     case .type:
@@ -528,38 +514,6 @@ extension Printer {
     try print(node.childIfPresent(at: 0), depth: depth + 1)
     output.write(".")
     try print(node.childIfPresent(at: 1), depth: depth + 1)
-  }
-
-  /// No address precedes the index: only a symbolic reference resolver gives one, and there is none.
-  mutating func printSymbolicReference(_ reference: Node, named name: String, ifAny: Bool)
-    throws(Failure)
-  {
-    output.write(name)
-    output.write(" symbolic reference 0x")
-    if ifAny {
-      if let index = reference.index {
-        output.write(hex: index)
-      }
-    } else {
-      output.write(hex: try reference.requiredIndex)
-    }
-  }
-
-  mutating func printSymbolicExtendedExistentialType(_ node: Node, depth: Int) throws(Failure) {
-    let shape = try node.child(at: 0)
-    output.write("symbolic existential type (")
-    if shape.kind != .uniqueExtendedExistentialTypeShapeSymbolicReference {
-      output.write("non-")
-    }
-    output.write("unique) 0x")
-    output.write(hex: try shape.requiredIndex)
-    output.write(" <")
-    try print(node.childIfPresent(at: 1), depth: depth + 1)
-    if node.children.count > 2 {
-      output.write(", ")
-      try print(node.childIfPresent(at: 2), depth: depth + 1)
-    }
-    output.write(">")
   }
 
   mutating func printExtendedExistentialTypeShape(_ node: Node, depth: Int) throws(Failure) {

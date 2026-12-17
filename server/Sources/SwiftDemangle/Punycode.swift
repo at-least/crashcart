@@ -19,7 +19,8 @@ private func punycodeDigit(_ value: UInt8) -> Int? {
   return nil
 }
 
-/// Accepts 0xD800-0xD880, which Swift's Punycode uses for non-symbol ASCII characters.
+/// A Unicode scalar, or one of 0xD800-0xD87F, which Swift's Punycode uses for non-symbol ASCII characters; every
+/// other surrogate is refused, as swift-demangle 6.4.3 refuses it.
 private func isValidUnicodeScalar(_ value: UInt32) -> Bool {
   value < 0xD880 || (value >= 0xE000 && value <= 0x10_FFFF)
 }
@@ -93,16 +94,13 @@ func decodePunycode(_ input: some Collection<UInt8>) throws(Failure) -> [UInt32]
     }
     n += UInt32(i / (decoded.count + 1))
     i %= decoded.count + 1
-    if n < 0x80 {
-      throw .malformed("Punycode encodes the basic code point \(n)")
-    }
     decoded.insert(n, at: i)
     i += 1
   }
   return decoded
 }
 
-/// Maps 0xD800-0xD87F back to ASCII and, as swift-demangle does, does not reject other surrogates.
+/// Maps 0xD800-0xD87F back to ASCII; any other value `isValidUnicodeScalar` refuses makes the name malformed.
 private func encodeToUTF8(_ scalars: [UInt32]) throws(Failure) -> [UInt8] {
   var decoded: [UInt8] = []
   decoded.reserveCapacity(scalars.count)

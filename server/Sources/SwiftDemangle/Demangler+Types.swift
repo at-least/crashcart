@@ -287,7 +287,8 @@ extension Demangler {
       }
       return try Node(.extendedExistentialTypeShape, children: [type])
     case "j":
-      return try popSymbolicExtendedExistentialType()
+      // its shape is a symbolic reference, which ends the demangling before this letter is read
+      throw .malformed("an extended existential of no shape")
     case "z":
       switch cursor.next() {
       case "B":
@@ -377,26 +378,6 @@ extension Demangler {
       try layout.append(Node(fieldKind, children: [fieldType]))
     }
     return try .type(Node(.silBoxTypeWithLayout, children: [layout] + signatureAndArguments))
-  }
-
-  mutating func popSymbolicExtendedExistentialType() throws(Failure) -> Node {
-    let retroactiveConformances = try popRetroactiveConformances()
-    var arguments: [Node] = []
-    while let type = popIfPresent(.type) {
-      arguments.append(type)
-    }
-    let shape = try pop()
-    guard
-      shape.kind == .uniqueExtendedExistentialTypeShapeSymbolicReference
-        || shape.kind == .nonUniqueExtendedExistentialTypeShapeSymbolicReference
-    else {
-      throw .malformed("an extended existential of no shape")
-    }
-    let argumentList = try Node(.typeList, children: arguments.reversed())
-    return try .type(
-      Node(
-        .symbolicExtendedExistentialType,
-        children: [shape, argumentList] + (retroactiveConformances.map { [$0] } ?? [])))
   }
 
   mutating func parseMetatypeRepresentation() throws(Failure) -> Node {

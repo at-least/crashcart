@@ -91,14 +91,9 @@ extension Demangler {
   }
 
   mutating func popAssociatedTypeName() throws(Failure) -> Node {
-    var conformedProtocol = popIfPresent(.type)
+    let conformedProtocol = popIfPresent(.type)
     if let type = conformedProtocol, !type.isProtocol {
       throw .malformed("an associated type's protocol is no protocol")
-    }
-    if conformedProtocol == nil {
-      conformedProtocol =
-        popIfPresent(.protocolSymbolicReference)
-        ?? popIfPresent(.objectiveCProtocolSymbolicReference)
     }
     var name = try Node(.dependentAssociatedTypeRef, children: [pop(.identifier)])
     if let conformedProtocol {

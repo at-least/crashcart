@@ -126,11 +126,6 @@ extension Printer {
 
   mutating func printConcreteConformance(_ conformance: Node, depth: Int) throws(Failure) {
     output.write("concrete protocol conformance ")
-    if let index = conformance.index {
-      output.write("#")
-      output.write(index)
-      output.write(" ")
-    }
     try print(conformance.childIfPresent(at: 0), depth: depth + 1)
     output.write(" to ")
     try print(conformance.childIfPresent(at: 1), depth: depth + 1)
