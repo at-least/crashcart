@@ -78,13 +78,27 @@ internal fun isProblem(operation: OperationRecord, budgets: Map<String, Long>?):
         budgets?.get(operation.name)?.let { operation.durationMs > it } == true
 
 /**
- * The app's attributes, the first [MAX_ATTRIBUTES] in the map's order, each key and value cut to
- * the bytes vigil takes: a line or an operation stays far under a batch's cap.
+ * The app's attributes, the first [MAX_ATTRIBUTES] ordered by key, each key and value cut to the
+ * bytes vigil takes: a line or an operation stays far under a batch's cap. The order is the key's
+ * code points, as the Swift SDK's is (a Swift dictionary keeps no order of its own, and Swift
+ * compares a String by its scalars, where a Kotlin String compares by UTF-16 units).
  */
 internal fun attributesOf(attributes: Map<String, String>): List<Attribute> =
-    attributes.entries.take(MAX_ATTRIBUTES).map { (key, value) ->
-        Attribute(key = cutBytes(key, MAX_NAME_BYTES), value = cutBytes(value, MAX_VALUE_BYTES))
+    attributes.entries
+        .sortedWith { a, b -> compareCodePoints(a.key, b.key) }
+        .take(MAX_ATTRIBUTES)
+        .map { (key, value) ->
+            Attribute(key = cutBytes(key, MAX_NAME_BYTES), value = cutBytes(value, MAX_VALUE_BYTES))
+        }
+
+private fun compareCodePoints(a: String, b: String): Int {
+    val x = a.codePoints().toArray()
+    val y = b.codePoints().toArray()
+    for (i in 0 until minOf(x.size, y.size)) {
+        if (x[i] != y[i]) return x[i].compareTo(y[i])
     }
+    return x.size.compareTo(y.size)
+}
 
 /** The most attributes a line or an operation keeps: a guess, measured on no app. */
 internal const val MAX_ATTRIBUTES = 32

@@ -128,8 +128,8 @@ internal data class Sampling(
         /**
          * Where [installId] falls in [0, 1): the first 8 bytes of the SHA-256 of its UTF-8, read
          * big-endian and unsigned, over 2^64, as sdk/testdata's vectors have it: Python wrote them
-         * apart from either SDK, so an install is sampled by both SDKs or by neither once each
-         * reads them.
+         * apart from either SDK and both SDKs' tests read, so an install is sampled by both or by
+         * neither.
          */
         fun fractionOf(installId: String): Double {
             val digest = MessageDigest.getInstance("SHA-256").digest(installId.toByteArray())

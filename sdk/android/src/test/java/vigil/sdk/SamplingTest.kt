@@ -632,6 +632,16 @@ class SamplingTest {
         assertEquals(128, cut.name.length)
         assertEquals(32, cut.attributes.size)
         assertEquals(
+            "the first 32 by key",
+            many.keys.sorted().take(32).map { it.take(128) },
+            cut.attributes.map { it.key },
+        )
+        assertEquals(
+            "by code point, as Swift orders: U+1F600 after U+FFFD, where UTF-16 puts it first",
+            listOf("\uFFFD", "\uD83D\uDE00"),
+            attributesOf(mapOf("\uD83D\uDE00" to "a", "\uFFFD" to "b")).map { it.key },
+        )
+        assertEquals(
             setOf(128 to 1_024),
             cut.attributes.map { it.key.length to it.value.length }.toSet(),
         )

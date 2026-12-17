@@ -279,7 +279,7 @@ record with it, and the running launch cannot know which rates vigil still holds
 after the start. An operation named "" is not recorded, said in a `warn` line,
 `vigil.operation status=refused reason=empty_name`, as vigil refuses one; nor one begun while 100 others run (a guess,
 measured on no app), `reason=too_many_running`, as an app that never ends one would grow what the SDK keeps of them
-past any bound. A line or an operation keeps its first 32 attributes. Its `traceparent` is
+past any bound. A line or an operation keeps its first 32 attributes ordered by key (by its Unicode scalars), as a Swift dictionary keeps no order. Its `traceparent` is
 `00-<trace id>-<span id>-<flags>`, the ids random, the flags `01` for a sampled launch and `00` for any other; its
 `tracestate` is `vigil=s:<service>;r:<rate>` (an app's service is its platform, `ios` or `android`), the rate written as the shortest decimal that reads back as it, in
 plain digits with no trailing zero (`1`, `0.5`, `0.0001`), as `sdk/testdata/sampling.json` holds both SDKs to, and it
@@ -1350,7 +1350,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 ## 10. Build order
 
-Stages 1 to 22 are built; 23 to 28 are not. Each stage is gated (`gate test`) and committed alone. A
+Stages 1 to 23 are built; 24 to 28 are not. Each stage is gated (`gate test`) and committed alone. A
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package

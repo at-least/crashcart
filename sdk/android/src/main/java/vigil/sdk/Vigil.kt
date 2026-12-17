@@ -22,7 +22,8 @@ import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.Platform
 
 /**
- * vigil's SDK. An app calls [start] once, first thing in `Application.onCreate`, then [log].
+ * vigil's SDK. An app calls [start] once, first thing in `Application.onCreate`, then [log] and
+ * [operation].
  *
  * vigil's SDK names the install itself (a random UUID kept until the app is deleted, never an
  * account), and reads the release as `versionName` and `versionCode`, the version and build the
@@ -211,10 +212,13 @@ public object Vigil {
 
     /**
      * Begins the operation [name] (a purchase, a sign-in, a sync: the app's own words, at most 128
-     * bytes; an attribute's key at most 128, its value 1,024, each cut past it) and answers it. The
-     * app puts its [Operation.traceparent] and [Operation.tracestate] on each request the operation
-     * makes, so the server's side is the same trace, and calls [Operation.end] once it ends. A line
-     * logged while it runs, and no later one begun, carries its trace and span.
+     * bytes; its first 32 attributes by key, a key at most 128 bytes, a value 1,024, each cut past
+     * it) and answers it. The app puts its [Operation.traceparent] and [Operation.tracestate] on
+     * each request the operation makes, so the server's side is the same trace, and calls
+     * [Operation.end] once it ends. A line logged while it runs, and no later one begun, carries
+     * its trace and span. One the launch never ends is sent by the next launch as `failed("not
+     * ended")`. One named "", or begun while 100 others run, is not recorded, said in a `warn`
+     * line.
      *
      * Before [start], and in a process other than the main one, the operation is dropped, said once
      * on System.err as a line is, and its headers name a trace no launch records.

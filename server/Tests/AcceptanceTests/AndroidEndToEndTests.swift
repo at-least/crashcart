@@ -147,10 +147,22 @@
             try launch(["--es", "crash", crash])
             try await waitForTheCrash(adb: adb, serial: serial, crashes)
           }
-          // this launch logs an error, and reads the two deaths from Android and sends them at once
+          // this launch logs an error inside an operation, and reads the two deaths from Android and sends them at
+          // once; its tick sends the logged error, and its lines with the operation, as the launch is sampled (the
+          // first launch's operation, ok and outside the sample, is sent by none)
+          // an operation stored before this launch is none of its own: the first launch's, never ended, would be
+          let before = try server.journal().count
           try launch()
           do {
             try await waitForGroups(server, token: agent, 3)
+            // the tick comes 30 s after the launch, past waitForJournal's 20 s
+            func stored() throws -> Bool {
+              try server.journal().dropFirst(before).contains { $0.contains(#""operations":1"#) }
+            }
+            for _ in 0..<60 where try !stored() {
+              try await Task.sleep(for: .seconds(1))
+            }
+            #expect(try stored(), "the last launch's operation was stored")
           } catch let error as HarnessError {
             throw HarnessError(
               description:

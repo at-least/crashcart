@@ -5,8 +5,8 @@ import android.os.Bundle;
 import vigil.sdk.Vigil;
 
 // Launched by the test: `-e vigil <url>` and `-e key <ingest key>` always,
-// `-e crash jvm|native` to die. A launch without crash logs an error and sends
-// Android's records of the launches that died.
+// `-e crash jvm|native` to die. A launch without crash logs an error inside an
+// operation and sends Android's records of the launches that died.
 public final class MainActivity extends Activity {
     static {
         System.loadLibrary("crasher");
@@ -22,7 +22,9 @@ public final class MainActivity extends Activity {
         if ("jvm".equals(crash)) {
             CartLoader.load(null);
         } else if (crash == null) {
+            Vigil.Operation saving = Vigil.INSTANCE.operation("e2e.save");
             CartSaver.save(null);
+            saving.end();
         } else if ("native".equals(crash)) {
             // The activity manager starts the process of a top activity that died unresumed
             // again, with this intent, when it hears of the death before debuggerd's report of
