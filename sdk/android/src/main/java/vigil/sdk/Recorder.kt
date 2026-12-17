@@ -327,7 +327,7 @@ internal class Recorder(
     private fun ended(begun: Begun, outcome: Vigil.Outcome, durationMs: Long) {
         // one named "" never ran
         if (running.remove(begun.spanID) == null) return
-        queue.ended(begun.spanID)
+        queue.ended(running.values)
         val record = begun.record(outcome, durationMs, count = 1)
         if (launch.sampled) {
             queue.appendOperation(record)

@@ -69,9 +69,6 @@ internal data class Begun(
         )
 }
 
-/** One line of `operations.running`: an operation [begun], or the span id of one [ended]. */
-@Serializable internal data class RunningMark(val begun: Begun? = null, val ended: String? = null)
-
 /**
  * Whether [operation] is a problem, which a launch outside the sample sends: a failure, or a run
  * past its name's budget in [budgets] (vigil's test, `>`); with no settings, a failure alone.

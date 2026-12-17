@@ -420,9 +420,16 @@ class SamplingTest {
         other.join()
         inner.end()
         r.log(Severity.INFO, "in checkout again", null, null)
+        r.drain(5_000)
+        assertEquals(
+            "operations.running holds the ones running alone",
+            1,
+            File(dir, "operations.running").readLines().size,
+        )
         outer.end()
         r.log(Severity.INFO, "after", null, null)
         r.tickNow()
+        assertEquals(false, File(dir, "operations.running").exists())
         val spans = sentNow().flatMap { it.operations }.associate { it.name to it.spanID }
         val traces = sentNow().flatMap { it.operations }.associate { it.spanID to it.traceID }
         assertEquals(
@@ -478,6 +485,17 @@ class SamplingTest {
         assertEquals(listOf("sync"), sampled.operations.map { it.name })
         assertEquals("before any line of its launch", 0L, sampled.operations.single().durationMs)
         assertEquals(emptyList<String>(), sampled.logs.map { it.message })
+
+        // the launch that began it sampled at 1, the next at 0.9, which vigil may hold alone: the
+        // failure goes under the next
+        launch(pid = 4).begin("upload", emptyMap())
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+        keep(rate = 0.9)
+        launch(pid = 5).tickNow()
+        val moved = sentNow().last { it.operations.isNotEmpty() }
+        assertEquals(listOf("upload"), moved.operations.map { it.name })
+        assertEquals(true to 0.9, moved.launch.sampled to moved.launch.rate)
     }
 
     /**
@@ -614,6 +632,26 @@ class SamplingTest {
         launch(pid = 2).tickNow()
         assertEquals(2, asked.size)
         assertEquals("no start: unsampled", 0, sentNow().count { it.launchStart })
+    }
+
+    /**
+     * Settings of the id before go whatever they are, a directory in their place too: the launch
+     * records, takes none of them, asks for its own and keeps the answer.
+     */
+    @Test
+    fun theSettingsOfTheIdBeforeGoWhateverTheyAre() {
+        File(dir, "settings").mkdirs()
+        File(dir, "settings/held").writeText("x")
+        File(dir, "install_id").writeText("not-a-uuid")
+        val r = launch(pid = 1)
+        r.log(Severity.ERROR, "card declined", null, site)
+        r.tickNow()
+        assertEquals(1, asked.size)
+        assertEquals(
+            listOf("card declined"),
+            sentNow().flatMap { it.loggedErrors }.map { it.message },
+        )
+        assertEquals(1.0, KeptSettings.read(dir)?.settings?.rate)
     }
 
     /** A line at or above the launch's threshold is a logged error, and takes its site. */

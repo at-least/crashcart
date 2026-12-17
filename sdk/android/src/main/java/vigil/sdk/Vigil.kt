@@ -345,15 +345,25 @@ public object Vigil {
         var diskFailure: IOException? = null
         val stored =
             try {
-                // a new id asks for its own settings: the id before it's go, so a launch after
-                // one that got no answer takes none of them either
-                storedInstallId(dir).also { if (it.replaced) KeptSettings.forget(dir) }
+                storedInstallId(dir)
             } catch (e: IOException) {
                 diskFailure = e
                 StoredInstallId(UUID.randomUUID().toString(), replaced = false)
             }
+        // a new id asks for its own settings: the id before it's go, so a launch after one that
+        // got no answer takes none of them either; one that cannot go is said, and this launch
+        // still takes none
+        if (stored.replaced) {
+            try {
+                KeptSettings.forget(dir)
+            } catch (e: IOException) {
+                System.err.println(
+                    "vigil could not delete the settings of the install id before: $e",
+                )
+            }
+        }
         // no settings kept, or none read, is an install vigil has not answered yet
-        val kept = if (diskFailure == null) KeptSettings.read(dir) else null
+        val kept = if (diskFailure == null && !stored.replaced) KeptSettings.read(dir) else null
         val sampling = Sampling.of(stored.id, kept, now())
         val r =
             Recorder(

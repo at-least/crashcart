@@ -272,8 +272,9 @@ app puts on each request the operation makes, so the server's side of it is the 
 `ok` or `failed(reason)`, which records it with its duration (a second `end` records nothing). A line logged while an
 operation runs carries its trace and span: the operation begun last and not yet ended, whatever thread or task logs
 it, as neither a thread nor a task is the same thing on both platforms. An operation the launch never ended is
-recorded at the launch's next start as `failed("not ended")`, under the launch that began it, as a process that died
-inside it is a failure its user met; its duration runs to the last line its launch wrote, or is 0 if it wrote none
+recorded at the launch's next start as `failed("not ended")`, under the launch that began it as an exit record of the
+process before is (on Android: under the running launch where vigil may no longer hold the rate that one was sampled
+at), as a process that died inside it is a failure its user met; its duration runs to the last line its launch wrote, or is 0 if it wrote none
 after the start. An operation named "" is not recorded, said in a `warn` line,
 `vigil.operation status=refused reason=empty_name`, as vigil refuses one. Its `traceparent` is
 `00-<trace id>-<span id>-<flags>`, the ids random, the flags `01` for a sampled launch and `00` for any other; its

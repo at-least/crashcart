@@ -106,12 +106,12 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         previousLaunch = this.launch
         previousPid = if (currentPid.exists()) currentPid.readText().toLongOrNull() else null
         previousContext = readLines(ring).filterNotNull()
-        recordNotEnded()
         this.launch = launch
         writeAtomically(
             currentLaunch,
             OneRPCJson.encodeToString(serializer<Launch>(), launch).toByteArray(),
         )
+        recordNotEnded()
         writeAtomically(currentPid, pid.toString().toByteArray())
         openCurrent()
         if (launch.sampled) writeBatch(launchStart = true)
@@ -131,24 +131,21 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
 
     /**
      * Records each operation the launch before began and never ended as `failed("not ended")`,
-     * under that launch, its duration running to the last line the device kept if that came after
-     * its start, else 0: a sampled launch's as a batch of its operations, one outside the sample's
-     * as its problems, one a name with how many, each with the lines before it. With no launch
-     * before to send them under, they go unrecorded.
+     * under [underTheLaunchBefore], its duration running to the last line the device kept if that
+     * came after its start, else 0: under a sampled launch as a batch of its operations, else as
+     * problems, one a name with how many, each with the lines before it.
      */
     private fun recordNotEnded() {
-        val marks =
+        val notEnded =
             if (running.exists()) {
                 running.readText().split("\n").dropLast(1).mapNotNull {
-                    decodeOrNull(serializer<RunningMark>(), it)
+                    decodeOrNull(serializer<Begun>(), it)
                 }
             } else {
                 emptyList()
             }
-        val endedSpans = marks.mapNotNull { it.ended }.toSet()
-        val notEnded = marks.mapNotNull { it.begun }.filter { it.spanID !in endedSpans }
-        val under = previousLaunch
-        if (under != null && notEnded.isNotEmpty()) {
+        if (notEnded.isNotEmpty()) {
+            val under = underTheLaunchBefore()
             val lastAt = previousContext.lastOrNull()?.at?.toEpochMilliseconds()
             val records = notEnded.map { begun ->
                 val durationMs = lastAt?.let { it - begun.startMs }?.takeIf { it >= 0 } ?: 0
@@ -166,21 +163,28 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         running.delete()
     }
 
-    /** Keeps [begun] in `operations.running` until [ended] says it ended. */
+    /** Keeps [begun] in `operations.running` until [ended] writes the file again without it. */
     fun begin(begun: Begun) {
-        appendMark(RunningMark(begun = begun))
+        running.appendBytes(encoded(begun))
     }
 
-    /** The operation of [spanID] ended: the next launch records it as nothing. */
-    fun ended(spanID: String) {
-        appendMark(RunningMark(ended = spanID))
+    /**
+     * An operation ended: `operations.running` is written again with the ones [stillRunning] alone,
+     * so it holds no more than the operations running at once, however long the process lives.
+     */
+    fun ended(stillRunning: Collection<Begun>) {
+        if (stillRunning.isEmpty()) {
+            running.delete()
+        } else {
+            writeAtomically(
+                running,
+                stillRunning.fold(ByteArray(0)) { all, begun -> all + encoded(begun) },
+            )
+        }
     }
 
-    private fun appendMark(mark: RunningMark) {
-        running.appendBytes(
-            (OneRPCJson.encodeToString(serializer<RunningMark>(), mark) + "\n").toByteArray(),
-        )
-    }
+    private fun encoded(begun: Begun): ByteArray =
+        (OneRPCJson.encodeToString(serializer<Begun>(), begun) + "\n").toByteArray()
 
     /** A sampled launch's ended operation, sealed with its lines. */
     fun appendOperation(operation: OperationRecord) {
@@ -445,7 +449,12 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val fresh = exits.filter { ExitKey.of(it) !in queued }.sortedBy { atMsOf(it) }
         var sent = 0
         for (exit in fresh) {
-            val under = launchOf(exit)
+            val under =
+                if (exit.pid == previousPid) {
+                    underTheLaunchBefore()
+                } else {
+                    checkNotNull(launch) { "LogQueue queued an exit record before open" }
+                }
             // outside the sample a record that is no problem is not sent, as no line of it is
             if (!under.sampled && !isProblem(exit)) continue
             // the lines before a death are the last its own launch kept, which the ring held at
@@ -465,16 +474,17 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     }
 
     /**
-     * The launch an exit record is sent under: the process before's own, so its crash weighs as the
-     * launch it ended, which counted its session or not, and goes with that launch's lines; but a
-     * sampled one only at the rate this launch samples by, which vigil still holds, as a rate it
-     * replaced two days before is refused with the crash. Any other record goes under this launch.
+     * The launch a record of the process before (its exit record, an operation it never ended) is
+     * sent under: that process's own, so a crash weighs as the launch it ended, which counted its
+     * session or not, and goes with that launch's lines; but a sampled one only at the rate this
+     * launch samples by, which vigil still holds, as a rate it replaced two days before is refused
+     * with the record. Else, and with no launch before, under this launch.
      */
-    private fun launchOf(exit: AndroidExit): Launch {
-        val running = checkNotNull(launch) { "LogQueue queued an exit record before open" }
-        val crashed = previousLaunch?.takeIf { exit.pid == previousPid } ?: return running
-        val held = !crashed.sampled || (running.sampled && crashed.rate == running.rate)
-        return if (held) crashed else running
+    private fun underTheLaunchBefore(): Launch {
+        val running = checkNotNull(launch) { "LogQueue sent a record of the launch before open" }
+        val before = previousLaunch ?: return running
+        val held = !before.sampled || (running.sampled && before.rate == running.rate)
+        return if (held) before else running
     }
 
     /** The records of Android's history already queued: none when the file cannot be read. */
