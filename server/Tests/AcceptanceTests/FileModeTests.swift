@@ -15,7 +15,7 @@ private func mode(_ path: String) throws -> Int {
       let key = try await createProject(server, "shop")
       let sent = try await sendBatch(
         server, key: key,
-        try makeBatch(start: true, logs: [log(nowMilliseconds, .info, "a line")]))
+        try makeBatch(start: true, logs: [log(runStartMilliseconds, .info, "a line")]))
       #expect(sent.status == 200)
       let blobs = folder.appending(path: "blobs")
       let bodies = try blobFiles(server)

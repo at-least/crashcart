@@ -40,7 +40,8 @@ import VigilWire
       // a window that ends before the kept days is no refusal: nothing a deploy's row holds is swept
       let old = try await server.run(
         [
-          "deploys", "--project", "shop", "--from_ms", "0", "--to_ms", "\(nowMilliseconds + 1_000)",
+          "deploys", "--project", "shop", "--from_ms", "0", "--to_ms",
+          "\(runStartMilliseconds + 1_000)",
         ],
         environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(old.end == .exited(0), "\(old.stdout)")

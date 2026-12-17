@@ -162,7 +162,7 @@ func findingOne(_ folder: URL) async throws -> String {
   try await withFolder { folder in
     func sendCrashWithLines(_ server: Server, key: String, pid: Int32) async throws {
       let batch = try makeBatch(
-        logs: [log(nowMilliseconds, .error, "checkout failed")],
+        logs: [log(runStartMilliseconds, .error, "checkout failed")],
         exits: [javaCrash(pid: pid, message: "x")])
       #expect(try await sendBatch(server, key: key, batch).status == 200)
       try await waitForTheWorker(server)

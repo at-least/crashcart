@@ -6,7 +6,7 @@ import VigilWire
 /// An error the app logged at a Swift site of its own, as the SDK sends it the first time a launch logs one there.
 func loggedError(_ message: String, line: Int) -> API.LoggedError {
   API.LoggedError(
-    at: at(nowMilliseconds - 30_000), severity: .error, message: message,
+    at: at(runStartMilliseconds - 30_000), severity: .error, message: message,
     site: .swift(API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: line)))
 }
 
@@ -62,7 +62,7 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
     try await withServer(in: folder, clockOffsetSeconds: hourSeconds) { server in
       let key = try #require(try await keyOf(server))
       try await launches(server, key: key, version: "2.0", count: 4)
-      let loggedAt = nowMilliseconds + hourSeconds * 1_000 - 40 * 60_000
+      let loggedAt = runStartMilliseconds + hourSeconds * 1_000 - 40 * 60_000
       try await sendRelease(
         server, key: key, version: "2.0",
         logs: [

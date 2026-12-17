@@ -26,8 +26,6 @@ func createToken(_ server: Server, _ name: String, scope: String = "agent") asyn
   return String(secret)
 }
 
-let nowMilliseconds = Int64(Date().timeIntervalSince1970 * 1_000)
-
 /// A time `milliseconds` since the epoch, as the API carries one.
 func at(_ milliseconds: Int64) -> Date {
   Date(timeIntervalSince1970: Double(milliseconds) / 1_000)

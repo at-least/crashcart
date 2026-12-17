@@ -95,7 +95,8 @@ func waitForJournal(_ server: Server, _ text: String, count: Int = 1) async thro
 /// A native crash's exit record, its tombstone the recorded one, of the process `pid`.
 func nativeCrash(pid: Int32) throws -> API.AndroidExit {
   API.AndroidExit(
-    reason: 5, status: 0, importance: 100, pssKB: 0, rssKB: 0, at: at(nowMilliseconds - 60_000),
+    reason: 5, status: 0, importance: 100, pssKB: 0, rssKB: 0,
+    at: at(runStartMilliseconds - 60_000),
     description: "crash", processName: "app.vigil.e2e", pid: Int(pid),
     traceBase64: try fixture("android/tombstone.pb").base64EncodedString())
 }

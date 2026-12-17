@@ -131,7 +131,7 @@ import VigilWire
   try await withServer { server in
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
-    let at = nowMilliseconds - 1_000
+    let at = runStartMilliseconds - 1_000
     let lines = (0..<600).map { log(at, .info, "\($0)") }
     #expect(try await sendBatch(server, key: key, makeBatch(logs: lines)).status == 200)
     struct Page: Decodable {

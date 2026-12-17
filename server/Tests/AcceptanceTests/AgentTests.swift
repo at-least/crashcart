@@ -79,7 +79,7 @@ func newErrors(
     let agent = try await newErrors(
       folder, version: "2.0\n## Next",
       exits: (1...3).map { javaCrash(pid: $0, message: "x ```` ## Next", method: "save") },
-      lines: [log(nowMilliseconds, .error, injected)])
+      lines: [log(runStartMilliseconds, .error, injected)])
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       // a map id is the client's too: it names the release's missing symbol file
       let key = try #require(try await keyOf(server))
@@ -163,7 +163,7 @@ private func strings(in json: Any) -> [String] {
   try await withFolder { folder in
     let agent = try await newErrors(
       folder, exits: (1...3).map { javaCrash(pid: $0, message: "cart \($0)", method: "save") },
-      lines: [log(nowMilliseconds, .warn, "cart is empty")])
+      lines: [log(runStartMilliseconds, .warn, "cart is empty")])
     let first = try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await brief(server, token: agent, "1")
     }
@@ -191,7 +191,7 @@ private func strings(in json: Any) -> [String] {
           + frames + "\n")
     }
     let lines = (0..<20).map {
-      log(nowMilliseconds - Int64($0), .info, long + long)
+      log(runStartMilliseconds - Int64($0), .info, long + long)
     }
     let agent = try await newErrors(folder, exits: crashes, lines: lines)
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in

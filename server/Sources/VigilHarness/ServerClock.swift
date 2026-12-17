@@ -15,6 +15,8 @@ public struct ServerClock: Sendable {
   /// Sets the clock `offsetSeconds` past the test's start. It refuses to go back, as no machine's clock would between
   /// two servers of one database.
   func set(offsetSeconds: Int64) throws {
+    // read before any clock is set, so the run's start is at or before every server's clock
+    _ = runStartMilliseconds
     if !FileManager.default.fileExists(atPath: startFile.path) {
       let minute = Int64(Date().timeIntervalSince1970) / 60 + 1
       try write(minute * 60_000_000, to: startFile)
@@ -59,3 +61,8 @@ public struct ServerClock: Sendable {
     try Data(String(instant).utf8).write(to: file, options: .atomic)
   }
 }
+
+/// The machine's time, in milliseconds since the epoch, when the run's first clock was set or a test first read it,
+/// whichever came first: at or before every server's clock, so a record a test times by it is never after the server's
+/// now, however slow the machine. A record of a later test may be minutes before its server's now.
+public let runStartMilliseconds = Int64(Date().timeIntervalSince1970 * 1_000)

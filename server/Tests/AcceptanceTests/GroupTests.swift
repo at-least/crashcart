@@ -56,7 +56,7 @@ func exitRecord(
 ) -> API.AndroidExit {
   API.AndroidExit(
     reason: Int(reason), status: 0, importance: Int(importance), pssKB: 0, rssKB: 0,
-    at: at(nowMilliseconds - 60_000 - Int64(pid)), processName: "app.vigil.e2e", pid: Int(pid),
+    at: at(runStartMilliseconds - 60_000 - Int64(pid)), processName: "app.vigil.e2e", pid: Int(pid),
     traceBase64: trace?.base64EncodedString(), javaStackTrace: javaStackTrace)
 }
 
@@ -94,7 +94,7 @@ func send(
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
     let install = UUID()
-    let line = log(nowMilliseconds, .info, "x")
+    let line = log(runStartMilliseconds, .info, "x")
     for start in [true, false, false] {
       #expect(
         try await sendBatch(
@@ -244,8 +244,8 @@ func send(
     try await send(server, key: key, [javaCrash(pid: 1, message: "x")])
     let group = try #require(
       try await ask(server, token: token, ["groups", "--project", "shop"]).rows.first?.id)
-    let longAgo = String(nowMilliseconds - 40 * 86_400_000)
-    let hourAgo = String(nowMilliseconds - 7_200_000)
+    let longAgo = String(runStartMilliseconds - 40 * 86_400_000)
+    let hourAgo = String(runStartMilliseconds - 7_200_000)
     let questions = [
       ["groups", "--project", "shop"], ["timeline", "--project", "shop"],
       ["timeline", "--project", "shop", "--group", String(group)],

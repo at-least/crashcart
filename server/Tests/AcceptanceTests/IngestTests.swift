@@ -11,8 +11,8 @@ import VigilWire
     let batch = try makeBatch(
       start: true,
       logs: [
-        log(nowMilliseconds - 1_500, .warn, "cart is empty"),
-        log(nowMilliseconds - 1_000, .error, "checkout failed"),
+        log(runStartMilliseconds - 1_500, .warn, "cart is empty"),
+        log(runStartMilliseconds - 1_000, .error, "checkout failed"),
       ], batchID: batchID)
     let first = try await sendBatch(server, key: key, batch)
     let again = try await sendBatch(server, key: key, batch, gzipped: true)
@@ -40,8 +40,8 @@ import VigilWire
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
     let batch = try makeBatch(logs: [
-      log(nowMilliseconds - 1_000, .info, "kept"),
-      log(nowMilliseconds - 900, API.LogSeverity(rawValue: "trace"), "left out"),
+      log(runStartMilliseconds - 1_000, .info, "kept"),
+      log(runStartMilliseconds - 900, API.LogSeverity(rawValue: "trace"), "left out"),
     ])
     let response = try await sendBatch(server, key: key, batch)
     #expect(response.status == 200)
@@ -89,15 +89,15 @@ import VigilWire
 @Test func aBatchPastTheBodyLimitIsRefused() async throws {
   try await withServer { server in
     let key = try await createProject(server, "shop")
-    let empty = try makeBatch(logs: [log(nowMilliseconds, .info, "")])
+    let empty = try makeBatch(logs: [log(runStartMilliseconds, .info, "")])
     let padding = batchLimitBytes - empty.count
     let fits = try makeBatch(logs: [
-      log(nowMilliseconds, .info, String(repeating: "a", count: padding))
+      log(runStartMilliseconds, .info, String(repeating: "a", count: padding))
     ])
     #expect(fits.count == batchLimitBytes)
     #expect(try await sendBatch(server, key: key, fits).status == 200)
     let past = try makeBatch(logs: [
-      log(nowMilliseconds, .info, String(repeating: "b", count: padding + 1))
+      log(runStartMilliseconds, .info, String(repeating: "b", count: padding + 1))
     ])
     for gzipped in [false, true] {
       let response = try await sendBatch(server, key: key, past, gzipped: gzipped)
@@ -113,7 +113,7 @@ import VigilWire
 @Test func aTimeOutsideTheYearsTheAPITakesIsRefused() async throws {
   try await withServer { server in
     let key = try await createProject(server, "shop")
-    let taken = nowMilliseconds
+    let taken = runStartMilliseconds
     var exit = exitRecord(reason: 4, pid: 1)
     exit.at = at(taken)
     let line = try makeBatch(logs: [log(taken, .info, "x")])
@@ -148,7 +148,7 @@ import VigilWire
     let record = String(decoding: try makeBatch(exits: [exit]), as: UTF8.self)
     let fraction = record.replacing(#""rssKB":4242"#, with: #""rssKB":4242.5"#)
     #expect(fraction != record)
-    let taken = nowMilliseconds
+    let taken = runStartMilliseconds
     exit.at = at(taken)
     let untimed = try [makeBatch(logs: [log(taken, .info, "x")]), makeBatch(exits: [exit])].map {
       let body = String(decoding: $0, as: UTF8.self)
