@@ -1,0 +1,109 @@
+https://github.com/at-least/vigil/actions/runs/49950401499
+-- Linux
+Linux, Swift 6.4.3: testdata-scripts server kotlin-sdk swift-sdk; left to macOS: server/tests-on-macos swift-sdk
+it passed
+-- macOS
+server: tests-on-macos failed after 809s: all it printed: /Users/runner/.cache/onegate/failures/vigil-2026-12-17-020035-4728.txt
+-- its last lines
+5-42A7-8672-9F2E54FD6393), on after 233s
+simulator: deleted onegate-vigil-vigil-DD112E57
+server: tests-on-macos failed after 809s: all it printed: /Users/runner/.cache/onegate/failures/vigil-2026-12-17-020035-4728.txt
+(950 of the 969 lines printed are left out, 0 of them marked as a failure's)
+✘ Test aBatchSentAgainIsStoredOnce() recorded an issue at IngestTests.swift:28:5: Expectation failed: rows.map(\.untrustedMessage) == ["cart is empty", "checkout failed"]
+↳ rows.map(\.untrustedMessage) == ["cart is empty", "checkout failed"] → false
+↳   rows.map(\.untrustedMessage) → []
+↳   ["cart is empty", "checkout failed"] → [Optional("cart is empty"), Optional("checkout failed")]
+✘ Test aBatchSentAgainIsStoredOnce() recorded an issue at IngestTests.swift:29:5: Expectation failed: rows.map(\.severity) == ["warn", "error"]
+↳ rows.map(\.severity) == ["warn", "error"] → false
+↳   rows.map(\.severity) → []
+↳   ["warn", "error"] → [Optional("warn"), Optional("error")]
+✘ Test aBatchSentAgainIsStoredOnce() failed after 60.164 seconds with 2 issues.
+✔ Test theTestLeversSetAreAWarningAtStart() passed after 122.730 seconds.
+✔ Test anErrorNoSymbolFileNamesIsAStatusLineForAWeek() passed after 122.982 seconds.
+✔ Test answersAndRowIdsAreTheSameInTwoProcesses() passed after 123.688 seconds.
+✔ Test noSurfaceShowsACharacterItWouldActOn() passed after 123.965 seconds.
+✔ Test aBinaryIsDeclaredListedAndUndeclaredByTheAdminAlone() passed after 124.421 seconds.
+✔ Test serveGoesOnWhenItsJournalsReaderIsGone() passed after 156.024 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 344.086 seconds.
+✘ Test run with 396 tests in 0 suites failed after 344.279 seconds with 2 issues.
+Note: Some test targets reported failures:
+  - vigil-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 145, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 16, GroupingTests 16, HarnessTests 9, IngestTests 19, JournalTests 3, KeepTests 3, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 31, SwiftDemangleTests 19, Symbolic
+ReaderFuzz: 1455 inputs, seed 1797472855: none aborted, hung or grew past its bounds
+server: fuzz passed (32s)
+kotlin-sdk: not run here, as it is left to Linux
+Building for debugging...
+[Pre-planning 1 / 95]
+[Planning deferred tasks]
+[25 / 42]
+[26 / 43] VigilWire
+[30 / 80]
+[35 / 80]
+[36 / 80]
+[38 / 80]
+[43 / 80]
+[44 / 80]
+[45 / 80]
+[48 / 80]
+[49 / 80]
+[51 / 80]
+[52 / 80]
+[54 / 80]
+[57 / 80]
+[58 / 80]
+[59 / 80]
+[60 / 80]
+[63 / 80] VigilWire
+[70 / 81]
+[73 / 90]
+[75 / 90]
+[78 / 90] VigilSDK
+[79 / 90] VigilSDK
+[85 / 90] VigilWire
+[87 / 90] VigilSDK
+Build complete! (22.37 sec)
+swift-sdk: root-build passed (25s)
+Building for debugging...
+[Provisioning 1 / 8]
+[Pre-planning 1 / 211]
+[Planning deferred tasks]
+[42 / 84]
+[43 / 85] VigilWire
+[49 / 122]
+[52 / 122]
+[55 / 122]
+[58 / 122]
+[60 / 122]
+[62 / 122]
+[65 / 122]
+[67 / 122]
+[69 / 122]
+[71 / 122]
+[74 / 122]
+[75 / 122]
+[76 / 122]
+[77 / 122]
+[80 / 122] VigilWire
+[87 / 123]
+[89 / 125] VigilWireServer
+[94 / 125] VigilWireServer
+[96 / 126]
+[99 / 135]
+[101 / 135]
+[103 / 135] VigilSDK
+[104 / 135] VigilSDK
+[111 / 135] VigilSDK
+[112 / 135] VigilSDKTests-product
+[117 / 135] VigilWire-product
+[119 / 135] VigilSDK
+[125 / 136] VigilSDKTests-product
+[126 / 142]
+[131 / 142] VigilSDKTests-product
+[136 / 142] VigilSDKTests-product
+[138 / 142] VigilSDKTests-product
+[140 / 142] VigilSDKTests-product
+Build complete! (21.18 sec)
+swift-sdk: build passed (33s)
+swift-sdk: unit passed (5s)
+swift-sdk: passed root-build build unit
+gate: failed at server/tests-on-macos
