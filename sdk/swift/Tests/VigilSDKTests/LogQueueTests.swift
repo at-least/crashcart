@@ -192,6 +192,31 @@ private let declined = API.BatchRecord.loggedError(
   }
 }
 
+/// A held problem's count, written 1, is rewritten at its release: the batch was written with room for the count's
+/// widest, so no count carries it past the cap, where it would be dropped unsent. Each width of context is tried, so
+/// one lands within a count's digits of the cap.
+@Test func aCountedBatchStaysWithinTheCap() throws {
+  let cap = 4_000
+  var past: [Int] = []
+  for lineCharacters in 900...1_400 {
+    let dir = try temporaryDirectory()
+    let queue = LogQueue(dir: dir, cap: cap)
+    _ = try queue.open(launch: unsampled("2.2"))
+    for _ in 0..<3 {
+      _ = try queue.append(line(String(repeating: "x", count: lineCharacters)))
+    }
+    if let held = try queue.hold(declined) {
+      try queue.release(held, count: .max)
+    }
+    let sizes = try queue.batches().map { try Data(contentsOf: $0).count }
+    if sizes.contains(where: { $0 > cap }) {
+      past.append(lineCharacters)
+    }
+    try FileManager.default.removeItem(at: dir)
+  }
+  #expect(past == [], "the widths of context whose counted batch passed the cap")
+}
+
 /// A logged error held, counted and written as a batch, then killed before its held file went: the next launch keeps
 /// the batch with its count.
 @Test func aCountedBatchOutlivesItsHeldFile() throws {

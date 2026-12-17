@@ -403,7 +403,10 @@ final class LogQueue {
       API.SendRecords.Input(
         batchID: id.uuidString.lowercased(), launch: launch, launchStart: start,
         records: logs.map { .line($0) } + operations.map { .operation($0) } + reports))
-    guard body.count <= cap else { return nil }
+    // a held report's count, written 1, may grow to an Int's widest at its release, which rewrites the batch: room is
+    // left for it here, so the release never carries it past the cap
+    let countRoom = held ? String(Int.max).count - 1 : 0
+    guard body.count + countRoom <= cap else { return nil }
     sealedCount += 1
     let kinds = Dropped(
       lines: logs.count + operations.count, payloads: reports.count, starts: start ? 1 : 0)

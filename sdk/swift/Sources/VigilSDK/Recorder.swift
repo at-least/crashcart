@@ -228,6 +228,9 @@ private struct Recording {
   var reportedSites: Set<API.SwiftSite> = []
   /// The names a launch outside the sample sent an operation's problem of.
   var reportedOperations: Set<String> = []
+  /// The reasons vigil refused a batch for, said once a launch each: a launch whose every batch vigil refuses (one
+  /// naming no release) would send its refusal's line, refused in turn, at every tick.
+  var refusalsSaid: Set<String> = []
   /// The problems written but held, oldest first: the next tick makes them batches.
   var held: [Held] = []
   /// The operations begun and not yet ended, oldest first: a line takes the last one's trace and span.
@@ -332,8 +335,9 @@ private struct Recording {
   }
 
   /// Asks for the settings where the launch is due to, then sends the batches queued, oldest first, unless a
-  /// failure's backoff waits. Every answer's settings are kept for the next launch, with the release of the launch it
-  /// answered.
+  /// failure's backoff waits. An answer's settings are kept for the next launch when the batch answered is of the
+  /// running launch's release: kept under an older release (a batch a launch before left), they would have the next
+  /// launch ask again. A batch vigil refuses is said once a launch for each reason.
   private mutating func send() throws {
     guard now() >= nextSendAt else { return }
     if settingsDue {
@@ -343,7 +347,7 @@ private struct Recording {
           environment: launch.environment, platform: launch.platform))
       {
       case .stored(let settings):
-        try keep(settings, answered: launch)
+        try keep(settings)
         settingsDue = false
       case .refused(let reason):
         // asked again at the next launch: this one's batches still go
@@ -355,18 +359,26 @@ private struct Recording {
       }
     }
     for file in try items.batches() {
-      // a file that holds no batch this SDK reads is answered as vigil would answer it
-      let batch = try items.read(file)
-      let sent = batch.map(sender.send) ?? .refused("the file holds no batch this SDK reads")
-      switch sent {
+      // a file that holds no batch this SDK reads is deleted as vigil would refuse it, said each time: it is no batch
+      // of this launch, so its line is never refused in turn
+      guard let batch = try items.read(file) else {
+        try FileManager.default.removeItem(at: file)
+        try append(
+          .warn, "vigil.send status=refused reason=the file holds no batch this SDK reads",
+          at: now())
+        continue
+      }
+      switch sender.send(batch) {
       case .stored(let settings):
         try FileManager.default.removeItem(at: file)
-        if let batch {
-          try keep(settings, answered: batch.launch)
+        if batch.launch.version == launch.version && batch.launch.build == launch.build {
+          try keep(settings)
         }
       case .refused(let reason):
         try FileManager.default.removeItem(at: file)
-        try append(.warn, "vigil.send status=refused reason=\(reason)", at: now())
+        if refusalsSaid.insert(reason).inserted {
+          try append(.warn, "vigil.send status=refused reason=\(reason)", at: now())
+        }
       case .later(let reason):
         later(reason)
         return
@@ -385,11 +397,11 @@ private struct Recording {
     nextSendAt = now().addingTimeInterval(min(Self.maxBackoff, backoff))
   }
 
-  /// Keeps `settings` as answered now to `answered`'s release, for the next launch to send by.
-  private func keep(_ settings: API.Settings, answered: API.Launch) throws {
+  /// Keeps `settings` for the next launch, answered now to the running launch's release.
+  private func keep(_ settings: API.Settings) throws {
     try KeptSettings.write(
       KeptSettings(
-        settings: settings, answeredAtMs: milliseconds(now()), version: answered.version,
-        build: answered.build), in: dir)
+        settings: settings, answeredAtMs: milliseconds(now()), version: launch.version,
+        build: launch.build), in: dir)
   }
 }

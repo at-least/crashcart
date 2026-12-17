@@ -262,6 +262,7 @@ private struct Recording {
 }
 
 /// A 400 says the batch will never be stored: it is deleted, and a line says why.
+/// A refused batch is deleted, said in a warn line once a launch for each reason.
 @Test func aRefusedBatchIsDeletedAndSaysSo() throws {
   let recording = Recording()
   let recorder = try recording.recorder()
@@ -273,13 +274,35 @@ private struct Recording {
   recorder.tickNow()
   recording.sender.answer = storedAtOne
   recorder.tickNow()
+  // a batch of lines, refused for another reason
+  recorder.log(.info, "nav home", site: site)
+  recorder.settle()
+  recording.sender.answer = .refused("the body is not a batch")
+  recorder.tickNow()
+  recording.sender.answer = storedAtOne
+  recorder.tickNow()
   let sent = recording.sender.sent
-  #expect(sent.map(\.messages) == [[], ["nav login"], [sent.last?.messages.first ?? ""]])
-  #expect(sent.last?.logs.map(\.severity) == [.warn])
+  #expect(sent.count == 5)
+  let refusals = sent.flatMap(\.logs).filter { $0.severity == .warn }.map(\.message)
   #expect(
-    sent.last?.messages == [
-      "vigil.send status=refused reason=records[0].line.at is past what a timestamp holds"
+    refusals == [
+      "vigil.send status=refused reason=records[0].line.at is past what a timestamp holds",
+      "vigil.send status=refused reason=the body is not a batch",
     ])
+}
+
+/// A launch vigil refuses every batch of sends its refusal's line once: said at every refusal, the line's own batch
+/// would be refused in turn, and sent again at every tick.
+@Test func aLaunchVigilRefusesStopsSending() throws {
+  let recording = Recording()
+  let recorder = try recording.recorder()
+  recording.sender.answer = .refused("release is required")
+  recorder.start()
+  recorder.settle()
+  for _ in 0..<4 {
+    recorder.tickNow()
+  }
+  #expect(recording.sender.sent.count == 2, "the start's batch, then its refusal's line")
 }
 
 /// A sealed file without a field the API requires (an older SDK's) is answered as vigil would answer it: deleted

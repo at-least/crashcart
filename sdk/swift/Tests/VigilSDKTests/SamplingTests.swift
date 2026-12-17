@@ -617,3 +617,24 @@ private final class Install: Sendable {
       "checkout not ended"
     ])
 }
+
+/// The settings kept name the release they were answered to, and the next launch of another asks again. A batch a
+/// launch of the release before left is sent after the running launch asked: its answer is not kept under that
+/// release, or the next launch would ask once more.
+@Test func anOlderReleasesBatchLeavesTheSettingsKeptForTheRunningOne() throws {
+  let device = try Install()
+  try device.keep(rate: 1, version: "2.1")
+  let before = device.launch("2.1")
+  before.log(.info, "opened the cart", site: site)
+  // killed: its line is left, and its launch's start, to the next launch to send
+  device.kill(before)
+
+  // outside the sample, the launch of 2.2 sends no batch of its own whose answer is kept last
+  try device.keep(rate: 0.001, version: "2.1")
+  device.launch("2.2").tickNow()
+  #expect(device.sender.asked.map(\.version) == ["2.2"], "the launch of 2.2 asked")
+  let versions = device.sender.sent.map(\.launch.version)
+  #expect(versions.contains("2.1"), "the batches of 2.1 were sent after it asked")
+  #expect(!versions.contains("2.2"), "the launch of 2.2 sent nothing")
+  #expect(KeptSettings.read(in: device.dir)?.version == "2.2")
+}
