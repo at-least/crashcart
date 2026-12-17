@@ -1101,13 +1101,14 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    and expects the build to fail: the gate typechecks server/testdata/plants/await-in-store-write.swift
    against the built Store as it is and with `-D PLANT`, and expects the compiler's refusal at its line. A blocking wait
    does compile (a semaphore's `wait`, `sleep`, `usleep`, `nanosleep`): a swift-syntax check refuses one inside a
-   closure passed to a call named `write`, or inside a function handed a `WriteTx`, which only runs inside one.
+   closure passed to a call named `write`, or inside a function handed a `WriteTx` or a member of `WriteTx` (in its
+   declaration or an extension), which only run inside one.
 4. **A nil read as a value, a zero meaning none.** Optional for what may be absent, enums with associated values for
    what depends on a case (`FindingSubject`, `CommitRange`, `Symbolication`, setup gaps). Held by the compiler, and by
    swift-format's NeverForceUnwrap in the gate.
 5. **A decision woven into I/O.** The decision targets (`Ingest`, `Verify`, `Findings`, `Keep`, `Setup`, `Grouping`, `Brief`,
    `Domain`, `VigilWire`, and the readers: `Budget`, `Retrace`, `DebugInfo`, `SwiftDemangle`, `CxxDemangle`,
-   `Tombstone`, `Reports`, `Symbolicate`) depend on no OneSQLite, Hummingbird, AsyncHTTPClient, Store, Outbound or networking; no target
+   `Tombstone`, `Reports`, `Symbolicate`) depend on no OneSQLite, Hummingbird, AsyncHTTPClient, Store, Blobs, Outbound or networking; no target
    but `HTTP` imports Hummingbird, none but `Outbound` AsyncHTTPClient, and none but those two NIO. Held by the gate: its import check (a
    target imports one of the package's targets, or a product server/Package.swift names, only as its own direct
    dependency; OneSQLite only in Store, Hummingbird and HTTPTypes only in HTTP, AsyncHTTPClient only in Outbound, NIO only
@@ -1242,7 +1243,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `VigilWire` (to build batches)
   and, on macOS, `VigilSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
   through them. Every process of a test's folder reads the test's own clock (`ServerClock`), which stands still until the test moves it, so no test rests on
-  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, OneSQLite or a decision target. They are written from this file.
+  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, Blobs, OneSQLite or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
   committed.
 - **Unit tests** of the decision targets take values and no database. `Store` tests write a SQLite file of their own.

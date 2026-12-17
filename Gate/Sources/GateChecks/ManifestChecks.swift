@@ -89,11 +89,11 @@ public func check(_ manifest: Manifest, path: String) -> [Finding] {
 }
 
 private func isIO(_ name: String) -> Bool {
-  [Role.store, Role.http, Role.outbound].contains(name) || Library(module: name) != nil
+  [Role.store, Role.blobs, Role.http, Role.outbound].contains(name) || Library(module: name) != nil
 }
 
 private func isBehindTheEntryPoints(_ name: String) -> Bool {
-  name == Role.store || Library(module: name) == .database
+  name == Role.store || name == Role.blobs || Library(module: name) == .database
     || (Role.decisionTargets.contains(name) && !Role.acceptanceTestsMayTake.contains(name))
 }
 

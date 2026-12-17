@@ -32,6 +32,8 @@ public enum Role {
   /// The targets written in C, which no Swift setting holds.
   static let cTargets: Set<String> = ["CVersion"]
   public static let store = "Store"
+  /// The bodies' files under `BLOB_DIR`, the storage beside Store's database.
+  public static let blobs = "Blobs"
   public static let http = "HTTP"
   public static let outbound = "Outbound"
   public static let acceptanceTests = "AcceptanceTests"

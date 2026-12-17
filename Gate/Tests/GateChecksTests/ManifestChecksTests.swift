@@ -115,6 +115,36 @@ func messages(_ targets: [Target]) -> [String] {
   }
 }
 
+@Test func allWarningsLoweredAfterStrictAreRefused() throws {
+  let strict = """
+    {"kind": {"treatAllWarnings": {"_0": "error"}}, "tool": "swift"},
+    {"kind": {"enableUpcomingFeature": {"_0": "ExistentialAny"}}, "tool": "swift"},
+    {"kind": {"enableUpcomingFeature": {"_0": "MemberImportVisibility"}}, "tool": "swift"},
+    {"kind": {"enableUpcomingFeature": {"_0": "InternalImportsByDefault"}}, "tool": "swift"},
+    {"kind": {"strictMemorySafety": {}}, "tool": "swift"}
+    """
+  let dump = """
+    {"dependencies": [], "targets": [
+      {"name": "Lowered", "type": "regular", "dependencies": [], "settings": [\(strict),
+        {"kind": {"treatAllWarnings": {"_0": "warning"}}, "tool": "swift"}]},
+      {"name": "LoweredOnLinux", "type": "regular", "dependencies": [], "settings": [\(strict),
+        {"kind": {"treatAllWarnings": {"_0": "warning"}}, "tool": "swift",
+          "condition": {"platformNames": ["linux"]}}]},
+      {"name": "RaisedOnLinux", "type": "regular", "dependencies": [], "settings": [\(strict),
+        {"kind": {"treatAllWarnings": {"_0": "error"}}, "tool": "swift",
+          "condition": {"platformNames": ["linux"]}}]}]}
+    """
+  let read = try JSONDecoder().decode(Manifest.self, from: Data(dump.utf8))
+  #expect(read.targets.map { $0.settings.last?.kind } == [.warningLevel, .warningLevel, .other])
+  #expect(
+    check(read, path: "Package.swift").map(\.message) == [
+      "Lowered builds without every setting of `strict`: write \"swiftSettings: strict\" in its target in "
+        + "Package.swift, and leave `strict` whole, on every platform and for every warning",
+      "LoweredOnLinux builds without every setting of `strict`: write \"swiftSettings: strict\" in its target "
+        + "in Package.swift, and leave `strict` whole, on every platform and for every warning",
+    ])
+}
+
 @Test func aDecisionTargetReachesNoStorageOrNetwork() {
   let targets = [
     Target(name: "Store", type: .regular, dependencies: [.product("OneSQLite")]),
@@ -134,6 +164,26 @@ func messages(_ targets: [Target]) -> [String] {
       Target(name: "Domain", type: .regular, dependencies: []),
       Target(name: "Verify", type: .regular, dependencies: [.byName("Domain")]),
     ]) == [])
+}
+
+@Test func aDecisionTargetAndTheAcceptanceTestsReachNoBlobs() {
+  let targets = [
+    Target(name: "Domain", type: .regular, dependencies: []),
+    Target(name: "Blobs", type: .regular, dependencies: [.byName("Domain")]),
+    Target(name: "Symbolicate", type: .regular, dependencies: [.byName("Blobs")]),
+    Target(name: "VigilHarness", type: .regular, dependencies: [.byName("Blobs")]),
+    Target(name: "AcceptanceTests", type: .test, dependencies: [.byName("VigilHarness")]),
+  ]
+  #expect(
+    messages(targets) == [
+      "remove \"Blobs\" from Symbolicate's dependencies in Package.swift: Symbolicate is a decision target and "
+        + "reaches Blobs through Symbolicate → Blobs, and a decision takes values, with no storage or network",
+      "remove \"VigilHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
+        + "Blobs through AcceptanceTests → VigilHarness → Blobs, and it reads back only through HTTP and the CLI",
+      "remove \"VigilHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
+        + "Domain through AcceptanceTests → VigilHarness → Blobs → Domain, and it reads back only through HTTP and "
+        + "the CLI",
+    ])
 }
 
 @Test func theAcceptanceTestsTakeTheHarnessTheWireAndTheSDKAlone() {

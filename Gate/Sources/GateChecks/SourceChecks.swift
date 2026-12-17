@@ -19,11 +19,12 @@ public struct SourceFile: Sendable {
 /// The syntax checks of server/SPEC.md section 7: imports, the transaction escapes, a for-in over a FileManager
 /// enumerator, a closure in a macro's argument inside a closure and a program run outside the harness in every file;
 /// Dictionary types and `JSONEncoder()` in sources; clock reads and a network call in a decision target's sources;
-/// a loop that does not draw from its budget in a budgeted reader's sources.
-public func check(_ file: SourceFile, in manifest: Manifest) -> [Finding] {
+/// a loop that does not draw from its budget in a budgeted reader's sources. `manifest` is the package's that declares
+/// the file's target, read from `manifestPath`, which a refused import names.
+public func check(_ file: SourceFile, in manifest: Manifest, at manifestPath: String) -> [Finding] {
   guard !isOneRPCGenerated(file) else { return [] }
   let tree = Parser.parse(source: file.text)
-  let checker = Checker(file: file, manifest: manifest, tree: tree)
+  let checker = Checker(file: file, manifest: manifest, manifestPath: manifestPath, tree: tree)
   checker.walk(tree)
   return checker.findings
 }
@@ -87,6 +88,7 @@ private let clockTypes: Set<String> = [
 
 private final class Checker: SyntaxVisitor {
   let file: SourceFile
+  let manifestPath: String
   let declared: Set<String>
   let known: Set<String>
   let converter: SourceLocationConverter
@@ -95,8 +97,9 @@ private final class Checker: SyntaxVisitor {
   /// The names bound to a FileManager enumerator so far in the file.
   var enumeratorNames: Set<String> = []
 
-  init(file: SourceFile, manifest: Manifest, tree: SourceFileSyntax) {
+  init(file: SourceFile, manifest: Manifest, manifestPath: String, tree: SourceFileSyntax) {
     self.file = file
+    self.manifestPath = manifestPath
     declared = Set(manifest.target(named: file.target)?.dependencies.map(\.name) ?? [])
     known = Set(
       manifest.targets.map(\.name) + manifest.targets.flatMap { $0.dependencies.map(\.name) })
@@ -150,7 +153,7 @@ private final class Checker: SyntaxVisitor {
       refuse(
         node,
         "\(file.target) imports \(module) without depending on it: add \"\(module)\" to \(file.target)'s "
-          + "dependencies in server/Package.swift, or remove the import")
+          + "dependencies in \(manifestPath), or remove the import")
     }
     return .skipChildren
   }
@@ -185,9 +188,10 @@ private final class Checker: SyntaxVisitor {
     return .visitChildren
   }
 
-  /// A top-level type only: a nested one is named through its parent and meets no runtime type.
+  /// A top-level type only, inside `#if` clauses or not: a nested one is named through its parent and meets no runtime
+  /// type.
   func refuseObjectiveCName(_ name: TokenSyntax, of node: some SyntaxProtocol) {
-    guard node.parent?.parent?.parent?.is(SourceFileSyntax.self) == true else { return }
+    guard isTopLevel(node) else { return }
     if objectiveCRuntimeTypes.contains(name.text) {
       refuse(
         name,
@@ -200,6 +204,23 @@ private final class Checker: SyntaxVisitor {
           + "a top-level \(name.text) may build on Linux and be ambiguous there, so name the type for its role"
       )
     }
+  }
+
+  /// Whether `node` is a statement of the file, or of an `#if` clause that is one, at any depth of `#if`s.
+  func isTopLevel(_ node: some SyntaxProtocol) -> Bool {
+    var parent = node.parent
+    while let current = parent {
+      if current.is(SourceFileSyntax.self) {
+        return true
+      }
+      let isAStatementOrAnIf =
+        current.is(CodeBlockItemSyntax.self) || current.is(CodeBlockItemListSyntax.self)
+        || current.is(IfConfigClauseSyntax.self) || current.is(IfConfigClauseListSyntax.self)
+        || current.is(IfConfigDeclSyntax.self)
+      guard isAStatementOrAnIf else { return false }
+      parent = current.parent
+    }
+    return false
   }
 
   override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
@@ -573,15 +594,21 @@ private final class Checker: SyntaxVisitor {
     }
   }
 
-  /// In a closure passed to a call named `write`: a transaction's body.
+  /// In a closure passed to a call named `write`, a transaction's body, or in what runs only inside one: a function
+  /// handed a `WriteTx`, and a member of `WriteTx` itself, declared in it or in an extension of it.
   func isInsideAWrite(_ node: some SyntaxProtocol) -> Bool {
     var parent = node.parent
     while let current = parent {
-      // a helper handed the transaction runs inside the write that made it
       if let function = current.as(FunctionDeclSyntax.self),
         function.signature.parameterClause.parameters.contains(where: {
           $0.type.trimmedDescription.hasSuffix("WriteTx")
         })
+      {
+        return true
+      }
+      if current.as(StructDeclSyntax.self)?.name.text == "WriteTx"
+        || current.as(ExtensionDeclSyntax.self)?.extendedType.trimmedDescription.hasSuffix(
+          "WriteTx") == true
       {
         return true
       }

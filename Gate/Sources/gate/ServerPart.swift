@@ -73,10 +73,7 @@ private func runGateChecks() throws {
     let input = "\(folder)/manifest.json"
     try manifest.write(toFile: input, atomically: false, encoding: .utf8)
     let end = try Running(
-      [
-        checks, "VigilWire=sdk/swift/Sources/VigilWire",
-        "VigilWireServer=sdk/swift/Sources/VigilWireServer",
-      ], input: input
+      [checks, "VigilWire=sdk/swift", "VigilWireServer=sdk/swift"], input: input
     ).wait()
     guard end == .exited(0) else { throw Refused("RunGateChecks ended with \(end)") }
   }

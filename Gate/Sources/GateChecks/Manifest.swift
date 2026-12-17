@@ -52,7 +52,8 @@ public struct Setting: Decodable, Sendable, Equatable {
     case warningsAsErrors
     case upcomingFeature(String)
     case strictMemorySafety
-    /// One group of warnings given a level of its own, which may take it out of warnings as errors.
+    /// One group of warnings, or all of them, given a level other than error, which takes them out of warnings as
+    /// errors.
     case warningLevel
     /// Any other, and any that holds on some platforms or configurations alone.
     case other
@@ -96,12 +97,14 @@ public struct Setting: Decodable, Sendable, Equatable {
     let container = try decoder.container(keyedBy: Key.self)
     tool = try container.decode(String.self, forKey: .tool)
     let kinds = try container.nestedContainer(keyedBy: KindKey.self, forKey: .kind)
-    if kinds.contains(.treatWarning) {
+    let allWarnings = try kinds.decodeIfPresent(Word.self, forKey: .treatAllWarnings)
+    // every warning at another level, on some platforms or all, undoes the errors of a setting before it
+    if kinds.contains(.treatWarning) || allWarnings.map({ $0.word != "error" }) == true {
       kind = .warningLevel
     } else if try container.decodeIfPresent(Condition.self, forKey: .condition) != nil {
       kind = .other
-    } else if let level = try kinds.decodeIfPresent(Word.self, forKey: .treatAllWarnings) {
-      kind = level.word == "error" ? .warningsAsErrors : .other
+    } else if allWarnings != nil {
+      kind = .warningsAsErrors
     } else if let feature = try kinds.decodeIfPresent(Word.self, forKey: .enableUpcomingFeature) {
       kind = .upcomingFeature(feature.word)
     } else if kinds.contains(.strictMemorySafety) {

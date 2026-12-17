@@ -19,7 +19,9 @@ func places(
   _ text: String, path: String = "F.swift", target: String = "Verify", isTest: Bool = false
 ) -> [String] {
   let file = SourceFile(path: path, target: target, isTest: isTest, text: text)
-  return check(file, in: manifest).map { String($0.place.dropFirst("\(path):".count)) }
+  return check(file, in: manifest, at: "server/Package.swift").map {
+    String($0.place.dropFirst("\(path):".count))
+  }
 }
 
 @Test func aDictionaryTypeIsRefused() {
@@ -171,6 +173,26 @@ func places(
   #expect(places("import Foundation\nimport Testing", target: "VerifyTests", isTest: true) == [])
 }
 
+@Test func anSDKTargetsImportIsCheckedAgainstTheSDKsManifest() {
+  let sdk = Manifest(targets: [
+    Target(name: "VigilWire", type: .regular, dependencies: []),
+    Target(name: "VigilSDK", type: .regular, dependencies: [.byName("VigilWire")]),
+    Target(name: "VigilWireServer", type: .regular, dependencies: [.byName("VigilWire")]),
+  ])
+  let path = "sdk/swift/Sources/VigilWireServer/Handlers.swift"
+  let server = SourceFile(
+    path: path, target: "VigilWireServer", isTest: false, text: "import VigilWire")
+  #expect(check(server, in: sdk, at: "sdk/swift/Package.swift") == [])
+  let wire = SourceFile(
+    path: "sdk/swift/Sources/VigilWire/Batch.swift", target: "VigilWire", isTest: false,
+    text: "import VigilSDK")
+  #expect(
+    check(wire, in: sdk, at: "sdk/swift/Package.swift").map(\.message) == [
+      "VigilWire imports VigilSDK without depending on it: add \"VigilSDK\" to VigilWire's dependencies in "
+        + "sdk/swift/Package.swift, or remove the import"
+    ])
+}
+
 @Test func aForInOverAFileManagerEnumeratorIsRefused() {
   let text = """
     for case let name as String in FileManager.default.enumerator(atPath: "a")! {}
@@ -207,6 +229,20 @@ func places(
   #expect(places("struct objc_super {}") == ["1:8"])
   #expect(places("enum mach_header {}") == ["1:6"])
   #expect(places("typealias NSZone = Int") == ["1:11"])
+}
+
+@Test func aTopLevelTypeInsideAnIfConfigIsRefused() {
+  #expect(places("#if os(Linux)\nstruct Method {}\n#endif") == ["2:8"])
+  #expect(
+    places("#if canImport(A)\n#if DEBUG\nstruct Ivar {}\n#endif\n#else\nenum NSZone {}\n#endif")
+      == [
+        "3:8", "6:6",
+      ])
+}
+
+@Test func aTypeInsideAnIfConfigOfAMemberOrABodyStands() {
+  #expect(places("enum Request {\n  #if os(Linux)\n  enum Method {}\n  #endif\n}") == [])
+  #expect(places("func f() {\n  #if os(Linux)\n  struct Method {}\n  #endif\n}") == [])
 }
 
 @Test func aNestedOrOtherwiseNamedTypeStands() {
@@ -251,6 +287,26 @@ func places(
   #expect(places(cases, target: "Service") == [])
 }
 
+@Test func aBlockingWaitInAMethodOfWriteTxIsRefused() {
+  let extended = """
+    extension WriteTx {
+      func settle() throws {
+        usleep(10)
+        let wait = { semaphore.wait() }
+      }
+    }
+    """
+  #expect(places(extended, target: "Store") == ["3:5", "4:18"])
+  #expect(
+    places("public struct WriteTx {\n  func settle() {\n    sleep(1)\n  }\n}", target: "Store")
+      == ["3:5"])
+  #expect(
+    places("extension Store.WriteTx {\n  func settle() {\n    sleep(1)\n  }\n}", target: "Store")
+      == ["3:5"])
+  #expect(
+    places("extension ReadTx {\n  func settle() {\n    sleep(1)\n  }\n}", target: "Store") == [])
+}
+
 @Test func swiftLogIsTheLibrariesAlone() {
   #expect(
     places("import Logging\nlet logger = Logger(label: \"x\")", target: "Domain") == [
@@ -260,11 +316,14 @@ func places(
   let entry = SourceFile(
     path: "Sources/vigil/Main.swift", target: "vigil", isTest: false, text: "import Logging"
   )
-  #expect(check(entry, in: manifest).isEmpty)
+  #expect(check(entry, in: manifest, at: "server/Package.swift").isEmpty)
   let command = SourceFile(
     path: "Sources/vigil/Admin.swift", target: "vigil", isTest: false,
     text: "import Logging")
-  #expect(check(command, in: manifest).map(\.place) == ["Sources/vigil/Admin.swift:1:1"])
+  #expect(
+    check(command, in: manifest, at: "server/Package.swift").map(\.place) == [
+      "Sources/vigil/Admin.swift:1:1"
+    ])
 }
 
 @Test func aCClockReadInADecisionIsRefused() {
@@ -423,7 +482,7 @@ func places(
     check(
       SourceFile(
         path: "F.swift", target: "Symbolicate", isTest: false, text: "let tool = Process()"),
-      in: manifest
+      in: manifest, at: "server/Package.swift"
     ).map(\.message) == [
       "Symbolicate is a decision target and runs no program: do the work in Symbolicate's own Swift instead of "
         + "Process, since symbolication and every other decision is vigil's own code in its process"
@@ -441,7 +500,7 @@ func places(
     check(
       SourceFile(
         path: "F.swift", target: "AcceptanceTests", isTest: true, text: "let tool = Process()"),
-      in: manifest
+      in: manifest, at: "server/Package.swift"
     ).map(\.message) == [
       "AcceptanceTests runs a program with Process: only VigilHarness runs one, by posix_spawn, since "
         + "Foundation's Process reads past readdir's buffer among the tests' open descriptors on Linux (a signal "
@@ -468,7 +527,7 @@ func places(
     check(
       SourceFile(
         path: "F.swift", target: "Symbolicate", isTest: false, text: "let s = URLSession.shared"),
-      in: manifest
+      in: manifest, at: "server/Package.swift"
     ).map(\.message) == [
       "Symbolicate is a decision target and calls no service: take what URLSession would fetch as a value from "
         + "the caller, whose side sends outbound HTTP with the Outbound target's send(_:)"
