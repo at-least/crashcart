@@ -1,0 +1,56 @@
+https://github.com/at-least/vigil/actions/runs/49963867782
+-- Linux
+server: tests-on-linux failed after 100s: all it printed: /home/runner/.cache/onegate/failures/gate-2121-f80786a4/vigil-2026-12-17-032951-C429.txt
+-- its last lines
+714] Compiling vigil_serverPackageDiscoveredTests all-discovered-tests.swift
+[2697/2714] Emitting module vigil_serverPackageDiscoveredTests
+[2698/2714] Compiling vigil_serverPackageDiscoveredTests AcceptanceTests.swift
+[2699/2714] Compiling vigil_serverPackageDiscoveredTests BlobsTests.swift
+[2700/2714] Compiling vigil_serverPackageDiscoveredTests BriefTests.swift
+[2701/2714] Compiling vigil_serverPackageDiscoveredTests CxxDemangleTests.swift
+[2702/2714] Compiling vigil_serverPackageDiscoveredTests DebugInfoTests.swift
+[2703/2714] Compiling vigil_serverPackageDiscoveredTests DomainTests.swift
+[2704/2714] Compiling vigil_serverPackageDiscoveredTests KeepTests.swift
+[2705/2714] Compiling vigil_serverPackageDiscoveredTests ReportsTests.swift
+[2706/2714] Compiling vigil_serverPackageDiscoveredTests RetraceTests.swift
+[2707/2714] Compiling vigil_serverPackageDiscoveredTests SetupTests.swift
+[2708/2714] Compiling vigil_serverPackageDiscoveredTests StoreTests.swift
+[2709/2715] /home/runner/work/vigil/vigil/server/.build/x86_64-unknown-linux-gnu/debug/vigil-serverPackageTests.derived/runner.swift
+[2710/2715] Write sources
+[2711/2717] Wrapping AST for vigil-serverPackageDiscoveredTests for debugging
+[2713/2717] Emitting module vigil_serverPackageTests
+[2714/2717] Compiling vigil_serverPackageTests runner.swift
+[2715/2718] Wrapping AST for vigil-serverPackageTests for debugging
+[2716/2718] Write Objects.LinkFileList
+[2717/2718] Linking vigil-serverPackageTests.xctest
+Build complete! (182.71s)
+warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+server: build passed (183s)
+server: await-in-store-write passed (0s)
+server: tests-on-macos not run here, as it is left to macOS
+server: tests-on-linux failed after 100s: all it printed: /home/runner/.cache/onegate/failures/gate-2121-f80786a4/vigil-2026-12-17-032951-C429.txt
+(981 of the 992 lines printed are left out, 0 of them marked as a failure's)
+✘ Test anAndroidAppsCrashesAreBriefedWithTheirFrames() recorded an issue at AndroidEndToEndTests.swift:79:4: Caught error: ./gradlew -q -Pabi=x86_64 assembleRelease: exited(1)
+✘ Test anAndroidAppsCrashesAreBriefedWithTheirFrames() failed after 96.831 seconds with 1 issue.
+↳ /// A release build of the e2e app, as an app ships one (the SDK, R8, an NDK library), run on the emulator: its
+↳ /// release step uploads the mapping and the library and registers the release; it crashes in Java and in native code
+↳ /// and is launched again, which logs an error and sends Android's records of the two deaths. With a baseline deploy
+↳ /// before it and two other installs, its release deploys, and the look an hour later opens a new_error of each crash
+↳ /// and of the logged error, whose briefs name the frames the mapping retraced and the library's DWARF named; the
+↳ /// project has no setup gap.
+✘ Test run with 394 tests in 0 suites failed after 96.877 seconds with 1 issue.
+Note: Some test targets reported failures:
+  - vigil-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 143, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 5, FindingsTests 16, GroupingTests 16, HarnessTests 9, IngestTests 19, JournalTests 3, KeepTests 3, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 31, SwiftDemangleTests 19, Symbolic
+ReaderFuzz: 1650 inputs, seed 1797478191: none aborted, hung or grew past its bounds
+server: fuzz passed (14s)
+kotlin-sdk: detekt passed (30s)
+kotlin-sdk: compile passed (34s)
+gate: failed at server/tests-on-linux
+kotlin-sdk: unit passed (4s)
+kotlin-sdk: passed detekt compile unit
+swift-sdk: not run here, as it is left to macOS
+gate: its times are noted on ad74f6588731, refs/notes/gate-times/linux: gate times compares them
+-- macOS
+macOS, Swift 6.4.2: testdata-scripts server kotlin-sdk swift-sdk; left to Linux: testdata-scripts server/tests-on-linux kotlin-sdk
+it passed
