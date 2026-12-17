@@ -211,7 +211,8 @@ private func withServer<T>(
   }
 }
 
-/// Waits for serve's `serve: listening` line, at most `hangLimit` by the clock.
+/// Waits for serve's `serve: listening` line, at most `hangLimit` by the clock; a refusal holds what serve wrote, not the
+/// file's path, as the test's folder is deleted before the refusal is read.
 func listeningPort(_ output: URL, serving: Child) async throws -> Int {
   struct Listening: Decodable {
     var msg: String
@@ -219,8 +220,9 @@ func listeningPort(_ output: URL, serving: Child) async throws -> Int {
   }
   let clock = ContinuousClock()
   let deadline = clock.now + hangLimit
+  var text = ""
   while clock.now < deadline {
-    let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
+    text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
     for line in text.split(separator: "\n") where line.hasPrefix("{") {
       if let listening = try? JSONDecoder().decode(Listening.self, from: Data(line.utf8)),
         listening.msg == "serve: listening", let port = listening.port
@@ -233,7 +235,7 @@ func listeningPort(_ output: URL, serving: Child) async throws -> Int {
     }
     try await Task.sleep(for: .milliseconds(50))
   }
-  throw HarnessError(description: "vigil serve did not listen within \(hangLimit): \(output.path)")
+  throw HarnessError(description: "vigil serve did not listen within \(hangLimit), saying: \(text)")
 }
 
 extension Server {

@@ -13,6 +13,7 @@ final class RedirectingAddress: Sendable {
   let location: String
   private let listener: Int32
   private let paths = Mutex<[String]>([])
+  private let accepted = Mutex(0)
   private let isStopping = Mutex(false)
   /// Signalled when `serve` returns: the listener is closed only after, so its number, which the system then gives
   /// another test's descriptor, is never accepted on here again.
@@ -41,7 +42,10 @@ final class RedirectingAddress: Sendable {
           && getsockname(listener, target, &length) == 0
       }
     }
-    guard bound, let url = URL(string: "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))")
+    // non-blocking: a connection that ends between the poll and the accept leaves macOS's accept waiting for another
+    let nonBlocking = fcntl(listener, F_SETFL, fcntl(listener, F_GETFL) | O_NONBLOCK) == 0
+    guard bound, nonBlocking,
+      let url = URL(string: "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))")
     else {
       close(listener)
       throw HarnessError(description: "the redirecting address did not listen")
@@ -53,14 +57,25 @@ final class RedirectingAddress: Sendable {
     paths.withLock { $0 }
   }
 
+  /// The connections `serve` accepted so far, whether or not their request's head came whole.
+  var acceptedCount: Int {
+    accepted.withLock { $0 }
+  }
+
   /// Answers each connection until `stop`, polling 50 ms at a time: a stop is seen without a wake-up of a blocked
-  /// `accept`, which shutdown gives on Linux and not on macOS.
+  /// `accept`, which shutdown gives on Linux and not on macOS. A connection that ended before its accept is passed by.
   func serve() {
     defer { serverEnded.signal() }
     while !isStopping.withLock({ $0 }) {
       guard isReadable(listener, withinMilliseconds: 50) else { continue }
       let connection = accept(listener, nil, nil)
-      guard connection >= 0 else { return }
+      guard connection >= 0 else {
+        if [EAGAIN, EWOULDBLOCK, ECONNABORTED, EINTR].contains(errno) {
+          continue
+        }
+        return
+      }
+      accepted.withLock { $0 += 1 }
       answer(connection)
       close(connection)
     }
@@ -73,11 +88,15 @@ final class RedirectingAddress: Sendable {
     close(listener)
   }
 
-  /// Reads the request's head, keeps its path, and answers the redirect; a body the request sends is left unread.
+  /// Reads the request's head, keeps its path, and answers the redirect; a body the request sends is left unread. It
+  /// polls 50 ms at a time and gives the connection up at `stop`: a client that stalled before its head's end would
+  /// otherwise hold `serve`, and the `stop` waiting for it, forever.
   private func answer(_ connection: Int32) {
     var received: [UInt8] = []
     var buffer = [UInt8](repeating: 0, count: 4_096)
     while !String(decoding: received, as: UTF8.self).contains("\r\n\r\n") {
+      guard !isStopping.withLock({ $0 }) else { return }
+      guard isReadable(connection, withinMilliseconds: 50) else { continue }
       let count = unsafe recv(connection, &buffer, buffer.count, 0)
       guard count > 0 else { return }
       received += buffer[..<count]

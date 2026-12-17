@@ -18,8 +18,8 @@ public enum UnwritableJournal: Sendable {
 }
 
 /// Starts `vigil serve` in `folder` with its standard output `journal`, runs `body`, and answers how serve ended:
-/// stopped by the harness after `body`, or by itself during it; a serve that ends before it answers /health throws
-/// what it said. The port is one the harness found free, as no
+/// stopped by the harness after `body`, or by itself during it; a serve that ends before it answers /health, or never
+/// answers it, throws what it said. The port is one the harness found free, as no
 /// `serve: listening` line can be read.
 public func withServer(
   in folder: URL, unwritable journal: UnwritableJournal, _ body: (Server) async throws -> Void
@@ -77,8 +77,9 @@ public func withServer(
   }
 }
 
-/// Waits until `server` answers /health 200 while `serving` runs, asking `polls` times 50 ms apart; throws what serve
-/// said when it ends first, and that it did not answer when the polls run out.
+/// Waits until `server` answers /health 200 while `serving` runs, asking `polls` times 50 ms apart; throws, with what
+/// serve wrote to serve.err, that it ended first or that it did not answer when the polls run out. The refusal holds the
+/// text, not the file's path: the test's folder, serve.err with it, is deleted before the refusal is read.
 func waitForHealth(_ server: Server, serving: Child, polls: Int = 400) async throws {
   for _ in 0..<polls where serving.isRunning {
     if (try? await server.send(.get, "/health"))?.status == 200 {
@@ -86,15 +87,15 @@ func waitForHealth(_ server: Server, serving: Child, polls: Int = 400) async thr
     }
     try await Task.sleep(for: .milliseconds(50))
   }
+  let said =
+    (try? String(contentsOf: server.folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
   guard serving.isRunning else {
-    let said =
-      (try? String(contentsOf: server.folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
     throw HarnessError(description: "serve ended before it answered /health, saying: \(said)")
   }
   throw HarnessError(
     description:
-      "serve did not answer /health 200 at \(server.url) within \(polls) polls 50 ms apart: "
-      + "\(server.folder.appending(path: "serve.err").path) says what it did")
+      "serve did not answer /health 200 at \(server.url) within \(polls) polls 50 ms apart, saying: \(said)"
+  )
 }
 
 /// A port of 127.0.0.1 nothing listened on a moment ago, below the ports the system hands a server that asks for any
