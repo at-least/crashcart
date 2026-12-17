@@ -19,7 +19,7 @@ public enum StoreError: Error, Equatable, Sendable {
   case fileExists
   /// The file at the path is not SQLite's, or is empty.
   case notADatabase
-  /// The database is of another schema than this code's: 0 of a file crashcart did not make.
+  /// The database is of another schema than this code's: 0 of a file vigil did not make.
   case otherSchema(version: Int)
   /// A column holds no value of the type it stores.
   case unknownValue(column: String, type: String)

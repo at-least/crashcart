@@ -1,17 +1,17 @@
-#if canImport(CrashcartSDK)
-  import CrashcartHarness
+#if canImport(VigilSDK)
+  import VigilHarness
   import Foundation
   import Testing
 
   /// The id of the booted simulator the app runs in, which the gate makes for the run and deletes after it.
   private func simulator() throws -> String {
-    guard let udid = ProcessInfo.processInfo.environment["CRASHCART_SIMULATOR"], !udid.isEmpty
+    guard let udid = ProcessInfo.processInfo.environment["VIGIL_SIMULATOR"], !udid.isEmpty
     else {
       throw HarnessError(
         description: """
-          CRASHCART_SIMULATOR names no simulator to run the app in. `gate test --all` gives one; to run this test \
+          VIGIL_SIMULATOR names no simulator to run the app in. `gate test --all` gives one; to run this test \
           alone, from the repository's root:
-          gate simulator "iPhone 17 Pro" newest -- env CRASHCART_SIMULATOR={udid} swift test --package-path server \
+          gate simulator "iPhone 17 Pro" newest -- env VIGIL_SIMULATOR={udid} swift test --package-path server \
           --build-system native --filter theIOSAppsReleaseStepAndLaunchReachTheServer
           """)
     }
@@ -33,37 +33,37 @@
       try command(["xcodegen", "--spec", "project.yml"], in: app)
       try command(
         [
-          "xcodebuild", "-project", "CrashcartE2E.xcodeproj", "-scheme", "CrashcartE2E",
+          "xcodebuild", "-project", "VigilE2E.xcodeproj", "-scheme", "VigilE2E",
           "-configuration", "Release",
           "-destination", "generic/platform=iOS Simulator", "-derivedDataPath", derived.path,
           "build",
         ], in: app)
       let products = derived.appending(path: "Build/Products/Release-iphonesimulator")
-      let bundle = products.appending(path: "CrashcartE2E.app")
+      let bundle = products.appending(path: "VigilE2E.app")
       try command(
         [
-          "e2e/ios/release.sh", bundle.path, products.appending(path: "CrashcartE2E.app.dSYM").path,
+          "e2e/ios/release.sh", bundle.path, products.appending(path: "VigilE2E.app.dSYM").path,
           "ios",
         ],
-        environment: ["CRASHCART_URL": server.url.absoluteString, "CRASHCART_TOKEN": ci])
+        environment: ["VIGIL_URL": server.url.absoluteString, "VIGIL_TOKEN": ci])
 
       var messages: [String] = []
       try command(["xcrun", "simctl", "install", device, bundle.path])
       try command(
-        ["xcrun", "simctl", "launch", device, "app.crashcart.e2e"],
+        ["xcrun", "simctl", "launch", device, "app.vigil.e2e"],
         environment: [
-          "SIMCTL_CHILD_CRASHCART_URL": server.url.absoluteString,
-          "SIMCTL_CHILD_CRASHCART_KEY": key,
+          "SIMCTL_CHILD_VIGIL_URL": server.url.absoluteString,
+          "SIMCTL_CHILD_VIGIL_KEY": key,
         ])
 
       // the SDK sends on its 30 s tick
       for _ in 0..<90 where messages.count < 2 {
         try await Task.sleep(for: .seconds(1))
         let run = try await server.run(
-          ["logs", "--project", "ios"], environment: ["CRASHCART_TOKEN=\(agent)"])
+          ["logs", "--project", "ios"], environment: ["VIGIL_TOKEN=\(agent)"])
         messages = try answer(run.stdout).rows.compactMap(\.untrustedMessage)
       }
-      try command(["xcrun", "simctl", "terminate", device, "app.crashcart.e2e"])
+      try command(["xcrun", "simctl", "terminate", device, "app.vigil.e2e"])
       #expect(messages.contains("e2e cart.load_fail reason=offline"), "\(messages)")
       let launched = messages.filter { $0.hasPrefix("e2e launched install=") }
       #expect(!launched.isEmpty, "\(messages)")
@@ -74,7 +74,7 @@
       let groups = try await ask(server, token: agent, ["groups", "--project", "ios"]).rows
       #expect(
         groups.map(\.untrustedTitle) == [
-          "CrashcartE2E/E2EApp.swift init(): e2e cart.load_fail reason=offline"
+          "VigilE2E/E2EApp.swift init(): e2e cart.load_fail reason=offline"
         ], "\(groups)")
       #expect(groups.map(\.outcome) == ["loggedError"])
       let gaps = try await work(server, token: agent)

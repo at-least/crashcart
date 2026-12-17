@@ -3,7 +3,7 @@ import SwiftSyntax
 
 /// The folders an app's build takes the SDKs' sources from.
 let kotlinSDKFolder = "sdk/android/src/main/"
-let swiftSDKFolder = "sdk/swift/Sources/CrashcartSDK/"
+let swiftSDKFolder = "sdk/swift/Sources/VigilSDK/"
 
 /// An app on either platform calls the same things by the same names (letter case apart, as each language writes
 /// them), so what is written about one SDK is true of the other: the surface is every declaration an app can name in
@@ -27,7 +27,7 @@ func sdkSurfaces(_ files: [RepositoryFile]) -> [Finding] {
   }
   let android = Set(kotlinFiles.flatMap { kotlinSurface($0.text) }).sorted()
   let ios = Set(swiftFiles.flatMap { swiftSurface($0.text) }).sorted()
-  if !android.contains("crashcart.start") || android != ios {
+  if !android.contains("vigil.start") || android != ios {
     let androidOnly = android.filter { !ios.contains($0) }
     let iosOnly = ios.filter { !android.contains($0) }
     findings.append(
@@ -35,32 +35,32 @@ func sdkSurfaces(_ files: [RepositoryFile]) -> [Finding] {
         place: "sdk",
         message:
           "Android's SDK alone offers \(androidOnly) and iOS's alone \(iosOnly), of \(android.count) and "
-          + "\(ios.count) names, want the same names on both, crashcart.start among them: give the other SDK "
+          + "\(ios.count) names, want the same names on both, vigil.start among them: give the other SDK "
           + "each name, or keep it from an app (Kotlin's internal or private; no public in Swift)"))
   }
-  let androidSeverities = files.first { $0.path.hasSuffix("/crashcart/sdk/Crashcart.kt") }.map {
+  let androidSeverities = files.first { $0.path.hasSuffix("/vigil/sdk/Vigil.kt") }.map {
     kotlinSeverities($0.text)
   }
-  let swiftCrashcart = swiftSDKFolder + "Crashcart.swift"
-  let iosSeverities = files.first { $0.path == swiftCrashcart }.map { swiftSeverities($0.text) }
+  let swiftVigil = swiftSDKFolder + "Vigil.swift"
+  let iosSeverities = files.first { $0.path == swiftVigil }.map { swiftSeverities($0.text) }
   let wanted = ["info", "warn", "error", "fatal"]
   if androidSeverities != wanted || iosSeverities != wanted {
     findings.append(
       Finding(
         place: "sdk",
         message:
-          "Android's severities are \(androidSeverities ?? []) (enum class Severity in Crashcart.kt) and "
-          + "iOS's \(iosSeverities ?? []) (enum Severity in \(swiftCrashcart)), want \(wanted) on both: write "
+          "Android's severities are \(androidSeverities ?? []) (enum class Severity in Vigil.kt) and "
+          + "iOS's \(iosSeverities ?? []) (enum Severity in \(swiftVigil)), want \(wanted) on both: write "
           + "the same cases in that order"))
   }
   return findings
 }
 
 /// The files that say how many bytes a batch may have, each with the pattern that reads its number: the Android SDK's
-/// cap, and CrashcartWire's, which the Swift SDK caps at and ingest refuses a batch past.
+/// cap, and VigilWire's, which the Swift SDK caps at and ingest refuses a batch past.
 let batchCaps: [(path: String, pattern: String)] = [
-  (kotlinSDKFolder + "java/crashcart/sdk/LogQueue.kt", #"BATCH_LIMIT_BYTES = (\d+)L shl (\d+)"#),
-  ("sdk/swift/Sources/CrashcartWire/JSON.swift", #"let batchLimitBytes = (\d+) << (\d+)"#),
+  (kotlinSDKFolder + "java/vigil/sdk/LogQueue.kt", #"BATCH_LIMIT_BYTES = (\d+)L shl (\d+)"#),
+  ("sdk/swift/Sources/VigilWire/JSON.swift", #"let batchLimitBytes = (\d+) << (\d+)"#),
 ]
 
 /// The Swift SDK's files whose cap's default is the one an app runs with: its tests give a cap of their own, so none
@@ -109,7 +109,7 @@ func sdkBatchCaps(_ files: [RepositoryFile]) -> [Finding] {
       Finding(
         place: path,
         message:
-          "holds no `\(capDefault)`: cap the queue at CrashcartWire's number, which ingest refuses a batch past, or "
+          "holds no `\(capDefault)`: cap the queue at VigilWire's number, which ingest refuses a batch past, or "
           + "correct swiftCapDefaults in Gate/Sources/GateChecks/SDKSurface.swift if it moved"
       ))
   }
@@ -380,9 +380,9 @@ private final class SwiftSurface: SyntaxVisitor {
   }
 }
 
-/// The cases of CrashcartSDK's `Crashcart.Severity`.
+/// The cases of VigilSDK's `Vigil.Severity`.
 func swiftSeverities(_ source: String) -> [String] {
-  /// The first enum named Severity among `declarations` or inside them, as Kotlin's sits inside `Crashcart`.
+  /// The first enum named Severity among `declarations` or inside them, as Kotlin's sits inside `Vigil`.
   func severity(in declarations: [DeclSyntax]) -> EnumDeclSyntax? {
     for declaration in declarations {
       if let found = declaration.as(EnumDeclSyntax.self), found.name.text == "Severity" {

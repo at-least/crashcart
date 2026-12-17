@@ -2,15 +2,15 @@
 # An Android app's release step with bash and curl alone: the build's R8 mapping and each native library, then the
 # release with the commits, its version and build read from the built APK (versionName and versionCode), as the SDK
 # reads them. aapt2 is the Android SDK's newest build-tools'.
-#   CRASHCART_URL=… CRASHCART_TOKEN=<ci token> release.sh <app.apk> <mapping.txt> <native libs dir> <project>
+#   VIGIL_URL=… VIGIL_TOKEN=<ci token> release.sh <app.apk> <mapping.txt> <native libs dir> <project>
 set -euo pipefail
 usage="usage: release.sh <app.apk> <mapping.txt> <native libs dir> <project>"
 apk=${1:?$usage}
 mapping=${2:?$usage}
 libs=${3:?$usage}
 project=${4:?$usage}
-url=${CRASHCART_URL:?release.sh: CRASHCART_URL is the crashcart server}
-auth="Authorization: Bearer ${CRASHCART_TOKEN:?release.sh: CRASHCART_TOKEN is a ci token}"
+url=${VIGIL_URL:?release.sh: VIGIL_URL is the vigil server}
+auth="Authorization: Bearer ${VIGIL_TOKEN:?release.sh: VIGIL_TOKEN is a ci token}"
 tools="${ANDROID_HOME:?release.sh: ANDROID_HOME is the Android SDK}/build-tools"
 aapt2="$(find "$tools" -mindepth 2 -maxdepth 2 -name aapt2 | sort -V | tail -n 1)"
 package=$("$aapt2" dump badging "$apk" | head -n 1)

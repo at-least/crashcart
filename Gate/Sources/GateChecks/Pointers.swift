@@ -47,7 +47,7 @@ let notYetBuilt: [Unbuilt] = [
   ("aSpanAnAppsOperationMadeIsStillAServersRoot", "stage 25, the servers' SDK"),
   ("aServerBatchWithAnAppsKeyIsRefused", "stage 25, the servers' SDK"),
   ("aCarriedRateNoAppHasIsDecidedByTheServer", "stage 25, the servers' SDK"),
-  ("aFlagWithoutCrashcartsEntryIsDecidedByTheServer", "stage 25, the servers' SDK"),
+  ("aFlagWithoutVigilsEntryIsDecidedByTheServer", "stage 25, the servers' SDK"),
   ("aSampledTraceIsSentWholePastTheProblemCap", "stage 25, the servers' SDK"),
   ("aServerSendsAFewProblemTracesAMinuteAndCountsTheRest", "stage 25, the servers' SDK"),
   ("aServersOperationsAreJudgedByOriginAndSummed", "stage 25, the servers' SDK"),
@@ -64,7 +64,7 @@ let notYetBuilt: [Unbuilt] = [
 
 /// The texts the check must read, one of each kind: a kind that is skipped names anything it likes.
 let pointerTextsRead = [
-  "README.md", "DESIGN.md", "RUNBOOK.md", "server/SPEC.md", "deploy/crashcart.service",
+  "README.md", "DESIGN.md", "RUNBOOK.md", "server/SPEC.md", "deploy/vigil.service",
   "scripts/release-build.sh", "server/Package.swift", "sdk/swift/Package.swift",
 ]
 

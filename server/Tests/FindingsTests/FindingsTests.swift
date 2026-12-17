@@ -141,7 +141,7 @@ func decidedDeploy(
   #expect(
     unsettledFixWords(unsettled, project: "shop")
       == "Deploy 3 held the commit, but its window held unsymbolicated errors, any of which may be the error it "
-      + "fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 4 held the commit, but "
+      + "fixed: vigil brief --id setup-shop names the missing symbol files. Deploy 4 held the commit, but "
       + "decided on too few sessions (60 of the 100 that verify a fix). Deploys 5 and 6 were registered with the "
       + "commit after their verdicts, which judged no fix. A later deploy that holds the commit can settle it."
   )

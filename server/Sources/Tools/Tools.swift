@@ -2,7 +2,7 @@ import Domain
 import Findings
 public import Foundation
 
-/// The tools an agent calls: the CLI's verbs (`crashcart <tool> --<parameter> <value>`) and MCP's tools are this one
+/// The tools an agent calls: the CLI's verbs (`vigil <tool> --<parameter> <value>`) and MCP's tools are this one
 /// table, and both send the request it makes.
 public enum ToolName: String, Sendable, CaseIterable {
   case status, projects, logs, event, groups, timeline, events, deploys
@@ -316,7 +316,7 @@ extension Arguments: Encodable {
 
 /// What MCP's initialize answers: how an agent uses the tools.
 public let instructions =
-  "crashcart verifies the deploys of iOS and Android apps and hands what got worse to agents. There is no query "
+  "vigil verifies the deploys of iOS and Android apps and hands what got worse to agents. There is no query "
   + "language: the tools are \(tools.map(\.name.rawValue).joined(separator: ", ")). An answer's about.no_data "
   + "true means nothing arrived for that question; a window before the last \(keptDays) days is refused (but the "
   + "deploys tool's, whose rows are kept for good), and "

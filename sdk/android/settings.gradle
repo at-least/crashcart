@@ -22,4 +22,4 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = 'crashcart-sdk'
+rootProject.name = 'vigil-sdk'

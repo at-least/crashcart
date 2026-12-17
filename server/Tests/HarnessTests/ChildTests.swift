@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 import Testing
 
-@testable import CrashcartHarness
+@testable import VigilHarness
 
 @Test func aChildInheritsNoDescriptorOfTheTests() throws {
   // not close-on-exec: a child that kept it would hold another test's socket or file
@@ -94,7 +94,7 @@ import Testing
 
 @Test func aMachineLockIsHeldByOneTakerAtATime() async throws {
   let name = "harness-test-\(UUID().uuidString)"
-  let path = "/tmp/crashcart-\(name).lock"
+  let path = "/tmp/vigil-\(name).lock"
   defer { unsafe unlink(path) }
   let order = Mutex<[String]>([])
   try await withThrowingTaskGroup(of: Void.self) { group in

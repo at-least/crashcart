@@ -3,7 +3,7 @@ public import Foundation
 import NIOCore
 import NIOHTTP1
 
-/// One HTTP request crashcart sends: the CLI's to its server and the harness's.
+/// One HTTP request vigil sends: the CLI's to its server and the harness's.
 public struct OutboundRequest: Sendable {
   public enum Method: String, Sendable {
     case get = "GET"

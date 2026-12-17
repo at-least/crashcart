@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 @Test func cliMistakesAreAnsweredInTheirWords() async throws {
   try await withServer { server in
@@ -20,12 +20,12 @@ import Testing
       (["logs", "shop"], "shop is not --<parameter>"),
     ]
     for (arguments, words) in cases {
-      let run = try await server.run(arguments, environment: ["CRASHCART_TOKEN=\(token)"])
+      let run = try await server.run(arguments, environment: ["VIGIL_TOKEN=\(token)"])
       #expect(run.end == .exited(2), "\(arguments)")
       #expect(run.stderr.contains(words), "\(arguments): \(run.stderr)")
     }
     let unknown = try await server.run(
-      ["logs", "--project", "nosuch"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["logs", "--project", "nosuch"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(unknown.end == .exited(2))
     #expect(
       try errors(Data(unknown.stdout.utf8)).map(\.detail) == [
@@ -43,16 +43,16 @@ import Testing
     #expect(!list.stdout.contains(secret))
     let journaled = try server.journal().filter { $0.contains(secret) }
     #expect(journaled.isEmpty)
-    let projects = try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(secret)"])
+    let projects = try await server.run(["projects"], environment: ["VIGIL_TOKEN=\(secret)"])
     #expect(projects.end == .exited(0))
     #expect(try await server.run(["token", "revoke", "daily-agent"]).end == .exited(0))
-    let revoked = try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(secret)"])
+    let revoked = try await server.run(["projects"], environment: ["VIGIL_TOKEN=\(secret)"])
     #expect(revoked.end == .exited(2))
     #expect(try errors(Data(revoked.stdout.utf8)).map(\.code) == ["NOT_AUTHORIZED"])
   }
 }
 
-/// A tool's call that an address answers with a redirect goes nowhere it names, though crashcart answers there: a POST
+/// A tool's call that an address answers with a redirect goes nowhere it names, though vigil answers there: a POST
 /// sent on as a GET elsewhere would be a call nobody made, and the token would go to whatever the answer names.
 @Test func aToolsCallThatIsRedirectedIsFollowedNowhere() async throws {
   try await withFolder { folder in
@@ -62,7 +62,7 @@ import Testing
       try await withRedirectingAddress(in: folder.appending(path: "redirect"), location: location) {
         redirecting, asked in
         let run = try await redirecting.run(
-          ["status"], environment: ["CRASHCART_TOKEN=\(token)"])
+          ["status"], environment: ["VIGIL_TOKEN=\(token)"])
         #expect(run.end == .exited(1), "\(run.stderr)")
         #expect(
           run.stderr.contains("a redirect to \(location), which is not followed"), "\(run.stderr)")

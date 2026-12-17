@@ -1,5 +1,5 @@
-import CrashcartHarness
 import Foundation
+import VigilHarness
 
 /// The repository's checkout: the e2e app's sources, its release step, and the commits it registers.
 let checkout = URL(filePath: #filePath).deletingLastPathComponent()

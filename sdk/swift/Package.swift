@@ -12,24 +12,24 @@ let strict: [SwiftSetting] = [
 ]
 
 let package = Package(
-  name: "CrashcartSDK",
+  name: "VigilSDK",
   // macOS is for `swift test`; apps are iOS
   platforms: [.iOS(.v18), .macOS(.v15)],
   products: [
-    .library(name: "CrashcartSDK", targets: ["CrashcartSDK"]),
+    .library(name: "VigilSDK", targets: ["VigilSDK"]),
     // the batch's types, which the server takes by path (server/Package.swift)
-    .library(name: "CrashcartWire", targets: ["CrashcartWire"]),
+    .library(name: "VigilWire", targets: ["VigilWire"]),
     // the server's side of the API, OneRPC's handler protocols and oneRPCAnswer: the server's HTTP target alone takes it,
     // and the root Package.swift an app takes leaves it out
-    .library(name: "CrashcartWireServer", targets: ["CrashcartWireServer"]),
+    .library(name: "VigilWireServer", targets: ["VigilWireServer"]),
   ],
   // no dependencies, as the root Package.swift an app takes has none: its two targets are built from the same sources
   targets: [
-    .target(name: "CrashcartWire", swiftSettings: strict),
-    .target(name: "CrashcartSDK", dependencies: ["CrashcartWire"], swiftSettings: strict),
-    .target(name: "CrashcartWireServer", dependencies: ["CrashcartWire"], swiftSettings: strict),
+    .target(name: "VigilWire", swiftSettings: strict),
+    .target(name: "VigilSDK", dependencies: ["VigilWire"], swiftSettings: strict),
+    .target(name: "VigilWireServer", dependencies: ["VigilWire"], swiftSettings: strict),
     .testTarget(
-      name: "CrashcartSDKTests", dependencies: ["CrashcartSDK", "CrashcartWire"],
+      name: "VigilSDKTests", dependencies: ["VigilSDK", "VigilWire"],
       swiftSettings: strict),
   ]
 )

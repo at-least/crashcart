@@ -1,7 +1,7 @@
-import CrashcartWire
 import Foundation
 import Logging
 import Testing
+import VigilWire
 
 @testable import Journal
 

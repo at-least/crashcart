@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import CrashcartHarness
+@testable import VigilHarness
 
 @Test func aTestsClockStartsAtAWholeMinuteAndStandsAtEachServersOffsetFromIt() async throws {
   try await withFolder { folder in

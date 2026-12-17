@@ -1,13 +1,13 @@
 import Foundation
 import OneRPC
 
-/// The SDKs' API: sdk/swift/Schema/v1's schema, written as CrashcartWire's types (which the Swift SDK and the server
-/// compile), CrashcartWireServer's handlers (which the server's HTTP target takes) and the Android SDK's Kotlin.
+/// The SDKs' API: sdk/swift/Schema/v1's schema, written as VigilWire's types (which the Swift SDK and the server
+/// compile), VigilWireServer's handlers (which the server's HTTP target takes) and the Android SDK's Kotlin.
 func config() -> Config {
   Config(
-    version: "v1", module: "CrashcartWire",
+    version: "v1", module: "VigilWire",
     kotlin: Kotlin(
-      sourceRoot: "../android/src/main/java/", package: "crashcart.sdk.api", visibility: .internal),
+      sourceRoot: "../android/src/main/java/", package: "vigil.sdk.api", visibility: .internal),
     typeScript: nil, server: Server(sourceRoot: "Sources/"))
 }
 

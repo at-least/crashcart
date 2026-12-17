@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// A query tool's answer, as an agent reads it.
 struct Rows: Decodable {
@@ -35,7 +35,7 @@ struct Rows: Decodable {
 }
 
 func ask(_ server: Server, token: String, _ arguments: [String]) async throws -> Rows {
-  let run = try await server.run(arguments, environment: ["CRASHCART_TOKEN=\(token)"])
+  let run = try await server.run(arguments, environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "\(arguments): \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -56,7 +56,7 @@ func exitRecord(
 ) -> API.AndroidExit {
   API.AndroidExit(
     reason: Int(reason), status: 0, importance: Int(importance), pssKB: 0, rssKB: 0,
-    at: at(nowMilliseconds - 60_000 - Int64(pid)), processName: "app.crashcart.e2e", pid: Int(pid),
+    at: at(nowMilliseconds - 60_000 - Int64(pid)), processName: "app.vigil.e2e", pid: Int(pid),
     traceBase64: trace?.base64EncodedString(), javaStackTrace: javaStackTrace)
 }
 
@@ -257,12 +257,12 @@ func send(
       #expect(quiet.about.noData, "\(question)")
       #expect(quiet.rows.isEmpty, "\(question)")
       let old = try await server.run(
-        question + ["--to_ms", longAgo], environment: ["CRASHCART_TOKEN=\(token)"])
+        question + ["--to_ms", longAgo], environment: ["VIGIL_TOKEN=\(token)"])
       #expect(old.end == .exited(2), "\(question)")
       #expect(try errors(Data(old.stdout.utf8)).map(\.code) == ["PARAMETER_ERROR.OUT_OF_RETENTION"])
     }
     let other = try await server.run(
-      ["events", "--project", "shop", "--group", "99"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["events", "--project", "shop", "--group", "99"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(try errors(Data(other.stdout.utf8)).map(\.code) == ["NOT_FOUND"])
   }
 }
@@ -305,7 +305,7 @@ func timeless(_ text: String) throws -> String {
           ["timeline", "--project", "shop", "--group", "1"],
           ["events", "--project", "shop", "--group", "1"], ["event", "--id", "3"],
         ] {
-          let run = try await server.run(question, environment: ["CRASHCART_TOKEN=\(token)"])
+          let run = try await server.run(question, environment: ["VIGIL_TOKEN=\(token)"])
           texts.append(try timeless(run.stdout))
         }
         return texts

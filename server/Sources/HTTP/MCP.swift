@@ -123,7 +123,7 @@ extension Routes {
         id,
         result: InitializeResult(
           protocolVersion: mcpVersions.first { $0 == asked } ?? mcpVersions[0],
-          serverInfo: .init(name: "crashcart", version: version), instructions: instructions))
+          serverInfo: .init(name: "vigil", version: version), instructions: instructions))
     case "ping":
       return rpc(id, result: Empty())
     case "tools/list":

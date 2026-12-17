@@ -1,17 +1,17 @@
 // The app AcceptanceTests' anAndroidAppsCrashesAreBriefedWithTheirFrames
-// crashes. Built as an app's release is (crashcart's SDK, R8), so
+// crashes. Built as an app's release is (vigil's SDK, R8), so
 // the test exercises what a shipped app sends.
 plugins {
     id 'com.android.application'
 }
 
 android {
-    namespace = 'app.crashcart.e2e'
+    namespace = 'app.vigil.e2e'
     compileSdk = 37
     ndkVersion = '29.0.14206865'
 
     defaultConfig {
-        applicationId 'app.crashcart.e2e'
+        applicationId 'app.vigil.e2e'
         minSdk 24
         targetSdk 37
         versionCode 1
@@ -34,5 +34,5 @@ android {
 }
 
 dependencies {
-    implementation project(':crashcart-sdk')
+    implementation project(':vigil-sdk')
 }

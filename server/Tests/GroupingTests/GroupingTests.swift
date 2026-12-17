@@ -269,7 +269,7 @@ func swiftSite(_ fileID: String, _ function: String, line: Int) -> Frame {
 @Test func aLoggedErrorsSiteIsPastTheKotlinSDKsFrames() {
   let caller = [java("shop.Checkout", "pay", line: 3), java("shop.Main", "run", line: 9)]
   let inlined = crash(
-    "error", "x", [java("crashcart.sdk.Crashcart", "log", line: 190)] + caller,
+    "error", "x", [java("vigil.sdk.Vigil", "log", line: 190)] + caller,
     outcome: .loggedError)
   let sent = crash("error", "x", caller, outcome: .loggedError)
   let key = groupKey(of: inlined, appBinaries: [])

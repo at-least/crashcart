@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 @Test func anExitRecordCountsInTheReleaseItsProcessPlanted() async throws {
   try await withServer { server in
@@ -15,7 +15,7 @@ import Testing
       try await ask(server, token: token, ["groups", "--project", "shop"]).rows.first?.id)
     let run = try await server.run(
       ["events", "--project", "shop", "--group", String(group)],
-      environment: ["CRASHCART_TOKEN=\(token)"])
+      environment: ["VIGIL_TOKEN=\(token)"])
     #expect(run.stdout.contains(#""untrusted_build":"200""#), "\(run.stdout)")
     #expect(run.stdout.contains(#""untrusted_version":"1.3.0""#), "\(run.stdout)")
   }
@@ -58,7 +58,7 @@ import Testing
     }
     let groups = try await ask(server, token: token, ["groups", "--project", "shop"])
     let run = try await server.run(
-      ["groups", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["groups", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(groups.rows.map(\.installs) == [10])
     #expect(run.stdout.contains(#""installs_at_least":true"#), "\(run.stdout)")
   }

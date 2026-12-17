@@ -1,2 +1,2 @@
-/* The string the manifest's CRASHCART_VERSION macro holds for this build. */
-const char *crashcart_version(void);
+/* The string the manifest's VIGIL_VERSION macro holds for this build. */
+const char *vigil_version(void);

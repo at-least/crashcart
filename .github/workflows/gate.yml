@@ -16,4 +16,4 @@ jobs:
       # what a failed step printed in full, and the Android emulator's log
       logs: |
         ~/.cache/onegate/failures
-        /tmp/crashcart-emulator.log
+        /tmp/vigil-emulator.log

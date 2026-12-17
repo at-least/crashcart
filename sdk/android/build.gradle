@@ -1,7 +1,7 @@
 // An app takes the SDK at a tag of this repository, as a Gradle source dependency
 // (its settings.gradle: sourceControl { gitRepository(<this repository's git URL>) {
-// producesModule('crashcart:crashcart-sdk'); rootDir = 'sdk/android' } }), and depends on
-// 'crashcart:crashcart-sdk:<tag>': the group is set here and the module is rootProject.name.
+// producesModule('vigil:vigil-sdk'); rootDir = 'sdk/android' } }), and depends on
+// 'vigil:vigil-sdk:<tag>': the group is set here and the module is rootProject.name.
 // A source dependency is an included build; with AGP 9.4.0, Gradle 9.7.1 and the configuration
 // cache on it builds and the cache is reused. AGP 9 compiles Kotlin itself: no kotlin-android
 // plugin. kotlinx.serialization's compiler plugin writes the encoders of the API's types (Api.generated.kt).
@@ -10,10 +10,10 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.serialization'
 }
 
-group = 'crashcart'
+group = 'vigil'
 
 android {
-    namespace 'crashcart.sdk'
+    namespace 'vigil.sdk'
     compileSdk = 37
     defaultConfig {
         minSdk 24

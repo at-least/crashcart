@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// The findings tool's answer, as an agent reads it.
 struct WorkAnswer: Decodable {
@@ -42,7 +42,7 @@ struct WorkAnswer: Decodable {
 
 func work(_ server: Server, token: String, all: Bool = false) async throws -> [WorkAnswer.Row] {
   let run = try await server.run(
-    ["findings"] + (all ? ["--all"] : []), environment: ["CRASHCART_TOKEN=\(token)"])
+    ["findings"] + (all ? ["--all"] : []), environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "findings: \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -56,7 +56,7 @@ func state(_ server: Server, token: String, _ id: String) async throws -> String
 
 /// Runs a verb, answering how it ended and its output.
 func verb(_ server: Server, token: String, _ arguments: [String]) async throws -> Run {
-  try await server.run(arguments, environment: ["CRASHCART_TOKEN=\(token)"])
+  try await server.run(arguments, environment: ["VIGIL_TOKEN=\(token)"])
 }
 
 /// Each step on one database, the n-th with the clock n hours past the test's start.

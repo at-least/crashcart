@@ -77,7 +77,7 @@ public func readTombstone(_ bytes: [UInt8], budget: inout WorkBudget) throws(Tom
   }
 }
 
-/// `bytes` without what crashcart does not keep of a tombstone (server/SPEC.md 5.1): the process's logcat tail
+/// `bytes` without what vigil does not keep of a tombstone (server/SPEC.md 5.1): the process's logcat tail
 /// (`log_buffers`), its open files (`open_fds`), its command line, and the memory beside each thread's registers
 /// (`memory_dump`). The signal, the causes, the threads' stacks and registers, the mappings and the abort message stay.
 /// Nil when `bytes` is no tombstone.

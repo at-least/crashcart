@@ -1,9 +1,9 @@
 import Budget
-import CrashcartWire
 import Domain
 import Foundation
 import Reports
 import Testing
+import VigilWire
 
 @testable import Symbolicate
 

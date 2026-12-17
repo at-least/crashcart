@@ -1,22 +1,22 @@
-# The iOS end-to-end app, generated into CrashcartE2E.xcodeproj here by xcodegen on each run (server/Tests/AcceptanceTests/
+# The iOS end-to-end app, generated into VigilE2E.xcodeproj here by xcodegen on each run (server/Tests/AcceptanceTests/
 # IOSEndToEndTests.swift), and ignored by git, so no generated project is committed or read stale. It takes the SDK as an app does: the root Package.swift.
-name: CrashcartE2E
+name: VigilE2E
 options:
   deploymentTarget:
     iOS: "18.0"
 packages:
-  CrashcartSDK:
+  VigilSDK:
     path: ../..
 targets:
-  CrashcartE2E:
+  VigilE2E:
     type: application
     platform: iOS
     sources: [Sources]
     dependencies:
-      - package: CrashcartSDK
+      - package: VigilSDK
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.crashcart.e2e
+        PRODUCT_BUNDLE_IDENTIFIER: app.vigil.e2e
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         MARKETING_VERSION: "1.0"

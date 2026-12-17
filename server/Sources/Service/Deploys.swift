@@ -150,7 +150,7 @@ private func settle(
     regression, deploy: deploy.id, sessions: evidence.after.sessions)
   func open() throws -> FindingID {
     try tx.openFinding(
-      project: deploy.projectID, evidence: found, verdict: evidence, by: crashcart, at: now)
+      project: deploy.projectID, evidence: found, verdict: evidence, by: vigil, at: now)
   }
   guard
     let newest = try tx.read.latestFinding(project: deploy.projectID, subject: regression.subject)
@@ -165,12 +165,12 @@ private func settle(
   case .openFinding:
     return try open()
   case .logRecurrence:
-    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
+    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: vigil, at: now)
   case .reopen:
-    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: crashcart, at: now)
+    try tx.log(.recurred(evidence, deploy: deploy.id), on: newest.id, by: vigil, at: now)
     // a later dismissal holds at the rate it reopened at
     try tx.standFor(found, finding: newest.id)
-    try tx.move(newest.id, to: .open, by: crashcart, at: now)
+    try tx.move(newest.id, to: .open, by: vigil, at: now)
   }
   return nil
 }
@@ -200,18 +200,18 @@ private func judgeFixes(
       event = .recur
       // a regression of its subject logged it already, at this look or an earlier one
       if try !tx.read.hasSettled(finding.id, by: deploy.id) {
-        try tx.log(.recurred(evidence, deploy: deploy.id), on: finding.id, by: crashcart, at: now)
+        try tx.log(.recurred(evidence, deploy: deploy.id), on: finding.id, by: vigil, at: now)
       }
     }
     let state = try next(finding.state, event, now: now)
-    try tx.move(finding.id, to: state, by: crashcart, at: now)
+    try tx.move(finding.id, to: state, by: vigil, at: now)
     moved.append((finding.id, state))
   }
   return moved
 }
 
-/// The author of what crashcart itself writes in a finding's log.
-let crashcart = "crashcart"
+/// The author of what vigil itself writes in a finding's log.
+let vigil = "vigil"
 
 /// A deploy's range from what its release and the previous deploy's registered.
 func range(_ inputs: RangeInputs) -> CommitRange {

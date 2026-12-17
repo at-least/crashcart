@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 /// The status tool's answer, as an agent reads it.
 struct StatusAnswer: Decodable {
@@ -49,7 +49,7 @@ struct StatusAnswer: Decodable {
 }
 
 func status(_ server: Server, token: String) async throws -> StatusAnswer {
-  let run = try await server.run(["status"], environment: ["CRASHCART_TOKEN=\(token)"])
+  let run = try await server.run(["status"], environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "status: \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -75,7 +75,7 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
     let deployed = try await status(server, token: agent).lines
     #expect(deployed.map(\.line) == ["setupGap"])
     #expect(deployed.first?.gaps == 1)
-    #expect(deployed.first?.detail.contains("crashcart brief --id setup-shop") == true)
+    #expect(deployed.first?.detail.contains("vigil brief --id setup-shop") == true)
   }
 }
 
@@ -84,7 +84,7 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
     let agent = try await createToken(server, "daily-agent")
     let ci = try await createToken(server, "release-step", scope: "ci")
     _ = try await createProject(server, "shop")
-    let byCI = try await server.run(["status"], environment: ["CRASHCART_TOKEN=\(ci)"])
+    let byCI = try await server.run(["status"], environment: ["VIGIL_TOKEN=\(ci)"])
     #expect(byCI.end == .exited(2))
     #expect(try errors(Data(byCI.stdout.utf8)).first?.code == "FORBIDDEN_ERROR")
     let argued = try await server.send(
@@ -109,10 +109,10 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
       let lines = try await status(server, token: agent).lines
       // shop last sent 27 hours ago, and its releases were never registered
       #expect(lines.map(\.line) == ["staleSignal", "setupGap"])
-      let run = try await server.run(["findings"], environment: ["CRASHCART_TOKEN=\(agent)"])
+      let run = try await server.run(["findings"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(run.end == .exited(0))
       let work = try JSONDecoder().decode(WorkAnswer.self, from: Data(run.stdout.utf8))
-      #expect(work.status == "2 status lines stand: crashcart status reads them.")
+      #expect(work.status == "2 status lines stand: vigil status reads them.")
       #expect(work.rows.map(\.id) == ["1", "setup-shop"])
       for line in lines {
         #expect(!run.stdout.contains(line.line), "\(line.line): \(run.stdout)")
@@ -122,9 +122,9 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
     try await withServer(in: folder, clockOffsetSeconds: 28 * hourSeconds) { server in
       let key = try #require(try await keyOf(server))
       try await launches(server, key: key, version: "2.0", count: 1)
-      let run = try await server.run(["findings"], environment: ["CRASHCART_TOKEN=\(agent)"])
+      let run = try await server.run(["findings"], environment: ["VIGIL_TOKEN=\(agent)"])
       let work = try JSONDecoder().decode(WorkAnswer.self, from: Data(run.stdout.utf8))
-      #expect(work.status == "1 status line stands: crashcart status reads it.")
+      #expect(work.status == "1 status line stands: vigil status reads it.")
     }
   }
 }

@@ -45,7 +45,7 @@ func facts(deployed: Bool, registered: Bool, ids: [DebugID], uploaded: [DebugID]
   #expect(step.contains("/api/v1/symbols?project=shop"))
   #expect(
     step.contains(
-      "crashcart-admin binary declare shop libvendor.so --reason <why it has no symbol file>"))
+      "vigil-admin binary declare shop libvendor.so --reason <why it has no symbol file>"))
   // an id no frame named a binary for has only the upload
   #expect(!found[1].step(project: "shop").contains("binary declare"))
   let mapping = Gap.noSymbolFile(

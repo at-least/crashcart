@@ -371,7 +371,7 @@ func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
       out += "\n  Step: \(gap.step(project: project))\n"
       if let reports = lacking.first(where: { $0.file == id })?.reports, !reports.isEmpty {
         out +=
-          "  Its newest kept errors that lacked it, which made no group; `crashcart event --id <id>` reads "
+          "  Its newest kept errors that lacked it, which made no group; `vigil event --id <id>` reads "
           + "each: \(reports.map { String($0.rawValue) }.joined(separator: ", "))\n"
       }
     }
@@ -405,7 +405,7 @@ func nextText(_ brief: Brief) -> String {
   case .open:
     return
       "Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run "
-      + "`crashcart fix --id \(id) --commit <its whole SHA>`. If no fix is needed, `crashcart dismiss --id \(id) "
+      + "`vigil fix --id \(id) --commit <its whole SHA>`. If no fix is needed, `vigil dismiss --id \(id) "
       + "--reason <why>`.\n"
   case .fixed(let commit, _, _):
     return
@@ -417,7 +417,7 @@ func nextText(_ brief: Brief) -> String {
     return "Nothing: the fix shipped and held. A recurrence opens a new finding.\n"
   case .dismissed:
     return
-      "Nothing, unless the dismissal was wrong: `crashcart reopen --id \(id) --reason <why>`.\n"
+      "Nothing, unless the dismissal was wrong: `vigil reopen --id \(id) --reason <why>`.\n"
   }
 }
 

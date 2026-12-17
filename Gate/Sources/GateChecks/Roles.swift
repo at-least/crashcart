@@ -3,7 +3,7 @@
 public enum Role {
   /// The targets that decide on values: no storage, no network, no clock.
   public static let decisionTargets: Set<String> = [
-    "CrashcartWire", "Domain", "Ingest", "Verify", "Findings", "Keep", "Setup", "Grouping", "Brief",
+    "VigilWire", "Domain", "Ingest", "Verify", "Findings", "Keep", "Setup", "Grouping", "Brief",
     "Budget", "Retrace", "DebugInfo", "SwiftDemangle", "CxxDemangle", "Tombstone", "Reports",
     "Symbolicate",
   ]
@@ -27,7 +27,7 @@ public enum Role {
     "https://github.com/apple/swift-crypto.git",
     "https://github.com/apple/swift-protobuf.git", "https://github.com/apple/swift-log.git",
   ]
-  /// The one package server/Package.swift takes by path: the Swift SDK's, for CrashcartWire and CrashcartWireServer.
+  /// The one package server/Package.swift takes by path: the Swift SDK's, for VigilWire and VigilWireServer.
   public static let serverPackageFolder = "/sdk/swift"
   /// The targets written in C, which no Swift setting holds.
   static let cTargets: Set<String> = ["CVersion"]
@@ -35,11 +35,11 @@ public enum Role {
   public static let http = "HTTP"
   public static let outbound = "Outbound"
   public static let acceptanceTests = "AcceptanceTests"
-  /// The one target that runs a program: the built crashcart binary and a test's commands, by posix_spawn.
-  public static let harness = "CrashcartHarness"
-  /// CrashcartSDK is an app's client of the same HTTP surface.
+  /// The one target that runs a program: the built vigil binary and a test's commands, by posix_spawn.
+  public static let harness = "VigilHarness"
+  /// VigilSDK is an app's client of the same HTTP surface.
   public static let acceptanceTestsMayTake: Set<String> = [
-    "CrashcartHarness", "CrashcartSDK", "CrashcartWire",
+    "VigilHarness", "VigilSDK", "VigilWire",
   ]
 }
 
@@ -57,7 +57,7 @@ public enum Library: Sendable {
       self = .nio
     } else if module == "AsyncHTTPClient" {
       self = .httpClient
-    } else if module == "CrashcartWireServer" {
+    } else if module == "VigilWireServer" {
       self = .apiServer
     } else {
       return nil
@@ -86,7 +86,7 @@ public enum Library: Sendable {
     case .httpServer: "Hummingbird and HTTPTypes"
     case .httpClient: "AsyncHTTPClient"
     case .nio: "NIO"
-    case .apiServer: "CrashcartWireServer, the API's oneRPCAnswer and handler protocols"
+    case .apiServer: "VigilWireServer, the API's oneRPCAnswer and handler protocols"
     }
   }
 

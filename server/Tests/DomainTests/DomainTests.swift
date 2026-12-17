@@ -1,7 +1,7 @@
-import CrashcartWire
 import Domain
 import Foundation
 import Testing
+import VigilWire
 
 func json(_ value: some Encodable) throws -> String {
   String(decoding: try OneRPCWire.encoder.encode(value), as: UTF8.self)

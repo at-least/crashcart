@@ -12,9 +12,9 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "crashcart-e2e"
+rootProject.name = "vigil-e2e"
 include ':app'
 // this checkout's SDK, as a module of the test app's own build: an app takes it at a tag
 // (sdk/android/build.gradle)
-include ':crashcart-sdk'
-project(':crashcart-sdk').projectDir = file('../../sdk/android')
+include ':vigil-sdk'
+project(':vigil-sdk').projectDir = file('../../sdk/android')

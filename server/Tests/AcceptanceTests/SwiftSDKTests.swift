@@ -1,11 +1,11 @@
-#if canImport(CrashcartSDK)
-  import CrashcartHarness
-  import CrashcartWire
+#if canImport(VigilSDK)
+  import VigilHarness
+  import VigilWire
   import Foundation
   import Synchronization
   import Testing
 
-  @testable import CrashcartSDK
+  @testable import VigilSDK
 
   /// `work` on a Dispatch thread, as the SDK's queue runs it: the SDK's sends block their thread until a Task answers,
   /// and that Task may need the thread an async test would block.
@@ -107,7 +107,7 @@
       device.recorder.log(.info, "a / slash and ü", site: site)
       try await device.sendAll()
       let run = try await server.run(
-        ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+        ["logs", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
       let rows = try answer(run.stdout).rows
       #expect(
         rows.compactMap(\.untrustedMessage).sorted() == [

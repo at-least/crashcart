@@ -13,7 +13,7 @@ let testdataScriptsPart = Part("testdata-scripts", on: .linux) { (steps) throws(
 
 /// The Swift server's part, on Linux (swift.org's toolchain) or macOS, past OneGate's standard:
 /// the checks of GateChecks (those of server/SPEC.md section 7 over the server's targets,
-/// the CrashcartWire and CrashcartWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
+/// the VigilWire and VigilWireServer it takes from sdk/swift, and server/Package.swift; those of the repository, section 8, over the files git lists), then the server
 /// package's build with its tests', its compiler warnings errors (server/Package.swift), and the planted await in
 /// Store.write refused. Its test steps: the server's tests, one step for each system, and ReaderFuzz; gate runs the checks' own tests, Gate's, before every run.
 let serverPart = Part("server") { (steps) throws(PartStopped) in
@@ -28,7 +28,7 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     try anAwaitInStoreWriteIsRefused(modules: "\(products)/Modules")
   }
 
-  // the server's tests read CrashcartWire and CrashcartWireServer, its end-to-end tests build an app of each SDK
+  // the server's tests read VigilWire and VigilWireServer, its end-to-end tests build an app of each SDK
   // (e2e/, the root Package.swift and sdk/), and one runs the queries of RUNBOOK.md
   let testsRead = ["server", "sdk", "e2e", "Package.swift", "RUNBOOK.md"]
   // One step for each system, which runs every test that system builds. Linux builds no test of the Swift SDK and its
@@ -41,7 +41,7 @@ let serverPart = Part("server") { (steps) throws(PartStopped) in
     // theIOSAppsReleaseStepAndLaunchReachTheServer runs its app in it
     try withSimulator("iPhone 17 Pro", iOS: .newest) { simulator in
       try nativeSwiftTestsPass(
-        package: "server", environment: ["CRASHCART_SIMULATOR": simulator.udid])
+        package: "server", environment: ["VIGIL_SIMULATOR": simulator.udid])
     }
   }
   try steps.step("fuzz", reads: ["server", "sdk/swift"]) {
@@ -73,8 +73,8 @@ private func runGateChecks() throws {
     try manifest.write(toFile: input, atomically: false, encoding: .utf8)
     let end = try Running(
       [
-        checks, "CrashcartWire=sdk/swift/Sources/CrashcartWire",
-        "CrashcartWireServer=sdk/swift/Sources/CrashcartWireServer",
+        checks, "VigilWire=sdk/swift/Sources/VigilWire",
+        "VigilWireServer=sdk/swift/Sources/VigilWireServer",
       ], input: input
     ).wait()
     guard end == .exited(0) else { throw Refused("RunGateChecks ended with \(end)") }
@@ -105,7 +105,7 @@ private func anAwaitInStoreWriteIsRefused(modules: String) throws {
 private func readerFuzz(_ program: String) throws {
   let seed = String(Int(Date().timeIntervalSince1970))
   let found = FileManager.default.temporaryDirectory.appending(
-    path: "crashcart-fuzz-\(seed)-\(UUID().uuidString)"
+    path: "vigil-fuzz-\(seed)-\(UUID().uuidString)"
   ).path
   try FileManager.default.createDirectory(atPath: found, withIntermediateDirectories: true)
   var words = [program, "5", seed, "server/testdata", found]

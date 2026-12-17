@@ -1,5 +1,5 @@
-// The API the SDKs send to: OneRPC reads this folder as syntax and writes CrashcartWire's API.generated.swift,
-// CrashcartWireServer's API.server.generated.swift and the Android SDK's Api.generated.kt from it (Gate's
+// The API the SDKs send to: OneRPC reads this folder as syntax and writes VigilWire's API.generated.swift,
+// VigilWireServer's API.server.generated.swift and the Android SDK's Api.generated.kt from it (Gate's
 // GenerateAPI). No target compiles it.
 // A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
 import Foundation
@@ -17,7 +17,7 @@ enum SendBatch: SignedIn {
     var reports: [Report]
   }
 
-  /// What tells crashcart's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
+  /// What tells vigil's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
   /// Caddy answers an empty one where no route matches.
   struct Output {
     /// The stored batch's.
@@ -96,14 +96,14 @@ enum LogSite {
   case jvm(JVMSite)
 }
 
-/// `#fileID`, `#function` and `#line` at the call of `Crashcart.log`, which a wrapper of the app's forwards.
+/// `#fileID`, `#function` and `#line` at the call of `Vigil.log`, which a wrapper of the app's forwards.
 struct SwiftSite {
   var fileID: String
   var function: String
   var line: Int
 }
 
-/// The stack of the call of `Crashcart.log`, innermost first, past the SDK's own frames: at most 8, so a wrapper of the
+/// The stack of the call of `Vigil.log`, innermost first, past the SDK's own frames: at most 8, so a wrapper of the
 /// app's and a caller R8 outlined or synthesized still leave the app's own frame in it. Under R8 the class and the
 /// method are obfuscated and the file is `r8-map-id-<id>`.
 struct JVMSite {

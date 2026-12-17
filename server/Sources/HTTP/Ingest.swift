@@ -1,5 +1,3 @@
-import CrashcartWire
-import CrashcartWireServer
 import Domain
 import Foundation
 import Hummingbird
@@ -7,6 +5,8 @@ import Ingest
 import Journal
 import NIOCore
 import Service
+import VigilWire
+import VigilWireServer
 
 /// One window per project: the rate limit `serve` owns.
 actor IngestLimiter {
@@ -51,7 +51,7 @@ extension Routes {
     return APIError(
       status: .badRequest, code: .invalid,
       detail:
-        "/v1/batches is no route crashcart takes: the batch is dropped. This build of the app holds a crashcart "
+        "/v1/batches is no route vigil takes: the batch is dropped. This build of the app holds a vigil "
         + "SDK before its current tag, which sends to \(sendBatchPath)"
     ).response
   }
@@ -67,7 +67,7 @@ extension Routes {
       throw APIError(
         status: .unauthorized, code: .notAuthorized,
         detail:
-          "the ingest key is no project's: crashcart key list <project> names a project's keys")
+          "the ingest key is no project's: vigil key list <project> names a project's keys")
     }
     let time = clock()
     switch await limiter.admit(project.id, at: time.rawValue / 1_000_000) {
@@ -190,7 +190,7 @@ extension APIError {
     case .timeOutOfRange(let parameter, let date):
       self = .parameter(
         .invalid, parameter,
-        "\(parameter) is \(date), past what crashcart counts in: a time is the milliseconds since the epoch"
+        "\(parameter) is \(date), past what vigil counts in: a time is the milliseconds since the epoch"
       )
     case .empty(let parameter):
       self = .parameter(

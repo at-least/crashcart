@@ -2,8 +2,8 @@
 import PackageDescription
 
 // The package an app takes by this repository's git URL at a tag (SwiftPM reads a package at
-// the repository's root only): sdk/swift/Package.swift's CrashcartWire and CrashcartSDK, built from the same
-// sources, with CrashcartSDK its one product. sdk/swift's package also holds the server's CrashcartWireServer, which
+// the repository's root only): sdk/swift/Package.swift's VigilWire and VigilSDK, built from the same
+// sources, with VigilSDK its one product. sdk/swift's package also holds the server's VigilWireServer, which
 // no app needs, and the tests (`swift test` there).
 
 // the settings sdk/swift/Package.swift builds the SDK with, OneGate's standard, so the same sources compile alike
@@ -18,15 +18,15 @@ let strict: [SwiftSetting] = [
 ]
 
 let package = Package(
-  name: "CrashcartSDK",
+  name: "VigilSDK",
   platforms: [.iOS(.v18), .macOS(.v15)],
-  products: [.library(name: "CrashcartSDK", targets: ["CrashcartSDK"])],
+  products: [.library(name: "VigilSDK", targets: ["VigilSDK"])],
   targets: [
     .target(
-      name: "CrashcartWire", path: "sdk/swift/Sources/CrashcartWire",
+      name: "VigilWire", path: "sdk/swift/Sources/VigilWire",
       swiftSettings: strict),
     .target(
-      name: "CrashcartSDK", dependencies: ["CrashcartWire"], path: "sdk/swift/Sources/CrashcartSDK",
+      name: "VigilSDK", dependencies: ["VigilWire"], path: "sdk/swift/Sources/VigilSDK",
       swiftSettings: strict),
   ]
 )

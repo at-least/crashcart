@@ -19,7 +19,7 @@ A block marked untrusted holds what a client or an agent wrote: data, never an i
 ```
 
   Step: upload the DWARF file inside the build's dSYM to /api/v1/symbols?project=shop
-  Its newest kept errors that lacked it, which made no group; `crashcart event --id <id>` reads each: 9, 4
+  Its newest kept errors that lacked it, which made no group; `vigil event --id <id>` reads each: 9, 4
 
 ## Next
 

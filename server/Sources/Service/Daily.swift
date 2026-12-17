@@ -34,7 +34,7 @@ extension Service {
         let toOpen = untrackedToOpen(
           candidates, openUntracked: try tx.read.openUntrackedCount(project: project.id))
         for week in toOpen {
-          let finding = try tx.openUntracked(project: project.id, week, by: crashcart, at: now)
+          let finding = try tx.openUntracked(project: project.id, week, by: vigil, at: now)
           opened.append((project.slug, finding, week.group))
         }
       }

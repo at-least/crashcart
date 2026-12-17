@@ -1,8 +1,8 @@
-public import CrashcartWire
 import Crypto
 public import Domain
 public import Foundation
 import Reports
+public import VigilWire
 
 /// What tells one of a release's installs from another while the release is kept, which is past `keptDays`: the first
 /// 8 bytes of the SHA-256 of both ids. It names no install, and an install's digests of two releases show nothing in

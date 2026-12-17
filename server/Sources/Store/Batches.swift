@@ -1,7 +1,7 @@
-import CrashcartWire
 public import Domain
 import Foundation
 import OneDB
+import VigilWire
 
 /// The JSON a stored enum's column holds, through the one encoder.
 func storedJSON(_ value: some Encodable) throws -> String {

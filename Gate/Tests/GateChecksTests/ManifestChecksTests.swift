@@ -34,7 +34,7 @@ func messages(_ targets: [Target]) -> [String] {
     Target(name: "StoreTests", type: .test, dependencies: [.product("OneDB")]),
     Target(
       name: "HTTP", type: .regular,
-      dependencies: [.product("Hummingbird"), .byName("NIOCore"), .product("CrashcartWireServer")]),
+      dependencies: [.product("Hummingbird"), .byName("NIOCore"), .product("VigilWireServer")]),
     Target(
       name: "Outbound", type: .regular,
       dependencies: [.product("AsyncHTTPClient"), .product("NIOHTTP1")]),
@@ -42,17 +42,17 @@ func messages(_ targets: [Target]) -> [String] {
   #expect(messages(owners) == [])
   let others = [
     Target(name: "ServiceTests", type: .test, dependencies: [.product("OneDB")]),
-    Target(name: "crashcart", type: .executable, dependencies: [.product("HummingbirdCore")]),
+    Target(name: "vigil", type: .executable, dependencies: [.product("HummingbirdCore")]),
     Target(name: "Worker", type: .regular, dependencies: [.product("AsyncHTTPClient")]),
     Target(name: "Service", type: .regular, dependencies: [.product("NIOCore")]),
     Target(name: "AcceptanceTests", type: .test, dependencies: [.product("AsyncHTTPClient")]),
-    Target(name: "Worker", type: .regular, dependencies: [.product("CrashcartWireServer")]),
+    Target(name: "Worker", type: .regular, dependencies: [.product("VigilWireServer")]),
   ]
   #expect(
     messages(others) == [
       "remove \"OneDB\" from ServiceTests's dependencies in Package.swift: only Store may import OneDB, so "
         + "call Store's functions",
-      "remove \"HummingbirdCore\" from crashcart's dependencies in Package.swift: only HTTP may import "
+      "remove \"HummingbirdCore\" from vigil's dependencies in Package.swift: only HTTP may import "
         + "Hummingbird and HTTPTypes, so call HTTP's functions",
       "remove \"AsyncHTTPClient\" from Worker's dependencies in Package.swift: only Outbound may import "
         + "AsyncHTTPClient, so call Outbound's functions",
@@ -61,9 +61,9 @@ func messages(_ targets: [Target]) -> [String] {
       "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: only Outbound "
         + "may import AsyncHTTPClient, so call Outbound's functions",
       "remove \"AsyncHTTPClient\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests takes only "
-        + "CrashcartHarness and CrashcartSDK and CrashcartWire, and goes in through HTTP and the CLI",
-      "remove \"CrashcartWireServer\" from Worker's dependencies in Package.swift: only HTTP may import "
-        + "CrashcartWireServer, the API's oneRPCAnswer and handler protocols, so call HTTP's functions",
+        + "VigilHarness and VigilSDK and VigilWire, and goes in through HTTP and the CLI",
+      "remove \"VigilWireServer\" from Worker's dependencies in Package.swift: only HTTP may import "
+        + "VigilWireServer, the API's oneRPCAnswer and handler protocols, so call HTTP's functions",
     ])
 }
 
@@ -138,41 +138,41 @@ func messages(_ targets: [Target]) -> [String] {
 
 @Test func theAcceptanceTestsTakeTheHarnessTheWireAndTheSDKAlone() {
   let allowed = [
-    Target(name: "CrashcartHarness", type: .regular, dependencies: [.product("CrashcartWire")]),
+    Target(name: "VigilHarness", type: .regular, dependencies: [.product("VigilWire")]),
     Target(
       name: "AcceptanceTests", type: .test,
       dependencies: [
-        .byName("CrashcartHarness"), .product("CrashcartWire"), .product("CrashcartSDK"),
+        .byName("VigilHarness"), .product("VigilWire"), .product("VigilSDK"),
       ]),
   ]
   #expect(messages(allowed) == [])
   let reaching = [
     Target(name: "Domain", type: .regular, dependencies: []),
-    Target(name: "CrashcartHarness", type: .regular, dependencies: [.byName("Domain")]),
+    Target(name: "VigilHarness", type: .regular, dependencies: [.byName("Domain")]),
     Target(
       name: "AcceptanceTests", type: .test,
-      dependencies: [.byName("CrashcartHarness"), .byName("Store")]),
+      dependencies: [.byName("VigilHarness"), .byName("Store")]),
   ]
   #expect(
     messages(reaching) == [
       "remove \"Store\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests takes only "
-        + "CrashcartHarness and CrashcartSDK and CrashcartWire, and goes in through HTTP and the CLI",
+        + "VigilHarness and VigilSDK and VigilWire, and goes in through HTTP and the CLI",
       "remove \"Store\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches Store "
         + "through AcceptanceTests → Store, and it reads back only through HTTP and the CLI",
-      "remove \"CrashcartHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
-        + "Domain through AcceptanceTests → CrashcartHarness → Domain, and it reads back only through HTTP and the "
+      "remove \"VigilHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
+        + "Domain through AcceptanceTests → VigilHarness → Domain, and it reads back only through HTTP and the "
         + "CLI",
     ])
   let storing = [
-    Target(name: "CrashcartHarness", type: .regular, dependencies: [.product("OneDB")]),
-    Target(name: "AcceptanceTests", type: .test, dependencies: [.byName("CrashcartHarness")]),
+    Target(name: "VigilHarness", type: .regular, dependencies: [.product("OneDB")]),
+    Target(name: "AcceptanceTests", type: .test, dependencies: [.byName("VigilHarness")]),
   ]
   #expect(
     messages(storing) == [
-      "remove \"OneDB\" from CrashcartHarness's dependencies in Package.swift: only Store may import OneDB, "
+      "remove \"OneDB\" from VigilHarness's dependencies in Package.swift: only Store may import OneDB, "
         + "so call Store's functions",
-      "remove \"CrashcartHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
-        + "OneDB through AcceptanceTests → CrashcartHarness → OneDB, and it reads back only through HTTP and the CLI",
+      "remove \"VigilHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
+        + "OneDB through AcceptanceTests → VigilHarness → OneDB, and it reads back only through HTTP and the CLI",
     ])
 }
 

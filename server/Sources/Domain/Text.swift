@@ -55,7 +55,7 @@ public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> S
   if !unread.isEmpty {
     sentences.append(
       "\(deploys(unread.map(\.deploy))) held the commit, but \(unread.count == 1 ? "its window" : "their windows") "
-        + "held unsymbolicated errors, any of which may be the error it fixed: crashcart brief --id "
+        + "held unsymbolicated errors, any of which may be the error it fixed: vigil brief --id "
         + "setup-\(project) names the missing symbol files.")
   }
   let few = unsettled.compactMap { one -> (DeployID, Int)? in

@@ -1,5 +1,5 @@
 // swift-tools-version: 6.2
-// The crashcart server, built from server/SPEC.md. Its own package: the root Package.swift is the SDK an app takes by
+// The vigil server, built from server/SPEC.md. Its own package: the root Package.swift is the SDK an app takes by
 // git URL.
 import PackageDescription
 
@@ -17,12 +17,12 @@ let strict: [SwiftSetting] = [
 let optimized: [SwiftSetting] = [.unsafeFlags(["-O"])]
 
 let package = Package(
-  name: "crashcart-server",
+  name: "vigil-server",
   platforms: [.macOS(.v26)],
   dependencies: [
     // zstd's own package, built from its C source on every platform, so no system libzstd is needed
     .package(url: "https://github.com/facebook/zstd.git", exact: "1.5.7"),
-    // CrashcartWire, the batch's types, compiled by the Swift SDK and the server alike, and CrashcartWireServer, the
+    // VigilWire, the batch's types, compiled by the Swift SDK and the server alike, and VigilWireServer, the
     // API's handler side, which HTTP alone takes
     .package(path: "../sdk/swift"),
     // the owner's SQLite package, which carries SQLite itself; only Store and its tests import it
@@ -53,17 +53,17 @@ let package = Package(
       name: "CVersion",
       cSettings: [
         .define(
-          "CRASHCART_VERSION", to: "\"\(Context.environment["CRASHCART_VERSION"] ?? "dev")\"")
+          "VIGIL_VERSION", to: "\"\(Context.environment["VIGIL_VERSION"] ?? "dev")\"")
       ]),
     .target(name: "Domain", swiftSettings: strict),
     .testTarget(
       name: "DomainTests",
-      dependencies: ["Domain", .product(name: "CrashcartWire", package: "swift")],
+      dependencies: ["Domain", .product(name: "VigilWire", package: "swift")],
       swiftSettings: strict),
     .target(
       name: "Store",
       dependencies: [
-        "Domain", .product(name: "CrashcartWire", package: "swift"),
+        "Domain", .product(name: "VigilWire", package: "swift"),
         .product(name: "OneDB", package: "OneDB"),
       ],
       swiftSettings: strict),
@@ -84,7 +84,7 @@ let package = Package(
     .target(
       name: "Ingest",
       dependencies: [
-        "Domain", "Reports", .product(name: "CrashcartWire", package: "swift"),
+        "Domain", "Reports", .product(name: "VigilWire", package: "swift"),
         .product(name: "Crypto", package: "swift-crypto"),
       ],
       swiftSettings: strict),
@@ -93,7 +93,7 @@ let package = Package(
       dependencies: [
         "Ingest", "Domain", "Reports", "Tombstone",
         .product(name: "SwiftProtobuf", package: "swift-protobuf"),
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
     .target(
@@ -103,7 +103,7 @@ let package = Package(
         "Verify",
         "Findings",
         "Setup", "Brief", "Domain",
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
         .product(name: "Crypto", package: "swift-crypto"),
       ],
       swiftSettings: strict),
@@ -111,7 +111,7 @@ let package = Package(
     .target(
       name: "Journal",
       dependencies: [
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
         .product(name: "Logging", package: "swift-log"),
       ],
       swiftSettings: strict),
@@ -122,32 +122,32 @@ let package = Package(
         "Findings",
         "CZlib",
         .product(name: "Logging", package: "swift-log"),
-        .product(name: "CrashcartWire", package: "swift"),
-        .product(name: "CrashcartWireServer", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
+        .product(name: "VigilWireServer", package: "swift"),
         .product(name: "HTTPTypes", package: "swift-http-types"),
         .product(name: "Hummingbird", package: "hummingbird"),
         .product(name: "NIOCore", package: "swift-nio"),
       ],
       swiftSettings: strict),
     .executableTarget(
-      name: "crashcart",
+      name: "vigil",
       dependencies: [
         "HTTP", "Service", "Store", "Blobs", "Domain", "Tools", "Outbound", "Journal", "CVersion",
         "Verify",
         .product(name: "Logging", package: "swift-log"),
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
         "Symbolicate", "Findings",
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
       ],
       swiftSettings: strict),
-    .target(name: "CrashcartHarness", dependencies: ["Outbound", "CZlib"], swiftSettings: strict),
-    .testTarget(name: "HarnessTests", dependencies: ["CrashcartHarness"], swiftSettings: strict),
+    .target(name: "VigilHarness", dependencies: ["Outbound", "CZlib"], swiftSettings: strict),
+    .testTarget(name: "HarnessTests", dependencies: ["VigilHarness"], swiftSettings: strict),
     .testTarget(
       name: "AcceptanceTests",
       dependencies: [
-        "CrashcartHarness", .product(name: "CrashcartWire", package: "swift"),
+        "VigilHarness", .product(name: "VigilWire", package: "swift"),
         // the Swift SDK's own queue and sender against a server; it is Apple's alone (MetricKit, os)
-        .product(name: "CrashcartSDK", package: "swift", condition: .when(platforms: [.macOS])),
+        .product(name: "VigilSDK", package: "swift", condition: .when(platforms: [.macOS])),
       ],
       swiftSettings: strict),
     // what a reader may spend on an input from outside, which every reader entry takes
@@ -174,7 +174,7 @@ let package = Package(
       name: "SymbolicateTests",
       dependencies: [
         "Symbolicate", "Retrace", "Reports", "Domain", "Budget", "CraftedInputs",
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
     // inputs crafted to cost a reader more than their size, which the readers' tests and ReaderFuzz read
@@ -185,7 +185,7 @@ let package = Package(
       name: "ReaderFuzz",
       dependencies: [
         "Budget", "CraftedInputs", "DebugInfo", "Domain", "Reports", "Retrace", "Symbolicate",
-        "Tombstone", .product(name: "CrashcartWire", package: "swift"),
+        "Tombstone", .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
     .target(
@@ -208,7 +208,7 @@ let package = Package(
     .testTarget(
       name: "ReportsTests",
       dependencies: [
-        "Reports", "Domain", "Budget", .product(name: "CrashcartWire", package: "swift"),
+        "Reports", "Domain", "Budget", .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
     .target(
@@ -222,7 +222,7 @@ let package = Package(
       name: "JournalTests",
       dependencies: [
         "Journal", .product(name: "Logging", package: "swift-log"),
-        .product(name: "CrashcartWire", package: "swift"),
+        .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
     .target(name: "Findings", dependencies: ["Domain"], swiftSettings: strict),

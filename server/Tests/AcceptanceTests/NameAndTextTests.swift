@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 @Test func aVerbsTextPastItsLimitIsRefusedInWordsByTheCLIAndMCP() async throws {
   try await withFolder { folder in

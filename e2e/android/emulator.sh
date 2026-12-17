@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Starts (or reuses) crashcart's emulator and prints its adb serial on stdout.
+# Starts (or reuses) vigil's emulator and prints its adb serial on stdout.
 # Progress goes to stderr. Android is built and tested on Linux: a headless
 # google_apis image of the host's own architecture, under KVM.
 #
-# The port is crashcart's own, so another project's emulator on the machine is
+# The port is vigil's own, so another project's emulator on the machine is
 # not taken for it; adb lists it as
 # emulator-5580. Not `adb connect host:port`: AGP's connectedAndroidTest
 # mishandles a network serial. -read-only: an unclean stop otherwise leaves
@@ -15,7 +15,7 @@ sdk="${ANDROID_HOME:-$HOME/Android/sdk}"
 adb="$sdk/platform-tools/adb"
 port=5580
 serial="emulator-$port"
-avd=crashcart-api34
+avd=vigil-api34
 machine=$(uname -m)
 case "$machine" in
   x86_64) abi=x86_64 ;;
@@ -58,7 +58,7 @@ booted() {
   [[ "$completed" == 1 ]]
 }
 if ! booted; then
-  log="${TMPDIR:-/tmp}/crashcart-emulator.log"
+  log="${TMPDIR:-/tmp}/vigil-emulator.log"
   echo "starting $avd as $serial (log: $log)" >&2
   nohup "$sdk/emulator/emulator" -avd "$avd" -read-only -port "$port" -no-window -no-audio \
     -no-boot-anim -no-snapshot -memory 3072 -cores 4 >"$log" 2>&1 &

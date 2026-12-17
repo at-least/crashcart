@@ -2,18 +2,18 @@ import Foundation
 import OneGate
 import ReleaseCheck
 
-/// Runs bin/crashcart-linux-amd64, the binary the box will run (scripts/release-build.sh makes it), before it is copied
+/// Runs bin/vigil-linux-amd64, the binary the box will run (scripts/release-build.sh makes it), before it is copied
 /// there, on Debian 13, the box's release. It refuses a binary that loads a library of a package outside the run section
 /// of debian/packages.txt (what the box installs, RUNBOOK.md Install step 1), needs a glibc symbol newer than Debian
 /// 13's, or says another version than scripts/release-version.sh; then makes its database with `init` on an empty directory and starts it there as the
-/// unit does (umask 027, the settings of crashcart.env), creates a project, sends RUNBOOK.md's deploy-check batch and
+/// unit does (umask 027, the settings of vigil.env), creates a project, sends RUNBOOK.md's deploy-check batch and
 /// one to /v1/batches, reads /health, asks the status tool through the binary's own CLI, and stops it with SIGTERM.
 /// curl sends every other request: the CLI's is the one that runs the release build's HTTP client before the box, and
 /// the journal holds no error line. With `inDebian` the binary runs alone in a bare
 /// debian:trixie container holding only the run section's packages, as an account without rights; that needs Docker and
 /// Debian's mirror.
 func releaseSmoke(inDebian: Bool) throws {
-  let binary = URL(fileURLWithPath: "bin/crashcart-linux-amd64").path
+  let binary = URL(fileURLWithPath: "bin/vigil-linux-amd64").path
   let version = try answer(["scripts/release-version.sh"])
   let release = try String(contentsOfFile: "/etc/os-release", encoding: .utf8)
   guard release.contains("VERSION_ID=\"13\"\n"), release.contains("\nID=debian\n") else {
@@ -74,15 +74,15 @@ private struct Box {
   }
 
   init(container binary: String, packages: [String]) throws {
-    let name = "crashcart-release-smoke-\(getpid())"
-    program = "/crashcart"
+    let name = "vigil-release-smoke-\(getpid())"
+    program = "/vigil"
     data = "/data"
     listen = "0.0.0.0:9003"
     shell = ["docker", "exec", "-u", "65534:65534", name, "sh", "-c"]
     container = name
     _ = try answer([
       "docker", "run", "-d", "--rm", "--name", name, "-p", "127.0.0.1::9003", "-v",
-      "\(binary):/crashcart:ro", "debian:trixie", "sleep", "600",
+      "\(binary):/vigil:ro", "debian:trixie", "sleep", "600",
     ])
     do {
       let made = try attempt([
@@ -143,10 +143,10 @@ private struct Journal {
 
 private func smoke(_ box: Box, version: String, journal: Journal, errors: String) throws {
   let settings =
-    "DATABASE_PATH=\(box.data)/crashcart.db PUBLIC_URL=https://crashcart.example LISTEN_ADDR=\(box.listen)"
+    "DATABASE_PATH=\(box.data)/vigil.db PUBLIC_URL=https://vigil.example LISTEN_ADDR=\(box.listen)"
   let said = try answer(box.words("\(box.program) version"))
-  guard said == "crashcart \(version)" else {
-    throw Refused("`crashcart version` says '\(said)', not 'crashcart \(version)'")
+  guard said == "vigil \(version)" else {
+    throw Refused("`vigil version` says '\(said)', not 'vigil \(version)'")
   }
   let made = try attempt(box.words("\(settings) \(box.program) init"))
   guard made.end == .exited(0) else {
@@ -198,7 +198,7 @@ private func askEverything(
     throw Refused("serve: listening says version \(listening.version ?? "none"), not \(version)")
   }
   let url = "http://127.0.0.1:\(try box.port(port))"
-  let mode = try answer(box.words("stat -c %a \(box.data)/crashcart.db"))
+  let mode = try answer(box.words("stat -c %a \(box.data)/vigil.db"))
   guard mode == "640" else { throw Refused("the database is mode \(mode), not 640") }
 
   let created = try answer(box.words("\(settings) \(box.program) project create android"))
@@ -220,10 +220,10 @@ private func askEverything(
   // the server's own port, as the box's shell reaches it
   let asked = try attempt(
     box.words(
-      "CRASHCART_URL=http://127.0.0.1:\(port) CRASHCART_TOKEN=\(secret) \(box.program) status"))
+      "VIGIL_URL=http://127.0.0.1:\(port) VIGIL_TOKEN=\(secret) \(box.program) status"))
   guard asked.end == .exited(0), asked.text.contains(#""lines":"#) else {
     throw Refused(
-      "crashcart status, the binary's own HTTP client, answered \(asked.end): \(asked.text)")
+      "vigil status, the binary's own HTTP client, answered \(asked.end): \(asked.text)")
   }
   let stored = try journal.line(upTo: 5) { $0.msg == "ingest: stored" && $0.reports == 1 }
   guard stored != nil else {

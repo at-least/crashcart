@@ -103,7 +103,7 @@ func groupBrief(
     ],
     log: [
       LoggedEntry(
-        at: time(60), author: "crashcart",
+        at: time(60), author: "vigil",
         entry: .opened(
           evidence(.init(subject: .group(id: group, rule: rule), before: 0, after: 12, expected: 0))
         ))

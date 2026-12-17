@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 /// DATABASE_FAILS_WHILE's file in a test's folder, and the setting that names it.
 private func lever(in folder: URL) -> (file: URL, setting: String) {
@@ -195,7 +195,7 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
       let agent = try await createToken(server, "daily-agent")
       try Data("crowded".utf8).write(to: lever.file)
       let busy = try await server.run(
-        ["groups", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["groups", "--project", "shop"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(busy.end == .exited(1))
       let refusal = try #require(try errors(Data(busy.stdout.utf8)).first, "\(busy.stdout)")
       #expect(refusal.status == "503")
@@ -215,7 +215,7 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
       let agent = try await createToken(server, "daily-agent")
       try Data("late".utf8).write(to: lever.file)
       let late = try await server.run(
-        ["groups", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["groups", "--project", "shop"], environment: ["VIGIL_TOKEN=\(agent)"])
       // the server's, not the call's: asking again unchanged takes as long
       #expect(late.end == .exited(1))
       let refusal = try #require(try errors(Data(late.stdout.utf8)).first, "\(late.stdout)")
@@ -234,7 +234,7 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
       #expect(try await server.send(.get, "/health").status == 200)
       try FileManager.default.removeItem(at: lever.file)
       let asked = try await server.run(
-        ["groups", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["groups", "--project", "shop"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(asked.end == .exited(0), "\(asked.stdout)")
     }
   }

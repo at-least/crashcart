@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 let hourSeconds: Int64 = 3_600
 
@@ -54,7 +54,7 @@ func deploys(_ server: Server, token: String, _ project: String = "shop") async 
   -> [DeploysAnswer.Row]
 {
   let run = try await server.run(
-    ["deploys", "--project", project, "--from_ms", "0"], environment: ["CRASHCART_TOKEN=\(token)"])
+    ["deploys", "--project", project, "--from_ms", "0"], environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "deploys: \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -197,7 +197,7 @@ private func lastBatchAt(_ server: Server, token: String) async throws -> Int64?
     }
     var rows: [Row]
   }
-  let run = try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(token)"])
+  let run = try await server.run(["projects"], environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "projects: \(run.end) \(run.stdout) \(run.stderr)")
   }

@@ -1,41 +1,41 @@
-# crashcart server: the specification
+# vigil server: the specification
 
 For agents. This is the design the server in server/ is built from. Once a part is built, its code is the spec
-for what code can say (a constant's value, a route, a column); this file keeps what code cannot: what crashcart is
+for what code can say (a constant's value, a route, a column); this file keeps what code cannot: what vigil is
 for, what the outside fixes, the concepts and their names, why each rule and threshold is what it is, and what makes
 each known mistake impossible. Section 10 says which stages are built: where this file and the code of a built stage
 disagree, one of them is a bug, and the change that settles it corrects both; what a stage not built yet changes is
-this file's until that stage is built. "The Go server" in it is the first crashcart, which this one replaces; its code
+this file's until that stage is built. "The Go server" in it is the first vigil, which this one replaces; its code
 is not in this repository.
 
-## 1. What crashcart is for
+## 1. What vigil is for
 
-crashcart tells a coding agent what a project's apps and servers did in production, so that it can find what broke,
+vigil tells a coding agent what a project's apps and servers did in production, so that it can find what broke,
 fix it, learn whether the fix held, and see where to improve next. Its reader is an agent alone: the owner opens a
-Claude Code session and its agent pulls from crashcart through one tool table (MCP or the CLI). crashcart pushes
+Claude Code session and its agent pulls from vigil through one tool table (MCP or the CLI). vigil pushes
 nothing, runs no agent, serves no page and tells no person anything by itself.
 
 A project is one codebase: its iOS and Android apps and its servers are its **services**, and every instance of each
-(an install of an app, a process of a server, however many machines a cluster runs) reports to the one crashcart.
-Apps send through crashcart's own SDKs: their platform's crash, hang and exit reports, their log lines, an error they
+(an install of an app, a process of a server, however many machines a cluster runs) reports to the one vigil.
+Apps send through vigil's own SDKs: their platform's crash, hang and exit reports, their log lines, an error they
 log with where it was logged, and **operations**, a named piece of work (a purchase, a sign-in, a sync) with its
-outcome and duration. Servers send through crashcart's server SDK, on the same wire: their log lines, and each
+outcome and duration. Servers send through vigil's server SDK, on the same wire: their log lines, and each
 span their framework or libraries make is an operation too. An app's request carries a W3C `traceparent`, so a failure the app saw and the server's lines of that
 request are one trace.
 
 The aim is enough to judge, never every record. Normal traffic is sampled at its source, by install for an app and by
-trace for a server, at a rate crashcart sets; a **problem** (a crash, a hang, a kill the user saw, a log line at or
+trace for a server, at a rate vigil sets; a **problem** (a crash, a hang, a kill the user saw, a log line at or
 above the threshold, a failed operation, an operation past its time budget) is always sent, with the lines that led
 to it. Each record carries its sampling weight, so counts and rates are estimated from what came, and one SQLite file
 on one machine holds a cluster's traffic: what is written grows with the rate, and what is kept with problems and days.
 
 CI and a server's deploy step register each release with its commits, and an app's release step uploads its symbol
-files. A release becomes a **deploy** once it runs in production, and crashcart then compares it with the releases
+files. A release becomes a **deploy** once it runs in production, and vigil then compares it with the releases
 before. Whatever got worse becomes a **finding**: a new or returning crash or error, a higher crash rate or error
 rate, an operation that fails more, takes longer or is used less. A problem that no finding names yet, an older one
 included, becomes a finding too, a few at a time, by the daily pass (`untracked`): an existing crash is an agent's work
 as much as a new one. The agent takes open findings, reads each one's brief, fixes the code and names the fix commit.
-crashcart closes a finding only on evidence: a deploy that holds the fix commit, followed by a window in which the
+vigil closes a finding only on evidence: a deploy that holds the fix commit, followed by a window in which the
 problem did not come back. What only the server knows (reports stuck, a service gone silent, a fix no deploy settled,
 a release step's gaps) heads the agent's first answer, `status`.
 
@@ -61,7 +61,7 @@ None of these can be redesigned; the design takes them as they are.
   says which binary a frame is in, not whose it is. MetricKit cuts a deep crashed thread to its 7 innermost and 20
   outermost frames with no marker (seen on iOS 26.5.2), so a stack overflow arrives as 27 frames whose fault address lies
   in the thread's stack guard; an optimized unbounded recursion may arrive as a `cpuExceptionDiagnostic` instead, which
-  crashcart does not read. TestFlight and the App Store run the same binary.
+  vigil does not read. TestFlight and the App Store run the same binary.
 - **Symbol files and the tools' answers**: R8's `mapping.txt` with its `# pg_map_id` header (ProGuard's mapping has no
   id); a dSYM's DWARF file found by LC_UUID; an unstripped ELF library found by its GNU build id. A name is right when
   R8's retrace, the NDK's llvm-symbolizer, c++filt, atos or swift-demangle gives it; their answers are recorded in the
@@ -82,7 +82,7 @@ None of these can be redesigned; the design takes them as they are.
   meets them.
 - **Stores**: nobody knows the moment a store releases a build, and a rollout can be staged or halted.
 - **The box**: one Debian 13 machine, systemd with a watchdog, Caddy in front for TLS, one disk under
-  /var/lib/crashcart. Old app builds stay on phones for months.
+  /var/lib/vigil. Old app builds stay on phones for months.
 
 ## 3. Concepts and names
 
@@ -97,7 +97,7 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | instance | one running copy of a service: an app's **install** (one copy on one device, a random UUID the SDK keeps; never an account) or a server's process (a random UUID its SDK makes at the process's start) |
 | session | one start of an instance: an app's launch with the SDK started in it, a server's process start |
 | line | one log line an instance wrote: time, severity, message, attributes, and the trace and span it was written in |
-| operation | one named piece of work with its outcome (`ok` or `failed`, with a reason), its duration and attributes, in a trace: an app's `Crashcart.operation` and a server's span are both one; a **root** operation is one that began in its own process: every operation of an app, and a server's span with no parent or a remote one (its parent in another process, as its context says), which the server SDK marks `root` on the wire; a server's span is a root whether or not an app's operation is its parent |
+| operation | one named piece of work with its outcome (`ok` or `failed`, with a reason), its duration and attributes, in a trace: an app's `Vigil.operation` and a server's span are both one; a **root** operation is one that began in its own process: every operation of an app, and a server's span with no parent or a remote one (its parent in another process, as its context says), which the server SDK marks `root` on the wire; a server's span is a root whether or not an app's operation is its parent |
 | trace | the operations and lines of one trace id, across an app and the servers its requests reached |
 | report | one platform report (an Android exit record or a MetricKit diagnostic, stored as the platform wrote it), or a logged error |
 | logged error | a line at or above its service's threshold (`error` unless set), sent as a report of its own with its **site**, where it was logged: Swift's `#fileID`, `#function` and `#line`, the JVM's stack past the SDK, or a server's logger call's `file`, `function` and `line`; its **event** is an app's launch that logged it (sent once a launch with its count) or a server's one occurrence (5.4) |
@@ -157,7 +157,7 @@ other value of ours by its Codable JSON (`SQLiteRow.json`; written through `OneR
 hazard 7's test tells it from text). Times are `Timestamp`, Int64 microseconds, so a nanosecond `Date` never meets a
 microsecond column. The schema is version 1, its statements in Schema.swift run in one write with
 `PRAGMA user_version = 1`, by `init` alone; every other command refuses a file of another version, 0 being a file
-crashcart did not make. No database is in use before
+vigil did not make. No database is in use before
 the switch, so version 1 is edited in place until then. Every command closes the database before it ends
 (`Store.close`), which leaves every write in the file itself and no `-wal` beside it.
 
@@ -245,7 +245,7 @@ and operations are rows. A row names its body by `blob_key`. A body is written t
 key, so a crash never leaves a short body that reads as whole; a write that fails deletes its temporary file (a full
 disk would stay full of a 500 MiB upload that never got its name), and `serve` deletes at its start those a kill left
 under `symbols/` (`serve: interrupted uploads deleted`), where nothing else deletes; a dated body's goes with its
-day. What crashcart creates is its user's and group's to read and no one else's: every command sets its umask to 027
+day. What vigil creates is its user's and group's to read and no one else's: every command sets its umask to 027
 at the entry (the admin commands run outside the unit and its `UMask=`) and sets the database, its `-wal` and `-shm`
 to 0640 when it opens them, so a file made readable by all is private from the next command on. The database holds
 the ingest keys, the tokens' hashes and users' lines. A dated body's key is `<dir>/<project>/YYYY/MM/DD/HH/…`, so the
@@ -255,9 +255,9 @@ sweep deletes a day as one directory, which also takes a body nothing names.
 
 ### 5.1 The apps' SDKs and their API
 
-The SDK's surface is the same on both platforms: `Crashcart.start(url, key)` (Android also takes `context`), first
-thing at launch; `Crashcart.log(severity, message, attributes)` with four severities: info, warn, error, fatal; and
-`Crashcart.operation(name, attributes)`, which begins an operation and answers it: its `traceparent`, the header the
+The SDK's surface is the same on both platforms: `Vigil.start(url, key)` (Android also takes `context`), first
+thing at launch; `Vigil.log(severity, message, attributes)` with four severities: info, warn, error, fatal; and
+`Vigil.operation(name, attributes)`, which begins an operation and answers it: its `traceparent`, the header the
 app puts on each request the operation makes, so the server's side of it is the same trace, and its `end(outcome)`,
 `ok` or `failed(reason)`, which records it with its duration. A line logged while an operation runs carries its trace
 and span. An operation the launch never ended is recorded at the launch's next start as `failed("not ended")`, as a
@@ -274,13 +274,13 @@ reported once per failure streak. What the device does never fails the app; one 
 does, at its first run: a second `start` ends the app (Android throws IllegalStateException, iOS traps), since a second
 recorder on the queue would seal the first's lines and count a second session. Only a disk that cannot be written stops recording: an `install_id` file that cannot
 be read as a lowercase UUID (empty, cut, a directory in its place) is replaced by a new id on both platforms, said in
-a `warn` line, `crashcart.install status=unreadable_id action=new_install`, since the server refuses a launch that
+a `warn` line, `vigil.install status=unreadable_id action=new_install`, since the server refuses a launch that
 names none and stopping would stop every later launch. One process records, the app's own: an Android app's other
 processes and an iOS app extension record nothing (below).
 
 **What an install sends.** An install is sampled when the first 8 bytes of the SHA-256 of its install id, read as a
 fraction, are under its service's rate; the trace ids it makes carry that as their sampled flag, and its rate in
-crashcart's `tracestate` entry with its service (`crashcart=s:<service>;r:<rate>`), so a server follows it (5.4). A sampled install sends everything: its launch (a session), its lines, its operations and its problems. Any other
+vigil's `tracestate` entry with its service (`vigil=s:<service>;r:<rate>`), so a server follows it (5.4). A sampled install sends everything: its launch (a session), its lines, its operations and its problems. Any other
 install sends its problems alone: a platform report, a logged error, a failed operation and one past its time
 budget, each with the last `contextLines` lines the device kept before it (a ring of the launch's lines and the
 launch's before, which the SDK keeps on disk whether or not it sends them), and those lines count nothing (`weight`
@@ -288,26 +288,26 @@ launch's before, which the SDK keeps on disk whether or not it sends them), and 
 operation's failure once a launch by an install not sampled (a sampled one sends every operation), the first with how
 many times it came in the launch: an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
-install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from crashcart in every answer (`settings`: the rate, the threshold, each operation's
+install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
 time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app) or
 was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
-so every install, sampled or not, tells crashcart once of each release it runs; an install that has no settings yet
-sends its problems alone, so a large app taking the SDK cannot flood crashcart before it has answered once.
+so every install, sampled or not, tells vigil once of each release it runs; an install that has no settings yet
+sends its problems alone, so a large app taking the SDK cannot flood vigil before it has answered once.
 
 Every batch goes to `POST /v1/SendRecords`, and the settings come from `POST /v1/GetSettings`, both with the project's `app`
 ingest key as `Authorization: Bearer`, answered 200 and the batch's `batchID` with the settings, or a status and the error
 shape, where 400 alone tells the SDK to drop the batch. Android sends gzipped (`java.util.zip`); iOS sends plain, as
 Foundation has deflate and not the gzip frame. A batch is sealed on the device as the JSON it sends, and the
 SDK deletes its oldest batches past the cap, so no batch is too large for ever: the Swift SDK before each send, the
-Android SDK while crashcart cannot take them (a send failed, or waits out its backoff), so a launch's large exit
+Android SDK while vigil cannot take them (a send failed, or waits out its backoff), so a launch's large exit
 records all go when it can. The SDKs' cap and
-ingest's body limit are one number (`batchLimitBytes` in CrashcartWire), on the body as sent and as inflated; a
+ingest's body limit are one number (`batchLimitBytes` in VigilWire), on the body as sent and as inflated; a
 body past it is answered 400, since it will never fit, and the SDK drops it. The Swift SDK seals lines at 500 a batch, or sooner
 before they pass half the limit, so long lines make more batches instead of one past it; a batch that would still pass
 it (one line or one MetricKit payload past the limit) is never written, and a `warn` line of its own says what went.
 A trim on either platform deletes log batches before starts and crash reports, oldest first within each, and says
 what it deleted in one `warn` line of the same words on both, so one query reads both platforms' trims:
-`crashcart.queue status=full dropped_lines=N dropped_payloads=M dropped_starts=K`, a payload being a MetricKit
+`vigil.queue status=full dropped_lines=N dropped_payloads=M dropped_starts=K`, a payload being a MetricKit
 payload on iOS, an exit record on Android, and a logged error or a problem operation on both. A `warn` line also says the lines a previous launch left unreadable (a
 last line cut by a kill, a launch file it cannot decode). An iOS executable linked without an LC_UUID ends the app at `start`, as an Info.plist without
 a version or a build does: no dSYM could be found for its frames.
@@ -315,9 +315,9 @@ a version or a build does: no dSYM could be found for its frames.
 - **One source.** The API is a OneRPC schema under sdk/swift/Schema/v1, plain Swift no target compiles:
   `SendRecords`' and `GetSettings`' inputs and outputs, the types their fields hold, and the error shape
   (`ErrorBody`). Gate's GenerateAPI writes from it, with OneRPC at an exact tag and sdk/swift the root its paths
-  follow from, `API.generated.swift` in CrashcartWire (the types and the client the Swift SDK calls; a target of
+  follow from, `API.generated.swift` in VigilWire (the types and the client the Swift SDK calls; a target of
   sdk/swift/Package.swift and of the root Package.swift, so the SDK still takes nothing from outside, and the server
-  takes sdk/swift by path for it), the server's `API.server.generated.swift` in CrashcartWireServer (`oneRPCAnswer` and
+  takes sdk/swift by path for it), the server's `API.server.generated.swift` in VigilWireServer (`oneRPCAnswer` and
   the handler protocols, so a method the server does not handle does not compile; a target of sdk/swift/Package.swift
   alone, which HTTP alone takes, as no app needs it), and the Android SDK's `Api.generated.kt` (kotlinx.serialization
   types and the client, each `internal`, so an app that takes the SDK can name none of them). GenerateAPITests, in the
@@ -343,7 +343,7 @@ a version or a build does: no dSYM could be found for its frames.
   Int64 in an integer field, whose place Foundation's decoder does not give, has no field to name, and its answer no
   `source`.
 - **The answer** to a stored batch, now or before, is 200 with its `batchID` and the settings. An SDK takes nothing
-  else for stored: a 200 without the `batchID` is the answer of something in front of crashcart (Caddy gives an empty
+  else for stored: a 200 without the `batchID` is the answer of something in front of vigil (Caddy gives an empty
   one where no route matches), which stored nothing, and the batch waits as after a 5xx. Deleting it would lose every
   report while one line of the Caddyfile is wrong.
 - **A sampled launch is a session.** A sampled install's SDK seals a batch at `start` with `launchStart` true, whatever
@@ -362,7 +362,7 @@ a version or a build does: no dSYM could be found for its frames.
   its own; the line itself is a line as any other. Swift's `log` takes `#fileID`, `#function` and `#line` as default
   arguments, which a logger of the app's own forwards (DESIGN.md); Kotlin's takes `Throwable().stackTrace` at the
   threshold and above alone, past the frames of the SDK's class by its name at run time (R8 may rename it), so a
-  logger of the app's own is a frame of the site. The SDK's own lines (the crash handler's `fatal`, the `crashcart.*`
+  logger of the app's own is a frame of the site. The SDK's own lines (the crash handler's `fatal`, the `vigil.*`
   lines) send none.
 - **An operation** is `name`, `traceID`, `spanID`, `parentSpanID?`, `start`, `durationMs`, `outcome`, `reason?`,
   `attributes` and `count`; an app's operation is a root, as no request reaches an app. Its name is the app's own
@@ -387,7 +387,7 @@ a version or a build does: no dSYM could be found for its frames.
 
 The SDKs differ where the platforms do. Android reads `getHistoricalProcessExitReasons` at `start` on its own thread
 and sends each record it has not sent, at once, with the launch's `start` where the install is sampled (and trims past the cap), since an app
-crashing at start never reaches the 30 s tick that seals and sends its lines; it plants `crashcart\n<version>\n<build>` as the process state summary; it
+crashing at start never reaches the 30 s tick that seals and sends its lines; it plants `vigil\n<version>\n<build>` as the process state summary; it
 reads the R8 map id from a frame of its own code; its uncaught-exception handler keeps the `printStackTrace` text,
 and the launch that reads the record of that pid puts it in, waiting a day for the record, since Android writes it a
 moment after the process dies. Only an Android app's main process records: another of its processes
@@ -397,7 +397,7 @@ launch joins to Android's record of it, and drops its lines with one line; two p
 each other's files and count two sessions a launch. Only an iOS app records, for the same reason: in an app extension
 (a `.appex`, whose container is not the app's) `start` records nothing, said in one line, and its lines are dropped, said
 once. iOS subscribes to MetricKit and sends each diagnostic payload; its environment is `debug` where the app's
-build compiles the package with `DEBUG` set (the doc comment of `Crashcart` says which builds do), else `production`;
+build compiles the package with `DEBUG` set (the doc comment of `Vigil` says which builds do), else `production`;
 it sends its executable's LC_UUID and the bundle's binaries (`platform.ios.appBinaries`), since a payload names a
 frame's binary but not whose it is. Android's debuggable build is `debug`, any other `production`.
 
@@ -406,7 +406,7 @@ no read holds the app: a line's message, its stack included, is cut at 65,536 ch
 sealed once they pass 1 MiB as well as at 500 lines; a record's trace is read up to 2 MiB and left out past it (a cut
 tombstone reads as nothing); a kept Java stack is cut at 131,072 characters, a record's description and process name
 at 1,024, the launch's version, device model and OS version at 256; a summary past Android's 128 bytes is not planted,
-and its records name no release; crashcart's error answer is read up to 64 KiB; a record's trace is read only for
+and its records name no release; vigil's error answer is read up to 64 KiB; a record's trace is read only for
 a record not already queued, as Android returns its whole history at every launch; a record is known by its pid and
 time, not by the newest time queued, which a clock once wrong ahead would leave hiding every later record. A batch past
 the cap is never sealed, and a `warn` line counts those that went; one on the disk past it (an older SDK's) is deleted
@@ -414,7 +414,7 @@ unsent, its lines counted as a trim's are. A send HttpURLConnection refuses by t
 break, a permission) is a failed send, said once a streak, and a URL that is none or not http's or https's fails no
 `start`: every send waits; any other runtime exception on the SDK's thread (Android's, across IPC) stops recording for
 the launch with one line, as a disk failure does. A sealed batch file the SDK cannot decode is deleted unsent, said in
-a `crashcart.send status=refused` line; a launch or line file it cannot decode is read as nothing, counted in the next
+a `vigil.send status=refused` line; a launch or line file it cannot decode is read as nothing, counted in the next
 launch's line. OneRPC decodes a file as it does a body, so one that lacks a field not written `T?` (an older SDK's) is
 such a file.
 
@@ -425,7 +425,7 @@ such a file.
   declared past it is refused before a byte is read, and a body is cut where it passes it) and a `ci` token. The server
   reads the id from the file (the R8 mapping's `# pg_map_id`, each Mach-O slice's LC_UUID in lower case, an ELF's
   whole GNU build id in lower-case hex, as a tombstone's frame names it), so a release step needs bash and curl and no
-  crashcart command, and answers the ids it read. A mapping without `pg_map_id` is refused: nothing in the app would
+  vigil command, and answers the ids it read. A mapping without `pg_map_id` is refused: nothing in the app would
   name it; so is a stripped binary, which names no line. The body is stored once per id, under
   `symbols/<project>/<kind>/<debug id>`, an upload of the same kind and id replacing it.
 - `POST /api/v1/releases?project=&service=&version=&build=` (a server's without `build`) with the commits, newest first, as the body, one whole SHA (40 or
@@ -439,7 +439,7 @@ such a file.
 
 ### 5.3 The agents
 
-An agent gets crashcart's answers, never its database: no SQL, no free text. Report text is client input, and whatever
+An agent gets vigil's answers, never its database: no SQL, no free text. Report text is client input, and whatever
 an agent can run, a crafted message can ask it to run; so client text in any answer is fenced and marked untrusted.
 What an agent needs and the brief lacks goes into the brief.
 
@@ -457,8 +457,8 @@ brief's fence, and the writer of every tool's answer. In a line of an answer a c
 string with its quote, backslash and line feed escaped, so it can end no field and begin no line; the line that names
 the fields marks which of them are a client's (`untrusted`).
 
-- **One tool table** (the `Tools` target), read by both the CLI (`crashcart <tool> --<parameter> <value>`, with
-  `CRASHCART_URL` and `CRASHCART_TOKEN`) and MCP (`POST /mcp`, an agent token), and the one function that answers a
+- **One tool table** (the `Tools` target), read by both the CLI (`vigil <tool> --<parameter> <value>`, with
+  `VIGIL_URL` and `VIGIL_TOKEN`) and MCP (`POST /mcp`, an agent token), and the one function that answers a
   call serves both. MCP keeps numbers as written (a whole number read as Int64, another through Decimal) and trims
   arguments. The CLI prints the answer's body, and exits 2 for a refusal the call caused (a 4xx), 1 for the server's
   or the network's. Each tool's description is one or two sentences, as every session holds them all.
@@ -553,7 +553,7 @@ the fields marks which of them are a client's (`untrusted`).
   points by `DATABASE_FAILS_WHILE`'s `late` (5.5), since a read that really runs 10 s is no test.
 - **Every tool call is counted**, refused ones too: a journal line (tool, token, duration, outcome, the answer's
   bytes) and a `tool_days` count, in the call's own transaction for a verb that writes, and in one of its own after a
-  query, whose read runs on the read-only pool. `crashcart-admin tool-calls` prints each tool's calls and bytes over
+  query, whose read runs on the read-only pool. `vigil-admin tool-calls` prints each tool's calls and bytes over
   the last 30 days, so a query nobody calls is found and removed, its answer moved into the brief if a brief needs it.
 - **No page.** The server serves no HTML, signs no one in and keeps no session (`GET /` is a 404 of the one error
   shape); configuration is the CLI and the environment. A `HEAD` of any path is answered as its `GET` without the
@@ -561,24 +561,24 @@ the fields marks which of them are a client's (`untrusted`).
 
 ### 5.4 The servers' SDK
 
-A server takes `CrashcartServer`, a Swift package of this repository's (sdk/server), at the same tag as the apps' SDKs.
+A server takes `VigilServer`, a Swift package of this repository's (sdk/server), at the same tag as the apps' SDKs.
 It is a swift-log `LogHandler` and a swift-distributed-tracing `Tracer` and `Instrument`, bootstrapped at the
 server's entry beside whatever handler the server already logs to (`MultiplexLogHandler`), so every logger call and
 every span Hummingbird's `TracingMiddleware` and other libraries on that API make reach it with no other change to the
-server's code. It is configured with the crashcart URL, the project's `server` ingest key, its service's name, its
+server's code. It is configured with the vigil URL, the project's `server` ingest key, its service's name, its
 version (the commit) and its environment, and makes an instance id at each start. It takes swift-log,
-swift-distributed-tracing, AsyncHTTPClient and CrashcartWire alone (the gate's dependency check holds the list):
+swift-distributed-tracing, AsyncHTTPClient and VigilWire alone (the gate's dependency check holds the list):
 AsyncHTTPClient sends, as URLSession on Linux is FoundationNetworking, a separate implementation over libcurl.
 
 It speaks the apps' wire: `GetSettings` at its start and daily, naming its release, environment, instance and host,
 which also answers it the project's app services' current and previous rates (the carried rates it follows), and
 `SendRecords` batches of `platform` `server`, each with a `batchID`, so a batch sent again is stored once. Its settings
-(the rate, the threshold, each operation's time budget) are crashcart's, set by `service set` as an app's are, so a
+(the rate, the threshold, each operation's time budget) are vigil's, set by `service set` as an app's are, so a
 server's are changed without a deploy; until it has them it sends its problems alone. Its queue is in memory, sent
 every few seconds and at a graceful stop: a process that dies loses the records of its last seconds, as a server's own
-crash is not crashcart's to see (9). The queue holds at most `serverQueueBytes` (64 MiB, a guess, measured on no
+crash is not vigil's to see (9). The queue holds at most `serverQueueBytes` (64 MiB, a guess, measured on no
 server): past it the oldest records go, and a `warn` line of its own in the queue says what went in the apps' words,
-`crashcart.queue status=full dropped_lines=N dropped_payloads=M dropped_starts=0`, so one query reads every SDK's
+`vigil.queue status=full dropped_lines=N dropped_payloads=M dropped_starts=0`, so one query reads every SDK's
 trims. A logger call and a span's end hand their record over and return: neither waits on the queue, the network or a
 lock held across a send, and neither throws, as both run on the server's request path. The SDK's own sends make no
 record: its AsyncHTTPClient is handed no Logger, and each send runs in a `ServiceContext` the SDK's own `Tracer`
@@ -599,7 +599,7 @@ any app binary holds an app key and one forged record would make a service or de
   trace may come later or never.
 - **Sampling** is decided once, where a trace begins, and followed at the rate it was made at by every service the
   trace reaches: nothing samples twice. A trace an app began comes with the app's decision, the `traceparent`'s
-  sampled flag and crashcart's own `tracestate` entry, `crashcart=s:<service>;r:<rate>` (the app's service and its
+  sampled flag and vigil's own `tracestate` entry, `vigil=s:<service>;r:<rate>` (the app's service and its
   rate as a decimal fraction, which an app's SDK writes), so a sampled install's request is sampled on every server it
   reaches, at the app's rate and with the app's service as its origin, and a flag of 0 sends its problems alone
   there too. The entry is followed only when its rate is the current or previous rate of that app service, as
@@ -627,7 +627,7 @@ any app binary holds an app key and one forged record would make a service or de
 
 ### 5.5 Server admin
 
-`crashcart-admin` runs the `crashcart` binary with the service's settings and user: `init` (makes the database and
+`vigil-admin` runs the `vigil` binary with the service's settings and user: `init` (makes the database and
 the blob directory, once, at install, and refuses a `DATABASE_PATH` that holds a file; no other command makes either,
 so a path written wrong is refused and never served as an empty database), `serve`, `project create|delete
 <slug>` (delete takes its rows, files and keys; a project's and a token's name is a lower-case letter, then lower-case
@@ -643,7 +643,7 @@ serve is stopped is journaled by systemd-run's own line alone), `service list <p
 [--rate <fraction>] [--threshold <severity>] [--budget <operation>=<ms>]` (the settings an app's SDK is answered with
 and ingest samples by, 6.3: no tool sets them, as they change what every later record of the service is judged on;
 `serve` journals `service: set` with the old and the new values), `tool-calls`, `version` (the commit the binary was built from, `-dirty` after it when the checkout had changes; the
-manifest hands the build's `CRASHCART_VERSION` to the one C target, `CVersion`, as a macro, and any other build says `dev`), `help`.
+manifest hands the build's `VIGIL_VERSION` to the one C target, `CVersion`, as a macro, and any other build says `dev`), `help`.
 Built with swift-argument-parser; a mistake is answered in the command's own words with exit 2, and an unknown project
 is named. A setting a command cannot work with is refused before it does anything, exit 2, in words that name the
 setting, its value and the fix, never a library's error alone: a `DATABASE_PATH` whose directory does not exist or
@@ -653,7 +653,7 @@ deletes one file there, so a batch never meets it first as a 500); a
 `LISTEN_ADDR` that is not `<host>:<port>` split at its last colon (an IPv6 host stands in brackets), whose port is
 past 65535, where another process listens or whose host is none of the machine's (HTTP hands the entry a
 `ListenFailure`, so NIO's errors stay in HTTP); a `PUBLIC_URL` that is no http or https URL with a host. It reads `DATABASE_PATH`, `BLOB_DIR`, `CLOCK_FILE` (the acceptance tests' lever on time, a
-path: every crashcart process's clock stands at the instant the file holds, in microseconds since the epoch,
+path: every vigil process's clock stands at the instant the file holds, in microseconds since the epoch,
 until the test writes another, so a restart is a later hour or day and nothing a test counts on in one second, minute
 or hour depends on the machine's speed; a file that holds none is refused; never set on the box), `WORKER_OFF` (`1` runs serve without its symbolication worker, so
 what it stores waits for the next start whatever the machine's speed; never set on the box),
@@ -779,7 +779,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   the tombstone's crashing thread (its frames in the app's own libraries, under `/data/app/`, when it has any); an ANR
   by its dump's main thread; a logged error by its site alone: a Swift site, an app's or a server's, by `fileID` and `function` (no
   line, so an edit above it keeps the group), a JVM site by its frames as a crash's are, past the Kotlin SDK's own (a retrace names
-  `crashcart.sdk` first where R8 inlined the SDK's `log` into its caller). A logged error's message is in its title,
+  `vigil.sdk` first where R8 inlined the SDK's `log` into its caller). A logged error's message is in its title,
   `<site>: <message's first line>`, never in its fingerprint: it carries ids, addresses and the device's language,
   which would make one bug many groups. A group's `outcome` (crash, hang, loggedError) is its errors'; it is in the
   fingerprint, so a crash and a logged error at one site are two groups. A kill opens no group. A report of a launch
@@ -806,7 +806,7 @@ installs.
   its rows pass `rowsPerDayBudget` (1,000,000 rows a day, a guess, measured on no app: some hundreds of MB of
   SQLite a day), when `status` says so with the rate that would have kept it under. Nothing lowers it by itself: a rate
   that moves on its own would make the window before and the window after differ in what came, and a test's power with
-  it. An app's settings reach an install within a day (5.1), a server's process within a day too (5.4); crashcart
+  it. An app's settings reach an install within a day (5.1), a server's process within a day too (5.4); vigil
   never samples again at ingest, so a record's weight is the one it was sent with.
 - **A judgement reads estimates and is tested on what came.** Each rule names the population of its count and of its
   exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
@@ -1018,7 +1018,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 1. **Map order.** Rows inserted, lines printed or keys encoded in a dictionary's order differ between runs; Swift's
    `Dictionary` order is seeded per process. An accumulator that is written, printed or encoded is an
    `OrderedDictionary` (swift-collections) or an array sorted by a named key. Every `JSONEncoder` comes from one
-   factory that sets `.sortedKeys`, CrashcartWire's generated `OneRPCWire.encoder`. A `Set`'s order is seeded the same way. Held
+   factory that sets `.sortedKeys`, VigilWire's generated `OneRPCWire.encoder`. A `Set`'s order is seeded the same way. Held
    by the gate (a swift-syntax check refuses a `Dictionary` type or an inferred dictionary literal under Sources/, and a
    `Set` type or a `Set(…)` not sorted where it is made (`Set(x).sorted()`, `Array(Set(x)).sorted()`), except a lookup
    marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the generated file) and by a test
@@ -1038,7 +1038,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    what depends on a case (`FindingSubject`, `CommitRange`, `Symbolication`, setup gaps). Held by the compiler, and by
    swift-format's NeverForceUnwrap in the gate.
 5. **A decision woven into I/O.** The decision targets (`Ingest`, `Verify`, `Findings`, `Keep`, `Setup`, `Grouping`, `Brief`,
-   `Domain`, `CrashcartWire`, and the readers: `Budget`, `Retrace`, `DebugInfo`, `SwiftDemangle`, `CxxDemangle`,
+   `Domain`, `VigilWire`, and the readers: `Budget`, `Retrace`, `DebugInfo`, `SwiftDemangle`, `CxxDemangle`,
    `Tombstone`, `Reports`, `Symbolicate`) depend on no OneDB, Hummingbird, AsyncHTTPClient, Store, Outbound or networking; no target
    but `HTTP` imports Hummingbird, none but `Outbound` AsyncHTTPClient, and none but those two NIO. Held by the gate: its import check (a
    target imports one of the package's targets, or a product server/Package.swift names, only as its own direct
@@ -1050,7 +1050,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    and `blobs` are internal, and the values it reads back are Domain's. A decision target's sources also run no
    program and call no service by a way no import shows: a swift-syntax check refuses there `Process` and `NSTask`,
    the C library's `posix_spawn`, `system`, `popen`, `fork` and `exec` calls, `URLSession` (Foundation's own on
-   macOS) and `socket` and `getaddrinfo`, so symbolication is crashcart's own code in its process. SwiftPM's `--explicit-target-dependency-import-check error` cannot hold this: under Swift 6.4's
+   macOS) and `socket` and `getaddrinfo`, so symbolication is vigil's own code in its process. SwiftPM's `--explicit-target-dependency-import-check error` cannot hold this: under Swift 6.4's
    default build system it refused nothing (an import of a target no dependency named built with exit 0), and the
    deprecated native one let a dependency's dependencies through.
 6. **A clock read inside a decision.** Decisions take `now: Timestamp`; only entry points read the clock. Held by a
@@ -1147,10 +1147,10 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
     descriptors and copies each entry's 256-byte name field out of readdir's buffer: with about 1,350 descriptors
     open the last entry's copy reads past the buffer, a signal 11 when the next page is unmapped. The acceptance
     tests reached 1,600 (Process also kept each child's two output files open), and a loop of the harness's calls
-    died in 5 runs of 8. Held by the gate: CrashcartHarness's `spawn` (the C library's posix_spawn, the child closing
+    died in 5 runs of 8. Held by the gate: VigilHarness's `spawn` (the C library's posix_spawn, the child closing
     every descriptor from 3 itself and starting with no signal blocked, which the tasks' threads block) is the one way
     a program is run, a test's command through its `run`; a swift-syntax check refuses `Process` and `NSTask` in
-    every target, and the C library's spawn, fork and exec calls outside CrashcartHarness; the gate's own
+    every target, and the C library's spawn, fork and exec calls outside VigilHarness; the gate's own
     package, which the check does not read, runs every program by posix_spawn too (github.com/at-least/OneGate). A child's end says whether
     it exited or a signal ended it (`ChildEnd`), so a signal's number is never read as an exit status.
 
@@ -1165,10 +1165,10 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 ## 8. How it is verified
 
-- **Acceptance tests** are the `AcceptanceTests` target, whose only dependencies are `CrashcartHarness` (starts the
-  built `crashcart` binary, server/.build/debug/crashcart, which `swift test` builds, by posix_spawn (hazard 15), on a free port with a SQLite file and a `BLOB_DIR` of the test's own, and runs systemd's
-  notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `CrashcartWire` (to build batches)
-  and, on macOS, `CrashcartSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
+- **Acceptance tests** are the `AcceptanceTests` target, whose only dependencies are `VigilHarness` (starts the
+  built `vigil` binary, server/.build/debug/vigil, which `swift test` builds, by posix_spawn (hazard 15), on a free port with a SQLite file and a `BLOB_DIR` of the test's own, and runs systemd's
+  notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `VigilWire` (to build batches)
+  and, on macOS, `VigilSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
   through them. Every process of a test's folder reads the test's own clock (`ServerClock`), which stands still until the test moves it, so no test rests on
   how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
@@ -1188,7 +1188,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   request through a Hummingbird server with the SDK to the harness.
 - **Android end to end** on Linux, on an emulator (API 34, e2e/android, started by its emulator.sh), AcceptanceTests'
   `anAndroidAppsCrashesAreBriefedWithTheirFrames`, run when `ANDROID_HOME` is set, one run at a time on a machine
-  (CrashcartHarness's `withMachineLock`, an flock whose file names its holder: checkouts are tested in
+  (VigilHarness's `withMachineLock`, an flock whose file names its holder: checkouts are tested in
   parallel on one machine, and two runs on the one emulator read each other's crashes): it builds the e2e app's release
   with the SDK, runs `release.sh` (mapping, native libraries, registration with the APK's version and build) against a
   harness server, deploys that release by the emulator's install beside two of the test's after a baseline, crashes
@@ -1206,7 +1206,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   `theIOSAppsReleaseStepAndLaunchReachTheServer` generates the e2e app (e2e/ios/project.yml, by xcodegen, into an
   ignored project), builds it with the SDK from the root Package.swift, runs its release step (e2e/ios/release.sh: the
   dSYM's DWARF uploaded, the release registered) against a harness server on the Mac, installs it on the
-  simulator `CRASHCART_SIMULATOR` names, launches it, and reads its lines back, the error it logged as a group of its
+  simulator `VIGIL_SIMULATOR` names, launches it, and reads its lines back, the error it logged as a group of its
   `#fileID` and `#function` that crashed no session, and no setup gap. The gate's
   `tests-on-macos` step makes that simulator for the run and deletes it after (OneGate's `withSimulator`); run by hand with none, the test fails
   with the command that gives it one;
@@ -1250,14 +1250,14 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   - No file under a testdata folder holds a home directory's path with an account's name; `shared` stands for one.
   - No build file (a Package.swift, Package.resolved, .gradle file) names Sentry.
   - The Android SDK takes kotlinx-serialization-json and its two plugins alone; the root Package.swift and
-    sdk/swift/Package.swift name no package and the targets CrashcartWire and CrashcartSDK, the second depending on
-    the first alone, and sdk/swift/Package.swift also CrashcartWireServer, depending on CrashcartWire alone;
+    sdk/swift/Package.swift name no package and the targets VigilWire and VigilSDK, the second depending on
+    the first alone, and sdk/swift/Package.swift also VigilWireServer, depending on VigilWire alone;
     sdk/server/Package.swift takes swift-log, swift-distributed-tracing, AsyncHTTPClient and the
-    CrashcartWire target alone; Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
+    VigilWire target alone; Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
     held by the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
-    error and fatal; and the Android SDK's cap on a batch is CrashcartWire's, which the Swift SDK and ingest read.
+    error and fatal; and the Android SDK's cap on a batch is VigilWire's, which the Swift SDK and ingest read.
   - Texts point at what exists: in the root's documents, this file, scripts/, deploy/
     and the whole-line comments of the Swift under server/ and sdk/swift, a path under one of the repository's folders is a
     file or folder git lists and a document named in capitals is one of the root's; a test named in a `Tests:` list
@@ -1267,20 +1267,20 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 ## 9. Not in this server
 
-- Every record: crashcart samples by design, and what no sampled record and no problem shows is not seen (6.3).
-- Sampling decided in crashcart after the records arrive (holding every trace in its memory until its end to keep the
+- Every record: vigil samples by design, and what no sampled record and no problem shows is not seen (6.3).
+- Sampling decided in vigil after the records arrive (holding every trace in its memory until its end to keep the
   failed ones): it would take every record over the network and lose what it held at a restart; a server's SDK
   decides at the source instead (5.4).
 - Metrics (OpenTelemetry's, swift-metrics', MetricKit's metric payload, none of which has been seen): an operation's
   count, failures and durations are read from its records.
-- OpenTelemetry and OTLP. In the apps it has no report a frame of which crashcart can symbolicate (a binary's id and
+- OpenTelemetry and OTLP. In the apps it has no report a frame of which vigil can symbolicate (a binary's id and
   an offset), keeps less across launches than the SDKs do, and would bring a dependency the SDKs refuse (5.1). In the
   servers, what makes a problem always sent is a step that holds a trace until its root ends, and swift-otel 1.6.1
   keeps its processors, sampler and exporters internal (`OTelSpanProcessor`, `OTelLogRecordProcessor`, its exporter
   protocols), so no such step can stand before its export; its public `Tracer` reports the server's own sampling,
-  not the incoming flag. Without it the servers have one wire with the apps, and their settings from crashcart. A
+  not the incoming flag. Without it the servers have one wire with the apps, and their settings from vigil. A
   server in another language would need OTLP ingest or an SDK of its own, added when one exists.
-- A server process's own crash: Swift's backtrace goes to its journal, and no record of it reaches crashcart; its
+- A server process's own crash: Swift's backtrace goes to its journal, and no record of it reaches vigil; its
   lines before it do, as any problem's.
 - Health checks, outages, jobs and check-ins.
 - Any page, any message pushed to a person (a chat bot, mail) and a record of who was told, a scheduled agent, a list
@@ -1377,7 +1377,7 @@ What the server or an SDK needs is taken in this order:
    Outbound, AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
    Depends on 1. Tests: a planted case of each check is refused.
 7. **The API.** sdk/swift/Schema/v1's OneRPC schema and Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
-   package alone), writing CrashcartWire's `API.generated.swift`, CrashcartWireServer's `API.server.generated.swift` and
+   package alone), writing VigilWire's `API.generated.swift`, VigilWireServer's `API.server.generated.swift` and
    the Android SDK's `Api.generated.kt`; `Domain` (Timestamp, the ids, `FindingSubject`, `FindingState`, `Verdict`,
    `Refusal`, `Line`) in server/. Tests: `theGeneratedFilesAreWhatTheSchemaGenerates`; the stored JSON
    of a finding's subject and state.
@@ -1388,16 +1388,16 @@ What the server or an SDK needs is taken in this order:
    `theSweepLeavesNoEmptyMonthOrYear`.
 9. **Ingest and admin.** Hummingbird 2 in the HTTP target alone (held by the gate's import and manifest checks),
    `Outbound` (AsyncHTTPClient), the `Ingest` decision target (a batch's plan, the rate window), `Service` (the calls
-   the surfaces make), the `crashcart` executable (`init`, `serve`, `project`, `key`, `token`, `version`),
+   the surfaces make), the `vigil` executable (`init`, `serve`, `project`, `key`, `token`, `version`),
    the apps' batch route through OneRPC's `oneRPCAnswer` (auth, rate limit, body limit, gzip, one transaction a batch, sessions, release installs, deploys
    by `LiveInstalls`, lines, reports waiting), `/health`, the tool table with MCP and the CLI, the tool-call count and
-   `tool-calls`, and the first tools `projects` and `logs`. Also `CrashcartHarness` and `AcceptanceTests`. Depends on 8.
+   `tool-calls`, and the first tools `projects` and `logs`. Also `VigilHarness` and `AcceptanceTests`. Depends on 8.
    Tests: `aBatchSentAgainIsStoredOnce` (its lines, read with `logs`), `aLineOfAnUnknownSeverityIsLeftOut`,
    `aBurstPastTheRateLimitIsAnswered429`, `anOldSDKsBatchIsAnswered400SoItsBuildDropsIt`,
    `aBatchPastTheBodyLimitIsRefused`, `cliMistakesAreAnsweredInTheirWords`, `aToolsCallThatIsRedirectedIsFollowedNowhere`,
    `aSettingServeCannotStartOnIsRefusedNamingItAndItsFix`, `aPathWrittenWrongIsRefusedAndNeverMadeAnEmptyDatabase`,
    `projectCreateNeedsAPublicURLAppsCanReach`,
-   `whatCrashcartCreatesOnlyItsUserAndGroupRead`, `serveDeletesWhatAKilledUploadLeftAtItsStart`,
+   `whatVigilCreatesOnlyItsUserAndGroupRead`, `serveDeletesWhatAKilledUploadLeftAtItsStart`,
    `tokensAreShownOnce`, `everyRouteAnswersTheErrorShape`, `aMissingParameterIsRequiredOnEveryPath`,
    `mcpKeepsNumbersAsWritten`, `everyToolCallIsCounted`, `aProjectsAndATokensNameAreLettersDigitsAndHyphens`,
    `aRefusalInTheJournalNamesItsProjectAndItsToken`,
@@ -1477,7 +1477,7 @@ What the server or an SDK needs is taken in this order:
     HttpURLConnection, `launchStart`, the planted version and build; e2e/android/release.sh registers with `version=`
     and `build=`, read from the APK; the e2e driver is AcceptanceTests'. Depends on 7, 16. Tests: `theSDKsKeepNoBatchPastTheBodyLimit`, `aJavaStackJoinsTheExitRecordOfItsPid`; the emulator test of section 8,
     `anAndroidAppsCrashesAreBriefedWithTheirFrames`.
-18. **The Swift SDK** (macOS). The SDK compiles `CrashcartWire` and calls its generated client, `launchStart` and
+18. **The Swift SDK** (macOS). The SDK compiles `VigilWire` and calls its generated client, `launchStart` and
     plain JSON; the iOS e2e app (e2e/ios) and its release step are made. Depends on 7, 16. Tests: `swift test` in
     sdk/swift, the real sender to a harness server, the iOS e2e of section 8.
 19. **The server's status lines and no page.** What no finding holds, decided by `standingStatus` from values, and no
@@ -1522,8 +1522,8 @@ What the server or an SDK needs is taken in this order:
     `platform` `ios`, `android` and `server` (which stage 25's SDK sends), `records` (lines with their attributes, trace and span; operations; reports), the settings in every answer; the
     `services` table and `service set|list`; ingest keys of kind `app` and `server`, each taken for its own platforms; ingest's weights and `Sampled` beside `Estimated` in every count; lines
     as rows, the line bodies gone. Both SDKs: sampling by install, the settings kept and asked for, the device's
-    ring of lines sent with a problem, `Crashcart.operation` with its `traceparent`, its `tracestate`'s
-    `crashcart=s:<service>;r:<rate>` and `end`, a site's logged error
+    ring of lines sent with a problem, `Vigil.operation` with its `traceparent`, its `tracestate`'s
+    `vigil=s:<service>;r:<rate>` and `end`, a site's logged error
     and an operation's failure sent once a launch with its count; a record's own `sampled`, `rate` and `origin`, and
     ingest's refusal of a rate its service has not held. Depends on 22. Tests:
     `aSampledInstallSendsItsLaunchLinesAndOperations`, `anInstallNotSampledSendsItsProblemsWithTheirContextAlone`,
@@ -1539,10 +1539,10 @@ What the server or an SDK needs is taken in this order:
     `anOperationThatFailsAndNoFindingNamesIsUntracked`, `aLowerRateDecidesLaterAndOpensNothingFalse` (with failures from installs not sampled, and a rate changed between
     the windows), `aProblemFromOutsideTheSampleCountsInNoRate`, `operationNamesPastTheCapAreCountedAsOther`,
     `aPercentileIsReadFromTheHistogram`.
-25. **The servers' SDK.** `CrashcartServer` in sdk/server, its own package, which takes swift-log,
-    swift-distributed-tracing, AsyncHTTPClient and CrashcartWire alone (the gate's dependency check holding that
+25. **The servers' SDK.** `VigilServer` in sdk/server, its own package, which takes swift-log,
+    swift-distributed-tracing, AsyncHTTPClient and VigilWire alone (the gate's dependency check holding that
     list, and its gate part on Linux): its `LogHandler`, `Tracer` and `Instrument`, the held trace, sampling at the
-    local root by a followed `crashcart=` entry or the trace id, the per-minute cap on problem traces and its count
+    local root by a followed `vigil=` entry or the trace id, the per-minute cap on problem traces and its count
     records, the bounded in-memory queue and ring, and sends that make no record of their own. Ingest of
     server batches: services of kind `server`, their instances' hosts, a release a deploy at its first production
     record or settings call, the registration's
@@ -1557,7 +1557,7 @@ What the server or an SDK needs is taken in this order:
     `aTraceIsSampledAlikeOnEveryServer`, `anAppsFailedRequestAndTheServersLinesAreOneTrace`,
     `aServerDeployDecidesAtTheEndOfItsWindow`, `aServerSendsAFewProblemTracesAMinuteAndCountsTheRest`,
     `aSampledTraceIsSentWholePastTheProblemCap`, `aCarriedRateNoAppHasIsDecidedByTheServer`,
-    `aFlagWithoutCrashcartsEntryIsDecidedByTheServer`, `aServersOperationsAreJudgedByOriginAndSummed`,
+    `aFlagWithoutVigilsEntryIsDecidedByTheServer`, `aServersOperationsAreJudgedByOriginAndSummed`,
     `theServerQueueDropsItsOldestPastItsBound`, `theSDKsOwnSendsMakeNoSpanOrLine`.
 26. **The agents' surface compacted.** Every answer as lines under a fields line; `status` whole (each service's
     newest deploy against the one before); `findings` as lines; the brief at 8 KiB with its Subject and Next; the five
@@ -1567,12 +1567,14 @@ What the server or an SDK needs is taken in this order:
     `theStatusFitsItsBound`, `aBriefFitsItsBound`, `logsNeedsAServiceAndAWindowOfADayAtMost`,
     `logsFiltersByAnAttributesValue`, `aTraceIsItsOperationsAsATreeAcrossServices`,
     `everyToolCallCountsItsAnswersBytes`.
-27. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-26.
+27. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-26. The Go
+    server runs on the box under this project's former name, crashcart (its unit, its user, /var/lib/crashcart and
+    its domain): those are the Go server's, and the switch stops it and moves them aside before vigil's are made.
     - Before it: what told the Go server by a check-in that a scheduled job had run, a database's dump first, is told
       by something else, since a backup that silently stops is the one loss nobody would notice once check-ins go.
     - The server starts on an empty database, by RUNBOOK.md's steps, on the developer's word to deploy; the two never
       run side by side. CI and agents take new keys and tokens, apps send only `SendRecords` from their next build,
-      their release steps send `service=`, `version=` and `build=`, and the project's servers take `CrashcartServer`
+      their release steps send `service=`, `version=` and `build=`, and the project's servers take `VigilServer`
       and register each deploy.
     - Before the first app build that sends `SendRecords` goes to review, the API is frozen, since that build stays
       installed for years: `GenerateAPI release` is a step that tagging the SDK runs, and the

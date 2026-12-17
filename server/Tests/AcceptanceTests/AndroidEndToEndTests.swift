@@ -1,13 +1,13 @@
 #if os(Linux)
-  import CrashcartHarness
-  import CrashcartWire
+  import VigilHarness
+  import VigilWire
   import Foundation
   import Testing
 
   /// The Android SDK: the test runs where the environment names it, as `gate test` and the Kotlin gate need.
   private let androidHome = ProcessInfo.processInfo.environment["ANDROID_HOME"]
 
-  private let package = "app.crashcart.e2e"
+  private let package = "app.vigil.e2e"
 
   /// Waits until Android's exit records of the e2e app name `crashes` crashes and no process of the app runs, at most
   /// 30 s: the next launch sends what Android recorded, and its `am start -S` stops the app first. The record is the
@@ -38,7 +38,7 @@
   private func waitForGroups(_ server: Server, token: String, _ count: Int) async throws {
     for _ in 0..<180 {
       let run = try await server.run(
-        ["groups", "--project", "android"], environment: ["CRASHCART_TOKEN=\(token)"])
+        ["groups", "--project", "android"], environment: ["VIGIL_TOKEN=\(token)"])
       if run.end == .exited(0), try answer(run.stdout).rows.count >= count {
         try await waitForTheWorker(server)
         return
@@ -109,7 +109,7 @@
               "e2e/android/app/build/outputs/mapping/release/mapping.txt",
               "e2e/android/app/build/intermediates/merged_native_libs/release", "android",
             ],
-            environment: ["CRASHCART_URL": server.url.absoluteString, "CRASHCART_TOKEN": ci])
+            environment: ["VIGIL_URL": server.url.absoluteString, "VIGIL_TOKEN": ci])
           // two installs of 1.0 (1) besides the emulator's, which deploys it
           for _ in 0..<2 {
             let start = try makeBatch(start: true, version: "1.0", build: "1")
@@ -136,7 +136,7 @@
               [
                 adb, "-s", serial, "shell", "am", "start", "-W", "-S", "-n",
                 "\(package)/.MainActivity",
-                "--es", "crashcart", "http://127.0.0.1:\(serverPort)", "--es", "key", key,
+                "--es", "vigil", "http://127.0.0.1:\(serverPort)", "--es", "key", key,
               ] + extra)
           }
           for (crashes, crash) in zip(1..., ["jvm", "native"]) {
@@ -174,16 +174,16 @@
           }
           // CartLoader.load, which R8 renamed and inlined, retraced by the uploaded mapping
           #expect(
-            briefs.contains("app.crashcart.e2e.CartLoader.load (CartLoader.java:8)"), "\(briefs)")
+            briefs.contains("app.vigil.e2e.CartLoader.load (CartLoader.java:8)"), "\(briefs)")
           // the native frame named by the library's DWARF
           #expect(briefs.contains("write_through_null"), "\(briefs)")
           #expect(briefs.contains("crasher.c:"), "\(briefs)")
           // the logged error's site, which R8 renamed, retraced by the same mapping: past the SDK's own frames
           #expect(
             briefs.contains(
-              "app.crashcart.e2e.CartSaver.save: e2e cart.save_fail reason=offline"), "\(briefs)")
+              "app.vigil.e2e.CartSaver.save: e2e cart.save_fail reason=offline"), "\(briefs)")
           #expect(
-            briefs.contains("app.crashcart.e2e.CartSaver.save (CartSaver.java:10)"), "\(briefs)")
+            briefs.contains("app.vigil.e2e.CartSaver.save (CartSaver.java:10)"), "\(briefs)")
         }
       }
     }

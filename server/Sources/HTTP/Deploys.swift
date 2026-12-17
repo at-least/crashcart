@@ -53,7 +53,7 @@ extension Routes {
     case .noProject(let slug):
       APIError(
         status: .notFound, code: .notFound,
-        detail: "no project is named \(slug): crashcart project create \(slug) creates it",
+        detail: "no project is named \(slug): vigil project create \(slug) creates it",
         parameter: "project")
     case .notACommit(let line, let text):
       APIError(

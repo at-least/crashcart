@@ -10,12 +10,12 @@ private func names(_ pointers: [(line: Int, text: String)]) -> [String] {
 @Test func aPathUnderTheRepositorysFoldersIsAPointer() {
   let text = """
     run scripts/release-build.sh. See (server/Sources/Store/) and `e2e/android/release.sh`,
-    .githooks/prepare-commit-msg, sdk/swift/Package.swift's targets, cmd/crashcart and internal/db.
+    .githooks/prepare-commit-msg, sdk/swift/Package.swift's targets, cmd/vigil and internal/db.
     """
   #expect(
     names(pathPointers(in: Array(text.utf8))) == [
       "scripts/release-build.sh", "server/Sources/Store", "e2e/android/release.sh",
-      ".githooks/prepare-commit-msg", "sdk/swift/Package.swift", "cmd/crashcart", "internal/db",
+      ".githooks/prepare-commit-msg", "sdk/swift/Package.swift", "cmd/vigil", "internal/db",
     ])
   #expect(pathPointers(in: Array(text.utf8)).map(\.line) == [1, 1, 1, 2, 2, 2, 2])
 }
@@ -23,8 +23,8 @@ private func names(_ pointers: [(line: Int, text: String)]) -> [String] {
 @Test func aGlobAPlaceholderABuildProductAndAnotherRootsPathAreNoPointers() {
   let text = """
     server/Sources/*/Main.swift, server/testdata/{a,b}.txt, server/Tests/<target>/, scripts/$name.sh,
-    server/Sources/DebugInfo/…, server/.build/debug/crashcart, ~/projects/other/scripts/run.sh,
-    https://example.com/server/x, github.com/at-least/crashcart/internal/db, observer/x, a/b/c, server /x
+    server/Sources/DebugInfo/…, server/.build/debug/vigil, ~/projects/other/scripts/run.sh,
+    https://example.com/server/x, github.com/at-least/vigil/internal/db, observer/x, a/b/c, server /x
     """
   #expect(names(pathPointers(in: Array(text.utf8))) == [])
 }
@@ -90,7 +90,7 @@ private func repository() -> [RepositoryFile] {
         "@Test func aReaderIsBounded() {}\n  @Test(.enabled(if: isLab))\n  func aSecondLineIsRead() {}\n"
     ),
     RepositoryFile(
-      path: "sdk/android/src/test/java/crashcart/sdk/QueueTest.kt",
+      path: "sdk/android/src/test/java/vigil/sdk/QueueTest.kt",
       text: "class QueueTest {\n    @Test\n    fun aKotlinTestIsFound() {}\n}\n"),
     RepositoryFile(
       path: "Gate/Tests/GateChecksTests/GateTests.swift",
@@ -185,8 +185,8 @@ private func repository() -> [RepositoryFile] {
 }
 
 @Test func theCheckOfPointersSaysWhatItDidNotRead() {
-  let files = repository().filter { $0.path != "deploy/crashcart.service" }
-  #expect(danglingPointers(files).map(\.place) == ["deploy/crashcart.service"])
+  let files = repository().filter { $0.path != "deploy/vigil.service" }
+  #expect(danglingPointers(files).map(\.place) == ["deploy/vigil.service"])
   let noTests = repository().map {
     $0.path == specPath
       ? RepositoryFile(path: specPath, text: $0.text.replacing("## 10. ", with: "## 12. ")) : $0

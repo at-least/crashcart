@@ -83,7 +83,7 @@ extension Routes {
         status: .conflict, code: .state,
         detail:
           "\(setupPrefix)\(slug) is \(slug)'s setup item, which \(verb.rawValue) does not move: it leaves the "
-          + "list when the missing symbol file is uploaded, its binary is declared symbol-less (crashcart-admin "
+          + "list when the missing symbol file is uploaded, its binary is declared symbol-less (vigil-admin "
           + "binary declare) or the missing registration arrives",
         parameter: "id")
     case .refused(let refusal):

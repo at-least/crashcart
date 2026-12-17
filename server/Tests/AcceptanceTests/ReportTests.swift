@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// The event tool's answer, as an agent reads it.
 struct EventAnswer: Decodable {
@@ -47,7 +47,7 @@ struct EventAnswer: Decodable {
 
 func event(_ server: Server, token: String, _ id: Int64) async throws -> EventAnswer.Event {
   let run = try await server.run(
-    ["event", "--id", String(id)], environment: ["CRASHCART_TOKEN=\(token)"])
+    ["event", "--id", String(id)], environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "event \(id): \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -96,7 +96,7 @@ func waitForJournal(_ server: Server, _ text: String, count: Int = 1) async thro
 func nativeCrash(pid: Int32) throws -> API.AndroidExit {
   API.AndroidExit(
     reason: 5, status: 0, importance: 100, pssKB: 0, rssKB: 0, at: at(nowMilliseconds - 60_000),
-    description: "crash", processName: "app.crashcart.e2e", pid: Int(pid),
+    description: "crash", processName: "app.vigil.e2e", pid: Int(pid),
     traceBase64: try fixture("android/tombstone.pb").base64EncodedString())
 }
 
@@ -184,7 +184,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
     try await waitForJournal(server, #""msg":"worker: symbolicated","named":3"#)
     // every text the client sent or a symbol file named is a field named untrusted_…
     let raw = try await server.run(
-      ["event", "--id", "1"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["event", "--id", "1"], environment: ["VIGIL_TOKEN=\(token)"])
     for key in ["type", "function", "file", "binary", "version", "build", "class", "method"] {
       #expect(!raw.stdout.contains("\"\(key)\":"), "\(key)")
     }

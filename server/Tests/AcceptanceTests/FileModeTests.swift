@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// The permission bits of the file or folder at `path`.
 private func mode(_ path: String) throws -> Int {
@@ -9,7 +9,7 @@ private func mode(_ path: String) throws -> Int {
   return try #require(attributes[.posixPermissions] as? Int, "\(path) has no permissions")
 }
 
-@Test func whatCrashcartCreatesOnlyItsUserAndGroupRead() async throws {
+@Test func whatVigilCreatesOnlyItsUserAndGroupRead() async throws {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
@@ -20,8 +20,8 @@ private func mode(_ path: String) throws -> Int {
       let blobs = folder.appending(path: "blobs")
       let bodies = try blobFiles(server)
       #expect(!bodies.isEmpty)
-      var made = [folder.appending(path: "crashcart.db").path, blobs.path]
-      made += ["-wal", "-shm"].map { folder.appending(path: "crashcart.db\($0)").path }
+      var made = [folder.appending(path: "vigil.db").path, blobs.path]
+      made += ["-wal", "-shm"].map { folder.appending(path: "vigil.db\($0)").path }
       for body in bodies {
         made.append(blobs.appending(path: body).path)
         made.append(blobs.appending(path: body).deletingLastPathComponent().path)
@@ -33,7 +33,7 @@ private func mode(_ path: String) throws -> Int {
       }
     }
     // a database an earlier build left readable by all is made private by the next command
-    let database = folder.appending(path: "crashcart.db").path
+    let database = folder.appending(path: "vigil.db").path
     try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: database)
     let unbound = try await withServer(in: folder) { server in
       try await server.run(["token", "list"])

@@ -110,11 +110,11 @@ ebd996d6
 libcrasher.so
 ```
 
-  Step: upload the unstripped library the NDK build leaves to /api/v1/symbols?project=shop; or, when libcrasher.so is a vendor's binary no symbol file exists for, a person declares it on the server: crashcart-admin binary declare shop libcrasher.so --reason <why it has no symbol file>
+  Step: upload the unstripped library the NDK build leaves to /api/v1/symbols?project=shop; or, when libcrasher.so is a vendor's binary no symbol file exists for, a person declares it on the server: vigil-admin binary declare shop libcrasher.so --reason <why it has no symbol file>
 
 ## Notes
 
-- 2025-12-10T21:53:20Z crashcart: opened by a deploy's look.
+- 2025-12-10T21:53:20Z vigil: opened by a deploy's look.
 - 2025-12-10T22:13:20Z daily-agent: a note:
 
 ```untrusted
@@ -124,4 +124,4 @@ the cart is saved twice
 
 ## Next
 
-Wait: the first deploy whose release registered c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9 verifies it after 100 sessions without the problem, or reopens it. Deploy 9 held the commit, but its window held unsymbolicated errors, any of which may be the error it fixed: crashcart brief --id setup-shop names the missing symbol files. Deploy 8 held the commit, but decided on too few sessions (60 of the 100 that verify a fix). A later deploy that holds the commit can settle it.
+Wait: the first deploy whose release registered c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9 verifies it after 100 sessions without the problem, or reopens it. Deploy 9 held the commit, but its window held unsymbolicated errors, any of which may be the error it fixed: vigil brief --id setup-shop names the missing symbol files. Deploy 8 held the commit, but decided on too few sessions (60 of the 100 that verify a fix). A later deploy that holds the commit can settle it.

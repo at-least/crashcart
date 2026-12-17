@@ -1,8 +1,8 @@
 # Third-party notices
 
-crashcart's own code is under the MIT License (LICENSE). Parts of it are derived from open-source code, or are test
+vigil's own code is under the MIT License (LICENSE). Parts of it are derived from open-source code, or are test
 data taken from it; each is listed here with its version, the files derived from it, and its licence, which stays that of
-its authors. A SwiftPM package crashcart links without copying (server/Package.swift) is not
+its authors. A SwiftPM package vigil links without copying (server/Package.swift) is not
 listed: its licence is in its own repository.
 
 | upstream | version | derived here | licence |
@@ -19,7 +19,7 @@ listed: its licence is in its own repository.
 | [AOSP](https://android.googlesource.com/platform/system/core)'s `debuggerd/proto/tombstone.proto` | android-14.0.0_r1 | `server/Sources/Tombstone/tombstone.proto` (a copy) and `server/Sources/Tombstone/tombstone.pb.swift` (protoc-gen-swift's output from it, by `scripts/tombstone-proto.sh`) | Apache-2.0, the Android Open Source Project's; the file states none |
 
 The answers of tools recorded in server/testdata (R8's retrace, llvm-symbolizer, c++filt, atos, swift-demangle)
-are the output of running them on crashcart's own fixtures, not copies of the tools.
+are the output of running them on vigil's own fixtures, not copies of the tools.
 
 ## swiftlang/swift: Apache License 2.0 with Runtime Library Exception
 

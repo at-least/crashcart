@@ -10,7 +10,7 @@ import Testing
 func makeStore() async throws -> (Store, path: String) {
   let folder = FileManager.default.temporaryDirectory.appending(path: "store-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-  let path = folder.appending(path: "crashcart.db").path
+  let path = folder.appending(path: "vigil.db").path
   try await Store.make(at: path)
   return (try await Store(path: path), path)
 }
@@ -525,7 +525,7 @@ final class QueryEnd: Sendable {
 
 @Test func aDatabaseHalfMadeLeavesNoFile() async throws {
   let folder = FileManager.default.temporaryDirectory.appending(path: "store-\(UUID().uuidString)")
-  let path = folder.appending(path: "crashcart.db").path
+  let path = folder.appending(path: "vigil.db").path
   // a directory where SQLite keeps its log: the file is made, and the tables are not
   try FileManager.default.createDirectory(atPath: path + "-wal", withIntermediateDirectories: true)
   await #expect(throws: (any Error).self) { try await Store.make(at: path) }
@@ -576,11 +576,11 @@ final class QueryEnd: Sendable {
               subject: .group(id: GroupID(rawValue: 1), rule: rule), before: 0, after: 1,
               expected: 0),
             deploy: DeployID(rawValue: 1), sessions: 4),
-          verdict: evidence, by: "crashcart", at: now)
+          verdict: evidence, by: "vigil", at: now)
         try tx.move(
           finding, to: .fixed(commit: fix, declaredAt: now, by: TokenName(rawValue: "a")),
           by: "a", at: now)
-        try tx.move(finding, to: state, by: "crashcart", at: now)
+        try tx.move(finding, to: state, by: "vigil", at: now)
       }
       return try tx.read.groupWindowCounts(
         project: project, deploy: DeployID(rawValue: 2), release: ReleaseID(rawValue: 2),
@@ -620,7 +620,7 @@ final class QueryEnd: Sendable {
         Untracked(
           group: GroupID(rawValue: 1), events: 10,
           installs: GroupInstalls(installs: 3, isAtLeast: false), from: now, to: now),
-        by: "crashcart", at: now)
+        by: "vigil", at: now)
     }
     // fixed out of id order; the one between them stays open
     for finding in [ids[2], ids[0]] {

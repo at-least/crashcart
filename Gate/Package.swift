@@ -17,7 +17,7 @@ let strict: [SwiftSetting] = [
 let oneGate: Target.Dependency = .product(name: "OneGate", package: "OneGate")
 
 let package = Package(
-  name: "crashcart-gate",
+  name: "vigil-gate",
   // OneGate starts a program in a folder with posix_spawn_file_actions_addchdir, which macOS 26 has
   platforms: [.macOS(.v26)],
   dependencies: [

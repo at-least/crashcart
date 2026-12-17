@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// What an upload answers: the ids read from inside the file.
 struct Uploaded: Decodable, Equatable {
@@ -87,7 +87,7 @@ struct Uploaded: Decodable, Equatable {
       exits: [
         API.AndroidExit(
           reason: 4, status: 0, importance: 100, pssKB: 0, rssKB: 0,
-          at: at(nowMilliseconds - 60_000), processName: "app.crashcart.e2e", pid: 4242,
+          at: at(nowMilliseconds - 60_000), processName: "app.vigil.e2e", pid: 4242,
           javaStackTrace: "java.lang.IllegalStateException\n\tat app.Main.run(Main.kt:1)\n")
       ])
     #expect(try await sendBatch(server, key: key, batch).status == 200)

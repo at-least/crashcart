@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// A second R8 map id, of a build whose mapping a test leaves out.
 let otherMapID = "7d1e0f4b9a3c5e6f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7"
@@ -383,7 +383,7 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
       #expect(after.first?.unsymbolicated?.errors == 1)
       #expect(after.first?.unsymbolicated?.missing.map(\.kind) == ["elf"])
       #expect(after.first?.unsymbolicated?.missing.map(\.debugID) == [libcrasher])
-      #expect(after.first?.detail.contains("crashcart brief --id setup-shop") == true)
+      #expect(after.first?.detail.contains("vigil brief --id setup-shop") == true)
       // it is no group and no finding: the setup item is the only work
       #expect(try await work(server, token: agent, all: true).map(\.id) == ["setup-shop"])
     }

@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// The brief's sections, in order.
 let briefSections = [
@@ -11,7 +11,7 @@ let briefSections = [
 
 /// The brief through the CLI, as an agent reads it.
 func brief(_ server: Server, token: String, _ id: String) async throws -> String {
-  let run = try await server.run(["brief", "--id", id], environment: ["CRASHCART_TOKEN=\(token)"])
+  let run = try await server.run(["brief", "--id", id], environment: ["VIGIL_TOKEN=\(token)"])
   guard run.end == .exited(0) else {
     throw HarnessError(description: "brief \(id): \(run.end) \(run.stdout) \(run.stderr)")
   }
@@ -218,7 +218,7 @@ private func strings(in json: Any) -> [String] {
       }
       func page(_ arguments: [String]) async throws -> Page {
         let run = try await server.run(
-          ["findings"] + arguments, environment: ["CRASHCART_TOKEN=\(agent)"])
+          ["findings"] + arguments, environment: ["VIGIL_TOKEN=\(agent)"])
         return try JSONDecoder().decode(Page.self, from: Data(run.stdout.utf8))
       }
       let first = try await page([])
@@ -229,7 +229,7 @@ private func strings(in json: Any) -> [String] {
       #expect(second.rows.map(\.id) == ["51", "setup-shop"])
       #expect(second.about.cut == nil)
       let refused = try await server.run(
-        ["findings", "--cursor", "fifty"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["findings", "--cursor", "fifty"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(try errors(Data(refused.stdout.utf8)).map(\.code) == ["PARAMETER_ERROR.INVALID"])
     }
   }

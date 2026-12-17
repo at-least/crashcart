@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 @Test func aBatchSentAgainIsStoredOnce() async throws {
   try await withServer { server in
@@ -22,7 +22,7 @@ import Testing
       #expect(output.batchID == batchID.uuidString.lowercased())
     }
     let logs = try await server.run(
-      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["logs", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(logs.end == .exited(0))
     let rows = try answer(logs.stdout).rows
     #expect(rows.map(\.untrustedMessage) == ["cart is empty", "checkout failed"])
@@ -46,7 +46,7 @@ import Testing
     let response = try await sendBatch(server, key: key, batch)
     #expect(response.status == 200)
     let logs = try await server.run(
-      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["logs", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(try answer(logs.stdout).rows.map(\.untrustedMessage) == ["kept"])
     let unreadable = try server.journal().filter { $0.contains(#""unreadable":1"#) }
     #expect(!unreadable.isEmpty)

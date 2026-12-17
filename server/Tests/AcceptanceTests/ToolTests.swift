@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 @Test func everyRouteAnswersTheErrorShape() async throws {
   try await withServer { server in
@@ -69,7 +69,7 @@ import Testing
     let http = try await server.send(
       .get, "/api/v1/logs", headers: [(name: "Authorization", value: "Bearer \(token)")])
     #expect(http.status == 400)
-    let cli = try await server.run(["logs"], environment: ["CRASHCART_TOKEN=\(token)"])
+    let cli = try await server.run(["logs"], environment: ["VIGIL_TOKEN=\(token)"])
     #expect(cli.end == .exited(2))
     let mcp = try await mcpCall(
       server, token: token, #"{"name":"logs","arguments":{"project":"  "}}"#)
@@ -107,9 +107,9 @@ import Testing
     let cli = try await createToken(server, "cli-agent")
     let mcp = try await createToken(server, "mcp-agent")
     #expect(
-      try await server.run(["projects"], environment: ["CRASHCART_TOKEN=\(cli)"]).end == .exited(0))
+      try await server.run(["projects"], environment: ["VIGIL_TOKEN=\(cli)"]).end == .exited(0))
     #expect(
-      try await server.run(["logs"], environment: ["CRASHCART_TOKEN=\(cli)"]).end == .exited(2))
+      try await server.run(["logs"], environment: ["VIGIL_TOKEN=\(cli)"]).end == .exited(2))
     let call = try await mcpCall(
       server, token: mcp, #"{"name":"logs","arguments":{"project":"shop"}}"#)
     #expect(!call.isError)
@@ -144,7 +144,7 @@ import Testing
       var rows: [Row]
     }
     let first = try await server.run(
-      ["logs", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(token)"])
+      ["logs", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
     let page = try JSONDecoder().decode(Page.self, from: Data(first.stdout.utf8))
     #expect(page.rows.count == 500)
     #expect(
@@ -152,7 +152,7 @@ import Testing
       "\(page.about)")
     let second = try await server.run(
       ["logs", "--project", "shop", "--from_ms", String(at), "--skip", "500"],
-      environment: ["CRASHCART_TOKEN=\(token)"])
+      environment: ["VIGIL_TOKEN=\(token)"])
     let next = try JSONDecoder().decode(Page.self, from: Data(second.stdout.utf8))
     #expect(next.about.cut == nil)
     let messages = (page.rows + next.rows).map(\.untrustedMessage)
@@ -160,7 +160,7 @@ import Testing
   }
 }
 
-/// An agent in a session the developer opens is crashcart's one reader: no tool hands work to a person, asks for one
+/// An agent in a session the developer opens is vigil's one reader: no tool hands work to a person, asks for one
 /// or speaks of one.
 @Test func noToolAsksForAPerson() async throws {
   try await withServer { server in

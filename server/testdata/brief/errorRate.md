@@ -110,12 +110,12 @@ ebd996d6
 libcrasher.so
 ```
 
-  Step: upload the unstripped library the NDK build leaves to /api/v1/symbols?project=shop; or, when libcrasher.so is a vendor's binary no symbol file exists for, a person declares it on the server: crashcart-admin binary declare shop libcrasher.so --reason <why it has no symbol file>
+  Step: upload the unstripped library the NDK build leaves to /api/v1/symbols?project=shop; or, when libcrasher.so is a vendor's binary no symbol file exists for, a person declares it on the server: vigil-admin binary declare shop libcrasher.so --reason <why it has no symbol file>
 
 ## Notes
 
-- 2025-12-10T21:53:20Z crashcart: opened by a deploy's look.
+- 2025-12-10T21:53:20Z vigil: opened by a deploy's look.
 
 ## Next
 
-Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run `crashcart fix --id 7 --commit <its whole SHA>`. If no fix is needed, `crashcart dismiss --id 7 --reason <why>`.
+Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run `vigil fix --id 7 --commit <its whole SHA>`. If no fix is needed, `vigil dismiss --id 7 --reason <why>`.

@@ -37,7 +37,7 @@ private func jars(environment: [String: String]) -> String {
   let caches = environment["XDG_CACHE_HOME"].flatMap {
     $0.isEmpty ? nil : $0
   }
-  return (caches ?? NSHomeDirectory() + "/.cache") + "/crashcart-gate"
+  return (caches ?? NSHomeDirectory() + "/.cache") + "/vigil-gate"
 }
 
 /// The Kotlin files of `folder`, the unit tests' sources.
@@ -133,7 +133,7 @@ private func aPlantedPrintlnIsReported(by detekt: Detekt) throws {
     let copy = "\(folder)/src"
     try FileManager.default.copyItem(atPath: "\(sdk)/src", toPath: copy)
     try refuseADetektThatMissesThePlant(
-      package: "crashcart.sdk", in: "\(copy)/main/java/crashcart/sdk"
+      package: "vigil.sdk", in: "\(copy)/main/java/vigil/sdk"
     ) { _ in try attempt(detekt.words(for: copy)) }
   }
 }

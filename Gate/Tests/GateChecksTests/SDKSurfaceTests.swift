@@ -3,10 +3,10 @@ import Testing
 @testable import GateChecks
 
 private let kotlin = """
-  package crashcart.sdk
+  package vigil.sdk
 
   /** A doc comment with a brace { and `fun hidden()` in it. */
-  public object Crashcart {
+  public object Vigil {
       public const val VERSION: String = "2.0 { fun inAString() }"
       @Volatile private var started: Boolean = false
 
@@ -33,7 +33,7 @@ private let kotlin = """
       }
 
       public companion object {
-          public fun shared(): Crashcart = this
+          public fun shared(): Vigil = this
       }
   }
 
@@ -56,18 +56,18 @@ private let kotlin = """
 @Test func theKotlinSurfaceIsWhatAnAppCanName() {
   #expect(
     kotlinSurface(kotlin) == [
-      "crashcart", "crashcart.version", "crashcart.start", "crashcart.installid",
-      "crashcart.severity",
-      "crashcart.shared", "options", "options.url", "options.retries", "options.close",
+      "vigil", "vigil.version", "vigil.start", "vigil.installid",
+      "vigil.severity",
+      "vigil.shared", "options", "options.url", "options.retries", "options.close",
       "attributes",
     ])
 }
 
 private let swift = """
-  import CrashcartWire
+  import VigilWire
 
   /// A doc comment with `public func hidden()` in it.
-  public enum Crashcart {
+  public enum Vigil {
     public static let version = "2.0 { public func inAString() }"
     private static var started = false
     public private(set) static var installID = ""
@@ -112,8 +112,8 @@ private let swift = """
 @Test func theSwiftSurfaceIsWhatSaysPublic() {
   #expect(
     swiftSurface(swift) == [
-      "crashcart", "crashcart.version", "crashcart.installid", "crashcart.start",
-      "crashcart.severity",
+      "vigil", "vigil.version", "vigil.installid", "vigil.start",
+      "vigil.severity",
       "options", "options.url", "options.init", "options.subscript", "options.close",
       "options.retries",
       "sink", "sink.write", "sender.send",
@@ -126,11 +126,11 @@ private let swift = """
     "public enum Severity: String, Codable, Sendable {\n  case info, warn\n  case error\n  case fatal\n}"
   #expect(swiftSeverities(wire) == ["info", "warn", "error", "fatal"])
   #expect(
-    swiftSeverities("public enum Crashcart {\n\(wire)\n}") == ["info", "warn", "error", "fatal"])
+    swiftSeverities("public enum Vigil {\n\(wire)\n}") == ["info", "warn", "error", "fatal"])
   #expect(swiftSeverities("enum Level { case info }") == [])
 }
 
-/// Two SDKs of one surface: `start` and `log` on Crashcart, and the four severities.
+/// Two SDKs of one surface: `start` and `log` on Vigil, and the four severities.
 private func twoSDKs(
   kotlinExtra: String = "", swiftExtra: String = "",
   swiftCases: String = "info, warn, error, fatal",
@@ -139,7 +139,7 @@ private func twoSDKs(
   -> [RepositoryFile]
 {
   let kotlin = """
-    public object Crashcart {
+    public object Vigil {
         public fun start() {}
         public fun log() {}
     \(kotlinExtra)
@@ -152,7 +152,7 @@ private func twoSDKs(
     }
     """
   let swift = """
-    public enum Crashcart {
+    public enum Vigil {
       public static func start() {}
       public static func log() {}
     \(swiftExtra)
@@ -162,13 +162,13 @@ private func twoSDKs(
     }
     """
   return [
-    RepositoryFile(path: "sdk/android/src/main/java/crashcart/sdk/Crashcart.kt", text: kotlin),
+    RepositoryFile(path: "sdk/android/src/main/java/vigil/sdk/Vigil.kt", text: kotlin),
     RepositoryFile(
-      path: "sdk/android/src/main/java/crashcart/sdk/Sender.kt", text: "internal class Sender"),
-    RepositoryFile(path: "sdk/swift/Sources/CrashcartSDK/Crashcart.swift", text: swift),
-    RepositoryFile(path: "sdk/swift/Sources/CrashcartSDK/Sender.swift", text: "struct Sender {}"),
+      path: "sdk/android/src/main/java/vigil/sdk/Sender.kt", text: "internal class Sender"),
+    RepositoryFile(path: "sdk/swift/Sources/VigilSDK/Vigil.swift", text: swift),
+    RepositoryFile(path: "sdk/swift/Sources/VigilSDK/Sender.swift", text: "struct Sender {}"),
     RepositoryFile(
-      path: "sdk/android/src/main/java/crashcart/sdk/api/Api.generated.kt",
+      path: "sdk/android/src/main/java/vigil/sdk/api/Api.generated.kt",
       text: "\(apiVisibility) data class Launch(\n    public val installID: String,\n)\n"),
   ]
 }
@@ -180,14 +180,14 @@ private func twoSDKs(
       Finding(
         place: "sdk",
         message:
-          "Android's SDK alone offers [\"crashcart.flush\"] and iOS's alone [], of 5 and 4 names, want "
-          + "the same names on both, crashcart.start among them: give the other SDK each name, or keep it from "
+          "Android's SDK alone offers [\"vigil.flush\"] and iOS's alone [], of 5 and 4 names, want "
+          + "the same names on both, vigil.start among them: give the other SDK each name, or keep it from "
           + "an app (Kotlin's internal or private; no public in Swift)")
     ])
   #expect(
     sdkSurfaces(twoSDKs(swiftExtra: "  public static var installID = \"\"")).map(\.message) == [
-      "Android's SDK alone offers [] and iOS's alone [\"crashcart.installid\"], of 4 and 5 names, want the "
-        + "same names on both, crashcart.start among them: give the other SDK each name, or keep it from an app "
+      "Android's SDK alone offers [] and iOS's alone [\"vigil.installid\"], of 4 and 5 names, want the "
+        + "same names on both, vigil.start among them: give the other SDK each name, or keep it from an app "
         + "(Kotlin's internal or private; no public in Swift)"
     ])
 }
@@ -197,7 +197,7 @@ private func twoSDKs(
   #expect(
     sdkSurfaces(twoSDKs(apiVisibility: "public")).map(\.message) == [
       "Android's SDK alone offers [\"launch\", \"launch.installid\"] and iOS's alone [], of 6 and 4 names, want "
-        + "the same names on both, crashcart.start among them: give the other SDK each name, or keep it from an "
+        + "the same names on both, vigil.start among them: give the other SDK each name, or keep it from an "
         + "app (Kotlin's internal or private; no public in Swift)"
     ])
 }
@@ -205,8 +205,8 @@ private func twoSDKs(
 @Test func aSeverityOneSDKAloneHasIsRefused() {
   #expect(
     sdkSurfaces(twoSDKs(swiftCases: "info, warn, error")).map(\.message) == [
-      "Android's severities are [\"info\", \"warn\", \"error\", \"fatal\"] (enum class Severity in Crashcart.kt) "
-        + "and iOS's [\"info\", \"warn\", \"error\"] (enum Severity in sdk/swift/Sources/CrashcartSDK/Crashcart.swift), "
+      "Android's severities are [\"info\", \"warn\", \"error\", \"fatal\"] (enum class Severity in Vigil.kt) "
+        + "and iOS's [\"info\", \"warn\", \"error\"] (enum Severity in sdk/swift/Sources/VigilSDK/Vigil.swift), "
         + "want [\"info\", \"warn\", \"error\", \"fatal\"] on both: write the same cases in that order"
     ])
 }
@@ -216,15 +216,15 @@ private func caps(
 ) -> [RepositoryFile] {
   [
     RepositoryFile(
-      path: "sdk/swift/Sources/CrashcartSDK/LogQueue.swift",
+      path: "sdk/swift/Sources/VigilSDK/LogQueue.swift",
       text: "init(dir: URL, cap: Int = batchLimitBytes) {"),
     RepositoryFile(
-      path: "sdk/swift/Sources/CrashcartSDK/Recorder.swift", text: "init(\(recorder)) {"),
+      path: "sdk/swift/Sources/VigilSDK/Recorder.swift", text: "init(\(recorder)) {"),
     RepositoryFile(
-      path: "sdk/android/src/main/java/crashcart/sdk/LogQueue.kt",
+      path: "sdk/android/src/main/java/vigil/sdk/LogQueue.kt",
       text: "internal const val \(android)\n"),
     RepositoryFile(
-      path: "sdk/swift/Sources/CrashcartWire/JSON.swift", text: "public let \(wire)\n"),
+      path: "sdk/swift/Sources/VigilWire/JSON.swift", text: "public let \(wire)\n"),
   ]
 }
 
@@ -242,15 +242,15 @@ private func caps(
     ])
   #expect(
     sdkBatchCaps(caps(android: android, wire: "batchLimitBytes = limit")).map(\.place) == [
-      "sdk/swift/Sources/CrashcartWire/JSON.swift"
+      "sdk/swift/Sources/VigilWire/JSON.swift"
     ])
   #expect(
     sdkBatchCaps(
       caps(android: android, wire: "batchLimitBytes = 5 << 20", recorder: "cap: Int = 1 << 20")
-    ).map(\.place) == ["sdk/swift/Sources/CrashcartSDK/Recorder.swift"])
+    ).map(\.place) == ["sdk/swift/Sources/VigilSDK/Recorder.swift"])
 }
 
 @Test func theCheckOfTheSurfaceSaysItReadsTooLittle() {
-  let files = twoSDKs().filter { $0.fileExtension != ".kt" || $0.path.hasSuffix("/Crashcart.kt") }
+  let files = twoSDKs().filter { $0.fileExtension != ".kt" || $0.path.hasSuffix("/Vigil.kt") }
   #expect(sdkSurfaces(files).map(\.place) == ["git ls-files"])
 }

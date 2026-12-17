@@ -21,8 +21,8 @@ extension Routes {
 func statusCount(_ lines: Int) -> String {
   switch lines {
   case 0: "No status line stands."
-  case 1: "1 status line stands: crashcart status reads it."
-  default: "\(lines) status lines stand: crashcart status reads them."
+  case 1: "1 status line stands: vigil status reads it."
+  default: "\(lines) status lines stand: vigil status reads them."
   }
 }
 
@@ -78,19 +78,19 @@ struct StatusLineJSON: Encodable {
         missing: unread.missing.map { .init(kind: $0.kind.rawValue, debugID: $0.id) })
       detail =
         "The project's errors of the last week that could not be read for a missing symbol file: they made no "
-        + "group, so no finding was opened and no agent has them. crashcart brief --id \(setupPrefix)\(project) "
+        + "group, so no finding was opened and no agent has them. vigil brief --id \(setupPrefix)\(project) "
         + "lists each file with its step."
     case .noSignal(let project):
       self.line = "noSignal"
       self.project = project
-      detail = "Nothing has arrived for the project: is the app sending to crashcart?"
+      detail = "Nothing has arrived for the project: is the app sending to vigil?"
     case .staleSignal(let project, let lastAt):
       self.line = "staleSignal"
       self.project = project
       lastBatchAtMs = lastAt.rawValue / 1_000
       detail =
         "Nothing has arrived for the project for \(signalStaleAfter / 3_600_000_000) hours: is the app still "
-        + "sending to crashcart?"
+        + "sending to vigil?"
     case .noDeploy(let project):
       self.line = "noDeploy"
       self.project = project
@@ -112,7 +112,7 @@ struct StatusLineJSON: Encodable {
       self.gaps = gaps
       detail =
         "The project's release steps left \(gaps == 1 ? "a gap" : "\(gaps) gaps"), so some frames name nothing or "
-        + "some deploys have no commits: crashcart brief --id \(setupPrefix)\(project) lists each with its step."
+        + "some deploys have no commits: vigil brief --id \(setupPrefix)\(project) lists each with its step."
     }
   }
 }

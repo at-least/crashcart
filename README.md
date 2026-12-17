@@ -1,4 +1,4 @@
-# crashcart
+# vigil
 
 Agents write this project entirely. It is fully optimized for agent vibe
 coding and debugging.
@@ -9,38 +9,38 @@ express is code, and comments hold only what code cannot express.
 
 ## What it is
 
-crashcart tells a coding agent what a project's apps and servers did in
+vigil tells a coding agent what a project's apps and servers did in
 production, so it can find what broke, fix it, see whether the fix held and see
 where to improve next. Only agents read it: you open a Claude Code session, and
-its agent pulls from crashcart through MCP or the CLI. crashcart pushes
+its agent pulls from vigil through MCP or the CLI. vigil pushes
 nothing, runs no agent of its own and has no page.
 
 A project is one codebase: its iOS and Android apps and its servers, however
-many machines they run on, all report to one crashcart. Apps carry crashcart's
+many machines they run on, all report to one vigil. Apps carry vigil's
 own SDK (`sdk/android`, `sdk/swift`), which sends the platform's own reports
 of a crash, a hang or a kill (Android's exit records, iOS's MetricKit), the
 app's log lines, each error it logs with where it was logged, and operations: a
 named piece of work (a purchase, a sign-in) with its outcome and duration.
-Servers carry crashcart's server SDK (`sdk/server`), which takes their log lines
+Servers carry vigil's server SDK (`sdk/server`), which takes their log lines
 and the spans of each request on the same wire, and a request an app makes
 carries its trace, so the app's failure and the server's lines of that request
 read as one.
 
 It aims for enough to judge, not every record: normal traffic is sampled where
-it starts, at a rate crashcart sets, while a problem (a crash, an error, a
+it starts, at a rate vigil sets, while a problem (a crash, an error, a
 failed or too slow operation) is always sent with the lines that led to it.
 That keeps a whole cluster in one SQLite file.
 
-After each release crashcart compares it with the releases before and opens a
+After each release vigil compares it with the releases before and opens a
 finding for whatever got worse: a new or returning crash or error, a higher
 crash, error or failure rate, an operation that got slower or is used less.
 Once a day it also opens a few for problems no finding names yet, so a project
 just connected gives an agent work from its first day. An agent reads the
-finding, fixes the code and names the fix commit; crashcart closes the finding
+finding, fixes the code and names the fix commit; vigil closes the finding
 only after a release brings that commit and the problem stays away.
 
-The code is at github.com/at-least/crashcart, under the MIT License. No SDK,
-service or wire format of Sentry's is used; the open-source code crashcart's
+The code is at github.com/at-least/vigil, under the MIT License. No SDK,
+service or wire format of Sentry's is used; the open-source code vigil's
 symbolication is ported from is listed in THIRD_PARTY_NOTICES.md.
 
 ## How it fits together
@@ -59,8 +59,8 @@ a deploy ────► verification (the new release vs the ones before)
 ```
 
 ```
-apps (crashcart SDK)           ──sampled records, every problem──┐
-servers (crashcart SDK)        ──sampled traces, every problem───┼──► crashcart ──► SQLite, files
+apps (vigil SDK)           ──sampled records, every problem──┐
+servers (vigil SDK)        ──sampled traces, every problem───┼──► vigil ──► SQLite, files
 release and deploy steps       ──symbol files, commits───────────┘        ▲
                                                                           │ status, findings, briefs, queries
                                                an agent in a Claude Code session (MCP or the CLI)

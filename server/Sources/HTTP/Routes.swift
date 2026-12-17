@@ -87,7 +87,7 @@ struct Routes: Sendable {
     return APIError(
       status: .notFound, code: .notFound,
       detail:
-        "nothing at \(method.rawValue) \(path): `crashcart help` lists the commands, as MCP's "
+        "nothing at \(method.rawValue) \(path): `vigil help` lists the commands, as MCP's "
         + "tools/list does")
   }
 
@@ -110,7 +110,7 @@ struct Routes: Sendable {
   /// The token a request's `Authorization: Bearer` names, if it has `scope`.
   func token(_ request: Request, scope: TokenScope) async throws -> APIToken {
     let create =
-      scope == .agent ? "crashcart token create <name>" : "crashcart token create <name> --scope ci"
+      scope == .agent ? "vigil token create <name>" : "vigil token create <name> --scope ci"
     guard let secret = bearer(request) else {
       throw APIError(
         status: .unauthorized, code: .notAuthorized,
@@ -119,7 +119,7 @@ struct Routes: Sendable {
     guard let token = try await service.token(secret: secret) else {
       throw APIError(
         status: .unauthorized, code: .notAuthorized,
-        detail: "the token is not one crashcart knows: crashcart token list names the tokens")
+        detail: "the token is not one vigil knows: vigil token list names the tokens")
     }
     guard token.scope == scope else {
       throw APIError(

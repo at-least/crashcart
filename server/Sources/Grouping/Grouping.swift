@@ -76,7 +76,7 @@ private func sitesFrames(_ frames: [Frame]) -> [Frame] {
 }
 
 /// The package of the Kotlin SDK's classes, as a mapping retraces them.
-let kotlinSDKPackage = "crashcart.sdk."
+let kotlinSDKPackage = "vigil.sdk."
 
 /// The symbol file of the app's own a native frame was read without: one missing, or one that could not be read,
 /// which depends on the other files its report named. A platform's binary never lacks one: no upload answers it, and

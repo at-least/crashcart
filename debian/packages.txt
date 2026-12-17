@@ -1,9 +1,9 @@
-# crashcart's Debian 13 packages: every word not after a # is a package.
+# vigil's Debian 13 packages: every word not after a # is a package.
 # Three sections, each headed by a line that is only `# build`, `# run` or `# server`:
 #   build:  what building and testing needs beyond the compiler and zlib's headers;
 #   run:    what the shipped binary loads or reads at run time (the box installs it, RUNBOOK.md Install step 1;
-#           `gate linux` holds bin/crashcart-linux-amd64 to it and `gate release-check` installs it in its bare Debian);
-#   server: what the box itself needs for crashcart, not the binary (the box alone; never the builder).
+#           `gate linux` holds bin/vigil-linux-amd64 to it and `gate release-check` installs it in its bare Debian);
+#   server: what the box itself needs for vigil, not the binary (the box alone; never the builder).
 # debian/section.sh is the one reader of the sections.
 
 # build
@@ -13,7 +13,7 @@
 # run
 # each library ldd shows for the binary, by its package (dpkg -S): glibc's, libstdc++'s, libgcc's, and zlib (Foundation's
 # and NIO's), SQLite being inside the binary (OneDB carries it); ca-certificates for the tools' https calls to a
-# crashcart (`crashcart attention` with CRASHCART_URL), files read at first use.
+# vigil (`vigil attention` with VIGIL_URL), files read at first use.
 libc6 libstdc++6 libgcc-s1 zlib1g ca-certificates
 
 # server

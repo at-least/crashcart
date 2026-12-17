@@ -1,10 +1,10 @@
-import CrashcartWire
 import Domain
 import Foundation
 import Ingest
 import Reports
 import SwiftProtobuf
 import Testing
+import VigilWire
 
 @testable import Tombstone
 
@@ -114,7 +114,7 @@ extension API.SendBatch.Input {
   #expect(try plan(batch).debugIDs == [])
 }
 
-/// A native crash's tombstone is stored without the process's logcat tail, which debuggerd writes into it and crashcart
+/// A native crash's tombstone is stored without the process's logcat tail, which debuggerd writes into it and vigil
 /// does not keep; an ANR's text dump is stored as it came.
 @Test func aNativeCrashsTombstoneIsStoredWithoutTheProcesssLogs() throws {
   var batch = androidBatch()

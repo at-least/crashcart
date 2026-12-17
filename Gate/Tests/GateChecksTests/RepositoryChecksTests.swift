@@ -90,18 +90,18 @@ private func repositoryWithOneName() -> [RepositoryFile] {
   let ported = [
     "server/Sources/CxxDemangle/Parser+Types.swift", "server/Tests/CxxDemangleTests/Cases.swift",
     "server/Sources/DebugInfo/Arch.swift", "server/Sources/DebugInfo/ELF.swift",
-    "server/Sources/DebugInfo/Planted.swift", "sdk/swift/Sources/CrashcartSDK/Planted.swift",
+    "server/Sources/DebugInfo/Planted.swift", "sdk/swift/Sources/VigilSDK/Planted.swift",
   ]
   let files =
     [
       RepositoryFile(path: "THIRD_PARTY_NOTICES.md", text: notices),
-      RepositoryFile(path: "server/Sources/DebugInfo/Own.swift", text: "// crashcart's own\n"),
+      RepositoryFile(path: "server/Sources/DebugInfo/Own.swift", text: "// vigil's own\n"),
       RepositoryFile(path: "server/testdata/src/Recorded.swift", text: header),
     ] + ported.map { RepositoryFile(path: $0, text: header) }
   let findings = unnoticedPorts(files)
   #expect(
     findings.map(\.place) == [
-      "server/Sources/DebugInfo/Planted.swift:1", "sdk/swift/Sources/CrashcartSDK/Planted.swift:1",
+      "server/Sources/DebugInfo/Planted.swift:1", "sdk/swift/Sources/VigilSDK/Planted.swift:1",
     ])
   #expect(
     findings.first?.message
@@ -110,7 +110,7 @@ private func repositoryWithOneName() -> [RepositoryFile] {
 }
 
 @Test func theCheckOfTheNoticesSaysItReadNone() {
-  let own = RepositoryFile(path: "server/Sources/Domain/Own.swift", text: "// crashcart's own\n")
+  let own = RepositoryFile(path: "server/Sources/Domain/Own.swift", text: "// vigil's own\n")
   #expect(unnoticedPorts([own]).map(\.place) == ["THIRD_PARTY_NOTICES.md"])
   let notices = RepositoryFile(path: "THIRD_PARTY_NOTICES.md", text: "")
   #expect(unnoticedPorts([own, notices]).map(\.place) == ["git ls-files"])
@@ -240,11 +240,11 @@ private let sdkManifest = """
   import PackageDescription
 
   let package = Package(
-    name: "CrashcartSDK",
+    name: "VigilSDK",
     targets: [
-      .target(name: "CrashcartWire", path: "sdk/swift/Sources/CrashcartWire"),
-      .target(name: "CrashcartSDK", dependencies: ["CrashcartWire"]),
-      .testTarget(name: "CrashcartSDKTests", dependencies: ["CrashcartSDK", "CrashcartWire"]),
+      .target(name: "VigilWire", path: "sdk/swift/Sources/VigilWire"),
+      .target(name: "VigilSDK", dependencies: ["VigilWire"]),
+      .testTarget(name: "VigilSDKTests", dependencies: ["VigilSDK", "VigilWire"]),
     ]
   )
   """
@@ -271,7 +271,7 @@ private let sdkManifest = """
   #expect(swiftSDKManifest(spelledOut, .root).map(\.place) == ["Package.swift:7"])
   // an empty list of dependencies is none
   let empty = sdkManifest.replacing(
-    "path: \"sdk/swift/Sources/CrashcartWire\"", with: "dependencies: []")
+    "path: \"sdk/swift/Sources/VigilWire\"", with: "dependencies: []")
   #expect(empty != sdkManifest)
   #expect(swiftSDKManifest(empty, .root) == [])
 }
@@ -281,19 +281,19 @@ private let sdkManifest = """
     "    .testTarget(", with: "    .target(name: \"Extras\"),\n    .testTarget(")
   #expect(
     swiftSDKManifest(third, .root).map(\.message) == [
-      "has the library targets [\"CrashcartWire\", \"CrashcartSDK\", \"Extras\"], want CrashcartWire then "
-        + "CrashcartSDK alone: the batch's types, which the server takes too, and the SDK"
+      "has the library targets [\"VigilWire\", \"VigilSDK\", \"Extras\"], want VigilWire then "
+        + "VigilSDK alone: the batch's types, which the server takes too, and the SDK"
     ])
   let product = sdkManifest.replacing(
-    "dependencies: [\"CrashcartWire\"]),",
-    with: "dependencies: [\"CrashcartWire\", .product(name: \"Lib\", package: \"lib\")]),")
+    "dependencies: [\"VigilWire\"]),",
+    with: "dependencies: [\"VigilWire\", .product(name: \"Lib\", package: \"lib\")]),")
   #expect(
     swiftSDKManifest(product, .root).map(\.message) == [
-      "CrashcartSDK depends on [\"CrashcartWire\", \"<not a string literal>\"], want nothing but "
-        + "\"CrashcartWire\": an app gets the SDK with no dependency"
+      "VigilSDK depends on [\"VigilWire\", \"<not a string literal>\"], want nothing but "
+        + "\"VigilWire\": an app gets the SDK with no dependency"
     ])
   let wireDepends = sdkManifest.replacing(
-    "path: \"sdk/swift/Sources/CrashcartWire\"", with: "dependencies: [\"Other\"]")
+    "path: \"sdk/swift/Sources/VigilWire\"", with: "dependencies: [\"Other\"]")
   #expect(swiftSDKManifest(wireDepends, .root).map(\.place) == ["Package.swift"])
 }
 
@@ -301,7 +301,7 @@ private let sdkManifest = """
 private let withServer = sdkManifest.replacing(
   "    .testTarget(",
   with:
-    "    .target(name: \"CrashcartWireServer\", dependencies: [\"CrashcartWire\"]),\n    .testTarget("
+    "    .target(name: \"VigilWireServer\", dependencies: [\"VigilWire\"]),\n    .testTarget("
 )
 
 @Test func theServersSideOfTheAPIIsInTheSDKsOwnPackageAlone() {
@@ -309,14 +309,14 @@ private let withServer = sdkManifest.replacing(
   #expect(swiftSDKManifest(withServer, .sdk) == [])
   #expect(
     swiftSDKManifest(sdkManifest, .sdk).map(\.message) == [
-      "has the library targets [\"CrashcartWire\", \"CrashcartSDK\"], want CrashcartWire, CrashcartSDK "
-        + "then CrashcartWireServer alone: the batch's types, which the server takes too, the SDK, and the "
+      "has the library targets [\"VigilWire\", \"VigilSDK\"], want VigilWire, VigilSDK "
+        + "then VigilWireServer alone: the batch's types, which the server takes too, the SDK, and the "
         + "server's side of the API, which OneRPC writes beside the types"
     ])
   #expect(
     swiftSDKManifest(withServer, .root).map(\.message) == [
-      "has the library targets [\"CrashcartWire\", \"CrashcartSDK\", \"CrashcartWireServer\"], want "
-        + "CrashcartWire then CrashcartSDK alone: the batch's types, which the server takes too, and the SDK"
+      "has the library targets [\"VigilWire\", \"VigilSDK\", \"VigilWireServer\"], want "
+        + "VigilWire then VigilSDK alone: the batch's types, which the server takes too, and the SDK"
     ])
 }
 
@@ -337,7 +337,7 @@ private let withServer = sdkManifest.replacing(
   let path = "Gate/Package.swift"
   let manifest = """
     let package = Package(
-      name: "crashcart-gate",
+      name: "vigil-gate",
       dependencies: [
         .package(url: "\(gatePackages[0])", exact: "604.0.0"),
         .package(url: "\(gatePackages[1])", revision: "4d522d9"),
@@ -359,7 +359,7 @@ private let withServer = sdkManifest.replacing(
           "takes the package https://example.com/lib.git: remove it, since the gate takes "
           + "\(gatePackages.joined(separator: " and ")) alone and is otherwise its own code")
     ])
-  let none = RepositoryFile(path: path, text: "let package = Package(name: \"crashcart-gate\")")
+  let none = RepositoryFile(path: path, text: "let package = Package(name: \"vigil-gate\")")
   #expect(gateDependencies([none]).map(\.place) == [path, path, path])
   #expect(gateDependencies([]).map(\.place) == [path])
 }

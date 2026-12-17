@@ -15,13 +15,13 @@ extension Routes {
     guard let slug = request.uri.queryParameters["project"].map(String.init), !slug.isEmpty else {
       throw APIError.parameter(
         .required, "project",
-        "project is required: the slug of the project the symbol file's app is (crashcart project create)"
+        "project is required: the slug of the project the symbol file's app is (vigil project create)"
       )
     }
     guard let project = try await service.project(slug: slug) else {
       throw APIError(
         status: .notFound, code: .notFound,
-        detail: "no project is named \(slug): crashcart project create \(slug) creates it",
+        detail: "no project is named \(slug): vigil project create \(slug) creates it",
         parameter: "project")
     }
     let tooLarge = APIError(

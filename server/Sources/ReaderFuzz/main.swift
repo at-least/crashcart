@@ -4,7 +4,6 @@
 // input is left in the output folder. Usage: ReaderFuzz <seconds> <seed> <testdata folder> <output folder>
 import Budget
 import CraftedInputs
-import CrashcartWire
 import DebugInfo
 import Domain
 import Foundation
@@ -13,6 +12,7 @@ import Retrace
 import Symbolicate
 import Synchronization
 import Tombstone
+import VigilWire
 
 /// One input may take this much processor time: a spent budget of the largest fixture takes well under it in a debug
 /// build. The clock's time would also count what other programs of a busy machine run meanwhile; an input that waits

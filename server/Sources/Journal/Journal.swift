@@ -1,6 +1,6 @@
-import CrashcartWire
 import Foundation
 public import Logging
+import VigilWire
 
 /// How much a line asks of whoever reads the journal: a failure of the server's or of what it depends on is `error`,
 /// a refusal a client or a person caused `notice`, a decision or a stored thing `info`.

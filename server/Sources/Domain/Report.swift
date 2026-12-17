@@ -137,7 +137,7 @@ public enum Frame: Equatable, Sendable, Codable {
   }
 }
 
-/// `#fileID`, `#function` and `#line` where the app's Swift code called `Crashcart.log`.
+/// `#fileID`, `#function` and `#line` where the app's Swift code called `Vigil.log`.
 public struct SourceFrame: Equatable, Sendable, Codable {
   /// The module and the file: `Shop/Checkout.swift`.
   public var fileID: String

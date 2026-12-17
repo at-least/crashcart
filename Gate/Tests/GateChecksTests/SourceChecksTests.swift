@@ -101,9 +101,9 @@ func places(
 
 @Test func jsonEncoderIsMadeOnlyByTheGeneratedWire() {
   #expect(places("let e = JSONEncoder()") == ["1:9"])
-  #expect(places("let e = JSONEncoder.init()", target: "CrashcartWire") == ["1:9"])
+  #expect(places("let e = JSONEncoder.init()", target: "VigilWire") == ["1:9"])
   #expect(
-    places("func makeJSONEncoder() -> JSONEncoder {\n  JSONEncoder()\n}", target: "CrashcartWire")
+    places("func makeJSONEncoder() -> JSONEncoder {\n  JSONEncoder()\n}", target: "VigilWire")
       == ["2:3"])
   #expect(places("let e = Foundation.JSONEncoder()") == ["1:9"])
   #expect(places("let e: JSONEncoder = .init()") == ["1:22"])
@@ -272,13 +272,13 @@ func places(
     ])
   #expect(places("import Logging\nlet logger = Logger(label: \"x\")", target: "HTTP") == [])
   let entry = SourceFile(
-    path: "Sources/crashcart/Main.swift", target: "crashcart", isTest: false, text: "import Logging"
+    path: "Sources/vigil/Main.swift", target: "vigil", isTest: false, text: "import Logging"
   )
   #expect(check(entry, in: manifest).isEmpty)
   let command = SourceFile(
-    path: "Sources/crashcart/Admin.swift", target: "crashcart", isTest: false,
+    path: "Sources/vigil/Admin.swift", target: "vigil", isTest: false,
     text: "import Logging")
-  #expect(check(command, in: manifest).map(\.place) == ["Sources/crashcart/Admin.swift:1:1"])
+  #expect(check(command, in: manifest).map(\.place) == ["Sources/vigil/Admin.swift:1:1"])
 }
 
 @Test func aCClockReadInADecisionIsRefused() {
@@ -299,7 +299,7 @@ func places(
   #expect(
     places(
       "let settings = Settings(environment: ProcessInfo.processInfo.environment)",
-      path: "server/Sources/crashcart/Main.swift", target: "crashcart") == [])
+      path: "server/Sources/vigil/Main.swift", target: "vigil") == [])
   #expect(
     places(
       "let home = ProcessInfo.processInfo.environment[\"HOME\"]", target: "AcceptanceTests",
@@ -443,16 +443,16 @@ func places(
       in: manifest
     ).map(\.message) == [
       "Symbolicate is a decision target and runs no program: do the work in Symbolicate's own Swift instead of "
-        + "Process, since symbolication and every other decision is crashcart's own code in its process"
+        + "Process, since symbolication and every other decision is vigil's own code in its process"
     ])
 }
 
 @Test func onlyTheHarnessRunsAProgramAndNeverByFoundationsProcess() {
   #expect(places("let tool = Process()", target: "Store") == ["1:12"])
   #expect(places("let tool = Process()", isTest: true) == ["1:12"])
-  #expect(places("let tool = Process()", target: "CrashcartHarness") == ["1:12"])
+  #expect(places("let tool = Process()", target: "VigilHarness") == ["1:12"])
   let spawn = "let status = posix_spawn(&pid, path, nil, nil, arguments, nil)"
-  #expect(places(spawn, target: "CrashcartHarness") == [])
+  #expect(places(spawn, target: "VigilHarness") == [])
   #expect(places(spawn, isTest: true) == ["1:14"])
   #expect(
     check(
@@ -460,9 +460,9 @@ func places(
         path: "F.swift", target: "AcceptanceTests", isTest: true, text: "let tool = Process()"),
       in: manifest
     ).map(\.message) == [
-      "AcceptanceTests runs a program with Process: only CrashcartHarness runs one, by posix_spawn, since "
+      "AcceptanceTests runs a program with Process: only VigilHarness runs one, by posix_spawn, since "
         + "Foundation's Process reads past readdir's buffer among the tests' open descriptors on Linux (a signal "
-        + "11); a test calls CrashcartHarness's run(_:_:environment:in:), and the server runs no program"
+        + "11); a test calls VigilHarness's run(_:_:environment:in:), and the server runs no program"
     ])
 }
 

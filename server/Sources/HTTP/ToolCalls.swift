@@ -46,7 +46,7 @@ extension Routes {
       throw APIError(
         status: .badRequest, code: .invalid,
         detail:
-          "POST \(tool.path) takes one JSON object of its parameters, as `crashcart \(tool.name.rawValue)` "
+          "POST \(tool.path) takes one JSON object of its parameters, as `vigil \(tool.name.rawValue)` "
           + "sends it")
     }
   }

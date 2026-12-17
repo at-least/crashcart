@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 /// One error of the error shape, as a caller reads it.
 struct ErrorItem: Decodable, Equatable {

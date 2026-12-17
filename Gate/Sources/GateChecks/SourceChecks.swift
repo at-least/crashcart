@@ -114,7 +114,7 @@ private final class Checker: SyntaxVisitor {
   /// Logger, and the executable's entry bootstraps it; the server's own lines are journal(_:)'s typed events.
   var mayLog: Bool {
     file.isTest || file.target == "Journal" || file.target == Role.http
-      || (file.target == "crashcart" && file.path.hasSuffix("/Main.swift"))
+      || (file.target == "vigil" && file.path.hasSuffix("/Main.swift"))
   }
   var loggingWords: String {
     "\(file.target) logs through swift-log: write a typed Encodable event with journal(_:), the one way the "
@@ -477,7 +477,7 @@ private final class Checker: SyntaxVisitor {
     if isSource, type == "JSONEncoder" {
       refuse(
         node,
-        "JSONEncoder() is made only by CrashcartWire's generated OneRPCWire.encoder, which sorts keys and writes / "
+        "JSONEncoder() is made only by VigilWire's generated OneRPCWire.encoder, which sorts keys and writes / "
           + "bare: use OneRPCWire.encoder")
     }
     return .visitChildren
@@ -645,7 +645,7 @@ private final class Checker: SyntaxVisitor {
     refuse(
       node,
       "\(file.target) is a decision target and runs no program: do the work in \(file.target)'s own Swift "
-        + "instead of \(run), since symbolication and every other decision is crashcart's own code in its "
+        + "instead of \(run), since symbolication and every other decision is vigil's own code in its "
         + "process")
   }
 

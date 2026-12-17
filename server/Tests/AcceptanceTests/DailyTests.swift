@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 let daySeconds: Int64 = 86_400
 
@@ -180,7 +180,7 @@ func findingOne(_ folder: URL) async throws -> String {
     try await withServer(in: folder, clockOffsetSeconds: 31 * daySeconds) { server in
       try await waitForTheStartPasses(server)
       let gone = try await server.run(
-        ["event", "--id", "1"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["event", "--id", "1"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(try errors(Data(gone.stdout.utf8)).map(\.code) == ["NOT_FOUND"])
       #expect(try await event(server, token: agent, 2).symbolication == "done")
       // the first day's report body and lines file went with their day's directories
@@ -380,7 +380,7 @@ func unsettledFindings(_ server: Server, _ credentials: Credentials) async throw
       let brief = try await brief(server, token: await credentials.agent, "1")
       let held =
         "Deploys 3 and 4 held the commit, but their windows held unsymbolicated errors, any of which may be "
-        + "the error it fixed: crashcart brief --id setup-shop names the missing symbol files."
+        + "the error it fixed: vigil brief --id setup-shop names the missing symbol files."
       for (surface, text) in [("the status tool", line), ("the brief", brief)] {
         #expect(text.contains(held), "\(surface): \(text)")
         #expect(!text.contains("Was it merged and released?"), "\(surface): \(text)")

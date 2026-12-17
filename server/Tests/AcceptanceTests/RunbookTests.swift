@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 /// The `sql` blocks of RUNBOOK.md, in its order.
 private func runbookQueries() throws -> [String] {
@@ -49,7 +49,7 @@ private func runbookQueries() throws -> [String] {
     for query in queries {
       // the project's id, which query 1 answers
       let ran = try outcome([
-        "sqlite3", "-bail", folder.appending(path: "crashcart.db").path,
+        "sqlite3", "-bail", folder.appending(path: "vigil.db").path,
         query.replacingOccurrences(of: "?", with: "1"),
       ])
       #expect(ran.end == .exited(0), "\(query)\n\(ran.text)")

@@ -337,7 +337,7 @@ let buildFilesRead = [
   "e2e/android/app/build.gradle",
 ]
 
-/// An app takes crashcart's own SDK and the server answers its own wire format: no build file takes a module, a
+/// An app takes vigil's own SDK and the server answers its own wire format: no build file takes a module, a
 /// plugin or a package of Sentry's. The ported files name their source in their headers, which this does not read.
 func sentryInBuildFiles(_ files: [RepositoryFile]) -> [Finding] {
   let buildNames: Set<String> = ["Package.swift", "Package.resolved"]
@@ -370,8 +370,8 @@ func sentryInBuildFiles(_ files: [RepositoryFile]) -> [Finding] {
 
 /// An app that takes the SDK takes nothing with it but Kotlin's own serialization, which depends on the Kotlin
 /// standard library alone (server/SPEC.md 5.1): the SDK serves other apps too, and one library brings its own (a
-/// Connect client brought five into an app). The Swift SDK takes nothing beyond CrashcartWire, its own module, and so
-/// does CrashcartWireServer, the server's side of the API, which the SDK's own package holds and an app's leaves out.
+/// Connect client brought five into an app). The Swift SDK takes nothing beyond VigilWire, its own module, and so
+/// does VigilWireServer, the server's side of the API, which the SDK's own package holds and an app's leaves out.
 func sdkDependencies(_ files: [RepositoryFile]) -> [Finding] {
   var findings: [Finding] = []
   let gradlePath = "sdk/android/build.gradle"
@@ -513,17 +513,17 @@ struct SwiftSDKManifest {
 
   /// The package an app takes.
   static let root = SwiftSDKManifest(
-    path: "Package.swift", targets: ["CrashcartWire", "CrashcartSDK"],
+    path: "Package.swift", targets: ["VigilWire", "VigilSDK"],
     said:
-      "CrashcartWire then CrashcartSDK alone: the batch's types, which the server takes too, and the SDK"
+      "VigilWire then VigilSDK alone: the batch's types, which the server takes too, and the SDK"
   )
   /// The SDK's own package, which also holds the server's side of the API, as OneRPC writes it beside the types; an
   /// app's leaves it out.
   static let sdk = SwiftSDKManifest(
     path: "sdk/swift/Package.swift",
-    targets: ["CrashcartWire", "CrashcartSDK", "CrashcartWireServer"],
+    targets: ["VigilWire", "VigilSDK", "VigilWireServer"],
     said:
-      "CrashcartWire, CrashcartSDK then CrashcartWireServer alone: the batch's types, which the server takes too, "
+      "VigilWire, VigilSDK then VigilWireServer alone: the batch's types, which the server takes too, "
       + "the SDK, and the server's side of the API, which OneRPC writes beside the types")
 }
 
@@ -542,7 +542,7 @@ func swiftSDKManifest(_ manifest: String, _ wanted: SwiftSDKManifest) -> [Findin
   }
   for target in calls.targets {
     guard let dependencies = target.dependencies, !dependencies.isEmpty,
-      dependencies != ["CrashcartWire"]
+      dependencies != ["VigilWire"]
     else {
       continue
     }
@@ -551,7 +551,7 @@ func swiftSDKManifest(_ manifest: String, _ wanted: SwiftSDKManifest) -> [Findin
         place: path,
         message:
           "\(target.name) depends on \(dependencies.map { $0 ?? "<not a string literal>" }), want "
-          + "nothing but \"CrashcartWire\": an app gets the SDK with no dependency"))
+          + "nothing but \"VigilWire\": an app gets the SDK with no dependency"))
   }
   return findings
 }

@@ -1,8 +1,8 @@
-import CrashcartWire
-import CrashcartWireServer
 import Domain
 import Foundation
 import Hummingbird
+import VigilWire
+import VigilWireServer
 
 /// What a caller branches on: server/SPEC.md section 5.3's codes.
 enum ErrorCode: String, Encodable, CaseIterable {

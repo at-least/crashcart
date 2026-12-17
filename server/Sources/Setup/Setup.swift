@@ -77,5 +77,5 @@ extension Gap {
 
 /// The admin command that declares `binary` symbol-less, as a gap's step and a refusal say it.
 public func declareCommand(project slug: String, binary: String) -> String {
-  "crashcart-admin binary declare \(slug) \(binary) --reason <why it has no symbol file>"
+  "vigil-admin binary declare \(slug) \(binary) --reason <why it has no symbol file>"
 }

@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// Creates a project through the CLI and answers its ingest key.
 func createProject(_ server: Server, _ slug: String) async throws -> String {

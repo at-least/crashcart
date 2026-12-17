@@ -1,8 +1,8 @@
 import Budget
-import CrashcartWire
 import Domain
 import Foundation
 import Testing
+import VigilWire
 
 @testable import Reports
 
@@ -20,7 +20,7 @@ func exit(
   AndroidExit(
     releaseVersion: "1.4.0", releaseBuild: "212", reason: reason, status: status,
     importance: importance, pssKB: 0, rssKB: 0, atMilliseconds: 1_765_400_000_000,
-    description: nil, processName: "app.crashcart.e2e", pid: 4242, trace: trace,
+    description: nil, processName: "app.vigil.e2e", pid: 4242, trace: trace,
     javaStackTrace: javaStackTrace)
 }
 

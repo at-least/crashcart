@@ -97,9 +97,9 @@ func tombstone(nestingGroups depth: Int) -> [UInt8] {
   buffer.logs = [log]
   whole.logBuffers = [buffer]
   var fd = FD()
-  fd.path = "/data/user/0/app.crashcart.e2e/files/diary.txt"
+  fd.path = "/data/user/0/app.vigil.e2e/files/diary.txt"
   whole.openFds = [fd]
-  whole.commandLine = ["app.crashcart.e2e", "--token=secret"]
+  whole.commandLine = ["app.vigil.e2e", "--token=secret"]
   var dump = MemoryDump()
   dump.registerName = "x0"
   dump.memory = Data("a card number near the crash".utf8)

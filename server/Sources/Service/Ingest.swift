@@ -1,11 +1,11 @@
 import Blobs
-import CrashcartWire
 public import Domain
 import Foundation
 public import Ingest
 import Keep
 import Store
 import Verify
+import VigilWire
 
 public enum IngestOutcome: Equatable, Sendable {
   case stored(StoredBatch)

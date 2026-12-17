@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 @Test func theSetupBriefNamesTheKeptReportsThatLackedEachFile() async throws {
   try await withServer { server in
@@ -14,7 +14,7 @@ import Testing
         + [javaCrash(pid: 5, message: "x")])
     let markdown = try await brief(server, token: agent, "setup-shop")
     #expect(
-      markdown.contains("`crashcart event --id <id>` reads each: 3, 2, 1"), "\(markdown)")
+      markdown.contains("`vigil event --id <id>` reads each: 3, 2, 1"), "\(markdown)")
     let newest = try await event(server, token: agent, 3)
     #expect(newest.untrustedBody != nil)
   }
@@ -33,7 +33,7 @@ import Testing
       #expect(try await deploys(server, token: agent).map(\.version) == ["1.0"])
       // the live deploy is in every answer, the last day's among them
       let lastDay = try await server.run(
-        ["deploys", "--project", "shop"], environment: ["CRASHCART_TOKEN=\(agent)"])
+        ["deploys", "--project", "shop"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(lastDay.end == .exited(0), "\(lastDay.stdout)")
       let rows = try JSONDecoder().decode(DeploysAnswer.self, from: Data(lastDay.stdout.utf8)).rows
       #expect(rows.map(\.version) == ["1.0"])
@@ -42,7 +42,7 @@ import Testing
         [
           "deploys", "--project", "shop", "--from_ms", "0", "--to_ms", "\(nowMilliseconds + 1_000)",
         ],
-        environment: ["CRASHCART_TOKEN=\(agent)"])
+        environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(old.end == .exited(0), "\(old.stdout)")
     }
   }

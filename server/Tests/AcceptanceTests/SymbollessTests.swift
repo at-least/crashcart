@@ -1,7 +1,7 @@
-import CrashcartHarness
-import CrashcartWire
 import Foundation
 import Testing
+import VigilHarness
+import VigilWire
 
 /// The recorded tombstone's crashing library, as its frames and a setup gap name it.
 let vendorBinary = "libcrasher.so"
@@ -106,7 +106,7 @@ func declareVendorBinary(_ server: Server) async throws {
       server, key: key, version: "1.0", count: 4, exits: [try nativeCrash(pid: 1)])
     try await waitForJournal(server, #""msg":"worker: symbolicated""#)
     let command =
-      "crashcart-admin binary declare shop \(vendorBinary) --reason <why it has no symbol file>"
+      "vigil-admin binary declare shop \(vendorBinary) --reason <why it has no symbol file>"
     let setup = try await brief(server, token: agent, "setup-shop")
     #expect(setup.contains("/api/v1/symbols?project=shop"), "\(setup)")
     #expect(setup.contains(command), "\(setup)")
@@ -117,7 +117,7 @@ func declareVendorBinary(_ server: Server) async throws {
     let refused = try await verb(
       server, token: agent, ["dismiss", "--id", "setup-shop", "--reason", "a vendor's"])
     #expect(refused.end == .exited(2))
-    #expect(refused.stdout.contains("crashcart-admin binary declare"), "\(refused.stdout)")
+    #expect(refused.stdout.contains("vigil-admin binary declare"), "\(refused.stdout)")
 
     try await declareVendorBinary(server)
     // the gap is computed when read: the release that named the id before the declaration has none now

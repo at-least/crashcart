@@ -7,8 +7,8 @@ import OneGate
     gateMain(
       on: [.linux, .macOS],
       test: TestCommand { _ in
-        // two checkouts' runs share the machine's cores and its one Android emulator, crashcart-api34 on port 5580
-        try holdTheGateLock(named: "crashcart")
+        // two checkouts' runs share the machine's cores and its one Android emulator, vigil-api34 on port 5580
+        try holdTheGateLock(named: "vigil")
         return [
           testdataScriptsPart, serverPart,
           kotlinSDKPart(environment: ProcessInfo.processInfo.environment), swiftSDKPart,
@@ -25,7 +25,7 @@ import OneGate
             try run(["scripts/tombstone-proto.sh"])
           }
         },
-        // the binary the box runs, bin/crashcart-linux-amd64, built and then started once on a database its init
+        // the binary the box runs, bin/vigil-linux-amd64, built and then started once on a database its init
         // made; not part of `gate test`, which builds the debug configuration alone: a release build after a change
         // takes 20 s to 4 minutes
         Command("linux") { _, _ in

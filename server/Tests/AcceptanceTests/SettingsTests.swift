@@ -1,6 +1,6 @@
-import CrashcartHarness
 import Foundation
 import Testing
+import VigilHarness
 
 @Test func aSettingServeCannotStartOnIsRefusedNamingItAndItsFix() async throws {
   try await withServer { server in
@@ -10,7 +10,7 @@ import Testing
     try files.createDirectory(at: closed, withIntermediateDirectories: true)
     // a database there, so what is refused is the directory SQLite keeps its -wal and -shm in
     try files.copyItem(
-      at: folder.appending(path: "crashcart.db"), to: closed.appending(path: "crashcart.db"))
+      at: folder.appending(path: "vigil.db"), to: closed.appending(path: "vigil.db"))
     try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: closed.path)
     defer { try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: closed.path) }
     let noDatabase = folder.appending(path: "notes.txt")
@@ -19,38 +19,38 @@ import Testing
     let unmade = folder.appending(path: "unmade.db")
     try Data().write(to: unmade)
     let otherSchema = folder.appending(path: "other-schema.db")
-    var database = try Data(contentsOf: folder.appending(path: "crashcart.db"))
+    var database = try Data(contentsOf: folder.appending(path: "vigil.db"))
     // the low byte of PRAGMA user_version in SQLite's file header
     database[63] = 2
     try database.write(to: otherSchema)
     let readOnly = folder.appending(path: "read-only.db")
-    try files.copyItem(at: folder.appending(path: "crashcart.db"), to: readOnly)
+    try files.copyItem(at: folder.appending(path: "vigil.db"), to: readOnly)
     try files.setAttributes([.posixPermissions: 0o444], ofItemAtPath: readOnly.path)
     let port = try #require(server.url.port)
     let cases: [(settings: [String], words: [String])] = [
       (["DATABASE_PATH="], ["DATABASE_PATH is required"]),
       (
-        ["DATABASE_PATH=\(folder.path)/absent/crashcart.db"],
+        ["DATABASE_PATH=\(folder.path)/absent/vigil.db"],
         [
-          "DATABASE_PATH is \(folder.path)/absent/crashcart.db", "where no database is",
-          "crashcart init",
+          "DATABASE_PATH is \(folder.path)/absent/vigil.db", "where no database is",
+          "vigil init",
         ]
       ),
       (
         ["DATABASE_PATH=\(folder.path)"],
-        ["DATABASE_PATH is \(folder.path), a directory", "\(folder.path)/crashcart.db"]
+        ["DATABASE_PATH is \(folder.path), a directory", "\(folder.path)/vigil.db"]
       ),
       (
-        ["DATABASE_PATH=\(closed.path)/crashcart.db"],
-        ["DATABASE_PATH is \(closed.path)/crashcart.db", "cannot write the directory"]
+        ["DATABASE_PATH=\(closed.path)/vigil.db"],
+        ["DATABASE_PATH is \(closed.path)/vigil.db", "cannot write the directory"]
       ),
       (
         ["DATABASE_PATH=\(noDatabase.path)"],
-        ["DATABASE_PATH is \(noDatabase.path)", "not a database crashcart made", "move it away"]
+        ["DATABASE_PATH is \(noDatabase.path)", "not a database vigil made", "move it away"]
       ),
       (
         ["DATABASE_PATH=\(unmade.path)"],
-        ["DATABASE_PATH is \(unmade.path)", "not a database crashcart made", "move it away"]
+        ["DATABASE_PATH is \(unmade.path)", "not a database vigil made", "move it away"]
       ),
       (
         ["DATABASE_PATH=\(otherSchema.path)"],
@@ -66,7 +66,7 @@ import Testing
       ),
       (
         ["BLOB_DIR=\(folder.path)/absent-blobs"],
-        ["BLOB_DIR is \(folder.path)/absent-blobs", "does not exist", "crashcart init"]
+        ["BLOB_DIR is \(folder.path)/absent-blobs", "does not exist", "vigil init"]
       ),
       (
         ["BLOB_DIR=\(noDatabase.path)"],
@@ -97,7 +97,7 @@ import Testing
       for part in words {
         #expect(run.stderr.contains(part), "\(settings) lacks \(part): \(run.stderr)")
       }
-      #expect(run.stderr.hasPrefix("crashcart: "), "\(settings): \(run.stderr)")
+      #expect(run.stderr.hasPrefix("vigil: "), "\(settings): \(run.stderr)")
     }
     // IPv6's brackets hold the host's colons: the port is what follows the last one, here one past the range
     let bracketed = try await server.run(["serve"], environment: ["LISTEN_ADDR=[::1]:99999"])
@@ -112,7 +112,7 @@ import Testing
     for (setting, words) in [
       ("PUBLIC_URL=", "PUBLIC_URL is required"),
       ("PUBLIC_URL=junk", "PUBLIC_URL is junk, not an http or https URL"),
-      ("PUBLIC_URL=ftp://crashcart.example", "not an http or https URL"),
+      ("PUBLIC_URL=ftp://vigil.example", "not an http or https URL"),
       ("PUBLIC_URL=https://", "not an http or https URL"),
     ] {
       let run = try await server.run(["project", "create", "shop"], environment: [setting])
@@ -120,25 +120,25 @@ import Testing
       #expect(run.stderr.contains(words), "\(setting): \(run.stderr)")
     }
     let made = try await server.run(
-      ["project", "create", "shop"], environment: ["PUBLIC_URL=https://crashcart.example/"])
+      ["project", "create", "shop"], environment: ["PUBLIC_URL=https://vigil.example/"])
     #expect(made.end == .exited(0), "\(made.stderr)")
-    #expect(made.stdout.contains(#""https://crashcart.example/api/v1/symbols?project=shop""#))
+    #expect(made.stdout.contains(#""https://vigil.example/api/v1/symbols?project=shop""#))
   }
 }
 
 /// SQLite folds the log beside the database into it when the last connection closes: a command that ended without
-/// closing would leave its writes in crashcart.db-wal, out of a copy of crashcart.db alone.
+/// closing would leave its writes in vigil.db-wal, out of a copy of vigil.db alone.
 @Test func aCommandThatEndsLeavesEveryWriteInTheDatabasesOwnFile() async throws {
   func besideTheDatabase(_ folder: URL) throws -> [String] {
     try FileManager.default.contentsOfDirectory(atPath: folder.path).filter {
-      $0.hasPrefix("crashcart.db-")
+      $0.hasPrefix("vigil.db-")
     }
   }
   try await withFolder { folder in
     let other = folder.appending(path: "other")
     try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
     let environment = [
-      "DATABASE_PATH=\(other.path)/crashcart.db", "BLOB_DIR=\(other.path)/blobs",
+      "DATABASE_PATH=\(other.path)/vigil.db", "BLOB_DIR=\(other.path)/blobs",
     ]
     try await withServer(in: folder) { server in
       _ = try await createProject(server, "shop")
@@ -169,7 +169,7 @@ import Testing
       #expect(
         run.stderr.contains("DATABASE_PATH is \(wrong), where no database is"),
         "\(command): \(run.stderr)")
-      #expect(run.stderr.contains("crashcart init"), "\(command): \(run.stderr)")
+      #expect(run.stderr.contains("vigil init"), "\(command): \(run.stderr)")
       #expect(!files.fileExists(atPath: wrong), "\(command) made \(wrong)")
     }
     let wrongBlobs = folder.appending(path: "blbos").path
@@ -181,7 +181,7 @@ import Testing
     #expect(!files.fileExists(atPath: wrongBlobs), "project create made \(wrongBlobs)")
 
     // init makes both, refuses a database that is there, and leaves none where it refuses the blob directory
-    let new = folder.appending(path: "second/crashcart.db").path
+    let new = folder.appending(path: "second/vigil.db").path
     let noFolder = try await server.run(["init"], environment: ["DATABASE_PATH=\(new)"])
     #expect(noFolder.end == .exited(2), "\(noFolder.stderr)")
     #expect(noFolder.stderr.contains("mkdir -p \(folder.path)/second"), "\(noFolder.stderr)")
@@ -195,7 +195,7 @@ import Testing
       ["init"], environment: ["DATABASE_PATH=\(new)", "BLOB_DIR=\(shut.path)/blobs"])
     #expect(unwritable.end == .exited(2), "\(unwritable.stderr)")
     #expect(
-      unwritable.stderr.contains("BLOB_DIR is \(shut.path)/blobs, which crashcart cannot write"),
+      unwritable.stderr.contains("BLOB_DIR is \(shut.path)/blobs, which vigil cannot write"),
       "\(unwritable.stderr)")
     #expect(!files.fileExists(atPath: new), "init refused the blob directory and left \(new)")
     let second = ["DATABASE_PATH=\(new)", "BLOB_DIR="]

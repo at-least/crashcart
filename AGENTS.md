@@ -1,4 +1,4 @@
-# crashcart
+# vigil
 
 server/SPEC.md is the server's design and DESIGN.md an app's setup, both for agents; README.md is for people. This file
 holds only what the maintainer's global ~/.claude/CLAUDE.md asks of every repo. lab (Debian 13) and the mini (a Mac) are
@@ -16,7 +16,7 @@ is a note on the commit: `git fetch origin '+refs/notes/*:refs/notes/*' && git n
 What an agent runs by hand is done on lab, but for this, which is the mini's alone:
 
 - The Swift SDK's acceptance and end-to-end tests: `gate test` on the mini builds AcceptanceTests with
-  CrashcartSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a
+  VigilSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a
   simulator the gate makes for the run and deletes after it.
 - The Swift SDK: `gate test` on the mini builds the root `Package.swift`, which an app takes the SDK by, and runs
   `sdk/swift`'s tests. `gate format` rewrites its layout.
@@ -29,4 +29,4 @@ What an agent runs by hand is done on lab, but for this, which is the mini's alo
   dir>` (SwiftShapes.dSYM's DWARF file), run from a path that names no account; the scripts print the debug ids the
   tests name.
 
-From lab: `ask-mini crashcart "<message>"`; the mini answers with `ask-lab` (the global ~/.claude/CLAUDE.md, Tools).
+From lab: `ask-mini vigil "<message>"`; the mini answers with `ask-lab` (the global ~/.claude/CLAUDE.md, Tools).
