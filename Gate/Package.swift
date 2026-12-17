@@ -26,7 +26,7 @@ let package = Package(
     // writes both sides of the SDKs' API from one schema
     .package(url: "https://github.com/at-least/OneRPC.git", exact: "0.23.0"),
     // what a gate is made of: its parts and steps, the programs they start by posix_spawn, the shared detekt check
-    .package(url: "https://github.com/at-least/OneGate.git", exact: "0.33.1"),
+    .package(url: "https://github.com/at-least/OneGate.git", exact: "0.33.2"),
   ],
   targets: [
     // what is read of the release binary and its journal, from what the tools and the server print

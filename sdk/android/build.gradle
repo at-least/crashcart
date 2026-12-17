@@ -18,10 +18,11 @@ android {
     defaultConfig {
         minSdk 24
     }
-    java {
-        toolchain {
-            languageVersion = JavaLanguageVersion.of(17)
-        }
+    // class files an app on Java 17 reads, compiled by whatever JDK the app's build runs on (17 or later): a toolchain
+    // of 17 would make every build of an app need a JDK 17 on its machine, which Debian 13 does not package
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 
