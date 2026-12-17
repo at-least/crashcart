@@ -1,18 +1,14 @@
-/// A line the app logged through the SDK, as the server keeps it: a batch's lines are one stored body of these.
-public struct Line: Equatable, Sendable, Codable {
-  public var atMilliseconds: Int64
+/// A line the app logged through the SDK, as ingest planned it.
+public struct Line: Equatable, Sendable {
+  /// By the instance's clock, a millisecond the wire said.
+  public var at: Timestamp
   public var severity: Severity
   public var message: String
 
-  public init(atMilliseconds: Int64, severity: Severity, message: String) {
-    self.atMilliseconds = atMilliseconds
+  public init(at: Timestamp, severity: Severity, message: String) {
+    self.at = at
     self.severity = severity
     self.message = message
-  }
-
-  private enum CodingKeys: String, CodingKey {
-    case atMilliseconds = "at_ms"
-    case severity, message
   }
 }
 

@@ -36,7 +36,7 @@ public let queryTimeLimit: Duration = .seconds(10)
 public func window(fromMilliseconds: Int64?, toMilliseconds: Int64?, keptDays: Int?, now: Timestamp)
   throws(QueryRefusal) -> Window
 {
-  let nowMilliseconds = now.rawValue / 1_000
+  let nowMilliseconds = now.milliseconds
   let to = toMilliseconds ?? nowMilliseconds
   let dayBefore = to.subtractingReportingOverflow(86_400_000)
   let from = fromMilliseconds ?? (dayBefore.overflow ? .min : dayBefore.partialValue)
@@ -112,51 +112,38 @@ extension Service {
     try await query { tx in try tx.projectSignals() }
   }
 
-  /// The lines in the window, oldest first, past the first `skip`, at most `limit`. A lines file is read only while
-  /// it can hold one of them: the files are in the order of their first line.
+  /// The lines in the window by the instances' clocks, by time, then arrival, past the first `skip`, at most `limit`.
+  /// The window is not held to the kept days, which bound arrival: a line kept is shown whatever its device's clock
+  /// said.
   public func logs(slug: String, install: String?, window: Window, skip: Int, limit: Int)
     async throws(QueryRefusal) -> LogsAnswer
   {
-    let found = try await query { tx -> (Project, [StoredLines])? in
+    let from = Timestamp(clampingMilliseconds: window.fromMilliseconds)
+    let to = window.to
+    let found = try await query {
+      tx -> (page: [StoredLine], cut: (next: Timestamp, before: Int)?)? in
       guard let project = try tx.project(slug: slug) else { return nil }
-      return (
-        project,
-        try tx.lines(project: project.id, install: install, from: window.keptFrom, to: window.to)
-      )
+      // one past the page tells whether it was cut, and where the next one starts
+      let page = try tx.lines(
+        project: project.id, instance: install, from: from, to: to, skip: skip, limit: limit + 1)
+      guard page.count > limit else { return (page, nil) }
+      let next = page[limit].at
+      let before = try tx.lineCount(
+        project: project.id, instance: install, from: from, to: next.adding(-1))
+      return (page, (next, before))
     }
-    guard let (_, rows) = found else { throw .noProject(slug: slug) }
-    let wanted = skip > Int.max - limit ? Int.max : skip + limit
-    var lines: [LogLine] = []
-    for row in rows {
-      if lines.count > wanted,
-        row.from > Timestamp(clampingMilliseconds: ordered(lines)[wanted].atMilliseconds)
-      {
-        break
-      }
-      let stored: [Line]
-      do {
-        stored = try JSONDecoder().decode([Line].self, from: try body(row.blobKey))
-      } catch {
-        throw .storage(String(describing: error))
-      }
-      for line in stored
-      where (window.fromMilliseconds...window.toMilliseconds).contains(line.atMilliseconds) {
-        lines.append(
-          LogLine(
-            atMilliseconds: line.atMilliseconds, instance: row.instance, version: row.version,
-            build: row.build, severity: line.severity, message: line.message))
-      }
+    guard let (page, cut) = found else { throw .noProject(slug: slug) }
+    let lines = page.prefix(limit).map {
+      LogLine(
+        atMilliseconds: $0.at.milliseconds, instance: $0.instance, version: $0.version,
+        build: $0.build, severity: $0.severity, message: $0.message)
     }
-    let page = ordered(lines).dropFirst(skip)
-    guard page.count > limit else {
-      return LogsAnswer(window: window, lines: Array(page), cutAt: nil)
-    }
-    let shown = Array(page.prefix(limit))
-    let next = page[page.startIndex + limit].atMilliseconds
-    // the next page starts at `next`, past the lines at that time this one and those before it showed
-    let shownAtNext = ordered(lines).prefix(wanted).filter { $0.atMilliseconds == next }.count
+    guard let cut else { return LogsAnswer(window: window, lines: lines, cutAt: nil) }
+    // the next page starts at the first line not shown, past the lines at its time this page and those before it
+    // showed: of the first skip + limit lines, those not before that time
     return LogsAnswer(
-      window: window, lines: shown, cutAt: LogsCursor(fromMilliseconds: next, skip: shownAtNext))
+      window: window, lines: lines,
+      cutAt: LogsCursor(fromMilliseconds: cut.next.milliseconds, skip: skip + limit - cut.before))
   }
 
   /// Counts one call of a tool by a token on the day of `now`.
@@ -172,12 +159,4 @@ extension Window {
     Timestamp(clampingMilliseconds: max(fromMilliseconds, partialFromMilliseconds ?? .min))
   }
   var to: Timestamp { Timestamp(clampingMilliseconds: toMilliseconds) }
-}
-
-/// By time, then install, then the order they were read in.
-private func ordered(_ lines: [LogLine]) -> [LogLine] {
-  lines.enumerated().sorted {
-    ($0.element.atMilliseconds, $0.element.instance, $0.offset)
-      < ($1.element.atMilliseconds, $1.element.instance, $1.offset)
-  }.map(\.element)
 }

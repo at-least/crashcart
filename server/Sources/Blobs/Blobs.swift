@@ -59,8 +59,8 @@ extension Int64 {
 }
 
 /// The bodies kept by the hour.
-public enum DatedBody: String, Sendable {
-  case reports, lines
+public enum DatedBody: String, Sendable, CaseIterable {
+  case reports
 }
 
 public struct RenameFailed: Error {
@@ -147,7 +147,7 @@ public struct Blobs: Sendable {
   /// epoch in UTC, answering how many it deleted; a name that is no date is left alone.
   public func deleteDays(before day: Int64) throws -> Int {
     var deleted = 0
-    for kind in [DatedBody.reports, .lines] {
+    for kind in DatedBody.allCases {
       for project in try names(in: root.appending(path: kind.rawValue)) {
         let projectFolder = root.appending(path: "\(kind.rawValue)/\(project)")
         for year in try names(in: projectFolder) {

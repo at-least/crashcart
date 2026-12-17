@@ -1,8 +1,6 @@
-import Blobs
 import Brief
 import Domain
 import Findings
-import Foundation
 import Setup
 import Store
 
@@ -27,53 +25,26 @@ extension Service {
     guard let facts = try await query({ tx in try briefFacts(FindingID(rawValue: number), tx) })
     else { throw .noFinding(id) }
     var brief = facts.brief
-    for (report, rows) in facts.samples {
+    for (report, lines) in facts.samples {
       brief.samples.append(
         Sample(
           report: report.id, receivedAt: report.receivedAt, loggedAt: report.loggedAt,
           release: ReleaseName(version: report.version, build: report.build),
           instance: report.instance, resolved: report.resolved,
-          lines: try linesBefore(report.linesUntil, in: rows)))
+          lines: lines.map {
+            SampleLine(
+              atMilliseconds: $0.at.milliseconds, severity: $0.severity.rawValue,
+              message: $0.message)
+          }))
     }
     return render(brief)
   }
-
-  /// The last `sampleLines` lines of `rows` in the `sampleLinesWindow` before `until`, oldest first.
-  private func linesBefore(_ until: Timestamp, in rows: [StoredLines]) throws(QueryRefusal)
-    -> [SampleLine]
-  {
-    let from = until.adding(-sampleLinesWindow)
-    var lines: [SampleLine] = []
-    for row in rows {
-      let stored: [Line]
-      do {
-        stored = try JSONDecoder().decode([Line].self, from: try body(row.blobKey))
-      } catch let refusal as QueryRefusal {
-        throw refusal
-      } catch {
-        throw .storage(String(describing: error))
-      }
-      for line in stored {
-        let at = Timestamp(clampingMilliseconds: line.atMilliseconds)
-        if at >= from, at <= until {
-          lines.append(
-            SampleLine(
-              atMilliseconds: line.atMilliseconds, severity: line.severity.rawValue,
-              message: line.message))
-        }
-      }
-    }
-    let ordered = lines.enumerated().sorted {
-      ($0.element.atMilliseconds, $0.offset) < ($1.element.atMilliseconds, $1.offset)
-    }.map(\.element)
-    return Array(ordered.suffix(sampleLines))
-  }
 }
 
-/// A brief's facts read on one snapshot: the samples' lines rows beside them, whose files are read after.
+/// A brief's facts read on one snapshot, each sample with its instance's last lines before it.
 struct BriefFacts: Sendable {
   var brief: Brief
-  var samples: [(BriefReport, [StoredLines])]
+  var samples: [(BriefReport, [StoredLine])]
 }
 
 private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
@@ -100,7 +71,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
   var group: GroupFacts?
   var related: [GroupLine] = []
   var ranOn: [Share] = []
-  var samples: [(BriefReport, [StoredLines])] = []
+  var samples: [(BriefReport, [StoredLine])] = []
   var named: [ReleaseName] =
     deploy.map { [ReleaseName(version: $0.version, build: $0.build)] } ?? []
   if case .group(let groupID, _) = finding.subject, let facts = try tx.briefGroup(groupID) {
@@ -118,9 +89,10 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
       samples.append(
         (
           report,
-          try tx.lines(
-            project: finding.projectID, install: report.instance,
-            from: report.linesUntil.adding(-sampleLinesWindow), to: report.linesUntil)
+          try tx.lastLines(
+            project: finding.projectID, instance: report.instance,
+            from: report.linesUntil.adding(-sampleLinesWindow), to: report.linesUntil,
+            limit: sampleLines)
         ))
     }
     let namedBy = samples.flatMap { $0.0.resolved.exceptions }.flatMap(\.frames).compactMap {

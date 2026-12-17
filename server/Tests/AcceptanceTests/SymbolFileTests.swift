@@ -92,7 +92,7 @@ struct Uploaded: Decodable, Equatable {
       ])
     #expect(try await sendBatch(server, key: key, batch).status == 200)
     let kinds = Set(try blobFiles(server).map { $0.prefix { $0 != "/" } })
-    #expect(kinds == ["lines", "reports", "symbols"])
+    #expect(kinds == ["reports", "symbols"])
     let deleted = try await server.run(["project", "delete", "shop"])
     #expect(deleted.end == .exited(0), "\(deleted.stderr)")
     #expect(try blobFiles(server).isEmpty)

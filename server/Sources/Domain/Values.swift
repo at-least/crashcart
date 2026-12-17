@@ -31,11 +31,13 @@ public struct Timestamp: RawRepresentable, Hashable, Comparable, Sendable, Codab
     return Timestamp(rawValue: sum)
   }
 
+  /// Milliseconds since the epoch, the wire's and the answers' unit, floored.
+  public var milliseconds: Int64 { rawValue.floorDivided(by: 1_000) }
   /// Minutes since the epoch, the counts' bucket.
   public var minute: Int64 { rawValue.floorDivided(by: 60_000_000) }
   /// Hours since the epoch: installs' and the timeline's bucket.
   public var hour: Int64 { rawValue.floorDivided(by: 3_600_000_000) }
-  /// Days since the epoch, UTC: `tool_days`' and `kept_installs`' day.
+  /// Days since the epoch, UTC.
   public var day: Int64 { rawValue.floorDivided(by: 86_400_000_000) }
 }
 

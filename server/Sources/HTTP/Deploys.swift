@@ -192,7 +192,7 @@ struct DeployJSON: Encodable {
     service = row.service
     version = row.version
     build = row.build
-    atMs = row.at.rawValue / 1_000
+    atMs = row.at.milliseconds
     findings = row.findings.map(\.rawValue)
     switch row.range {
     case .known(let commits): range = Range(commits: commits.map(\.rawValue))
@@ -200,7 +200,7 @@ struct DeployJSON: Encodable {
     }
     switch row.verification {
     case .watching(let next):
-      verification = Verification(state: "watching", nextLookAtMs: next.rawValue / 1_000)
+      verification = Verification(state: "watching", nextLookAtMs: next.milliseconds)
     case .decided(let verdict, let evidence):
       var decided = Verification(state: "decided")
       switch verdict {
@@ -210,7 +210,7 @@ struct DeployJSON: Encodable {
         decided.verdict = "inconclusive"
         decided.reason = reason.rawValue
       }
-      decided.lookedAtMs = evidence.lookedAt.rawValue / 1_000
+      decided.lookedAtMs = evidence.lookedAt.milliseconds
       decided.before = ExposureJSON(evidence.before)
       decided.after = ExposureJSON(evidence.after)
       decided.sessionsToDecide = evidence.sessionsToDecide.records

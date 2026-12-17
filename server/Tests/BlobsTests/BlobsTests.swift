@@ -13,8 +13,8 @@ func makeRoot() throws -> URL {
 @Test func aDatedKeyNamesItsHourInUTC() {
   // 2026-12-10T21:59:00.123456Z
   let at = Timestamp(rawValue: 1_796_939_940_123_456)
-  let key = BlobKey.dated(.lines, project: ProjectID(rawValue: 7), at: at, name: "b1")
-  #expect(key.rawValue == "lines/7/2026/12/10/21/b1")
+  let key = BlobKey.dated(.reports, project: ProjectID(rawValue: 7), at: at, name: "b1")
+  #expect(key.rawValue == "reports/7/2026/12/10/21/b1")
   let leapDay = BlobKey.dated(
     .reports, project: ProjectID(rawValue: 1), at: Timestamp(rawValue: 951_782_400_000_000),
     name: "r")
@@ -35,7 +35,7 @@ func makeRoot() throws -> URL {
 
 @Test func aBodyIsReadAsWrittenAndLeavesNoTemporaryFile() throws {
   let blobs = Blobs(root: try makeRoot())
-  let key = BlobKey(rawValue: "lines/1/2026/12/10/21/b1")
+  let key = BlobKey(rawValue: "reports/1/2026/12/10/21/b1")
   try blobs.write(Data("first".utf8), to: key)
   try blobs.write(Data("second, longer".utf8), to: key)
   #expect(try blobs.read(key) == Data("second, longer".utf8))
@@ -45,7 +45,7 @@ func makeRoot() throws -> URL {
 
 @Test func aMissingBodyThrows() throws {
   let blobs = Blobs(root: try makeRoot())
-  #expect(throws: (any Error).self) { try blobs.read(BlobKey(rawValue: "lines/none")) }
+  #expect(throws: (any Error).self) { try blobs.read(BlobKey(rawValue: "reports/none")) }
 }
 
 @Test func eachDateIsTheDayItsCivilDateNames() {
@@ -93,13 +93,13 @@ func makeRoot() throws -> URL {
   try blobs.write(Data(), to: BlobKey(rawValue: "symbols/1/elf/abc"))
   try blobs.write(Data(), to: BlobKey(rawValue: "symbols/1/elf/.abc.6F1C"))
   try blobs.write(Data(), to: BlobKey(rawValue: "symbols/2/r8Mapping/.abcd1234.77AA"))
-  try blobs.write(Data(), to: BlobKey(rawValue: "lines/1/2026/12/10/21/.b1.6F1C"))
+  try blobs.write(Data(), to: BlobKey(rawValue: "reports/1/2026/12/10/21/.b1.6F1C"))
   #expect(try blobs.deleteInterruptedSymbolFileWrites() == 2)
   #expect(blobs.exists(BlobKey(rawValue: "symbols/1/elf/abc")))
   #expect(!blobs.exists(BlobKey(rawValue: "symbols/1/elf/.abc.6F1C")))
   #expect(!blobs.exists(BlobKey(rawValue: "symbols/2/r8Mapping/.abcd1234.77AA")))
   // a dated body's goes with its day
-  #expect(blobs.exists(BlobKey(rawValue: "lines/1/2026/12/10/21/.b1.6F1C")))
+  #expect(blobs.exists(BlobKey(rawValue: "reports/1/2026/12/10/21/.b1.6F1C")))
   #expect(try Blobs(root: try makeRoot()).deleteInterruptedSymbolFileWrites() == 0)
 }
 
@@ -113,10 +113,11 @@ func makeRoot() throws -> URL {
     try blobs.write(
       Data(),
       to: .dated(
-        .lines, project: project, at: Timestamp(rawValue: start + Int64(offset) * day), name: name))
+        .reports, project: project, at: Timestamp(rawValue: start + Int64(offset) * day), name: name
+      ))
   }
   #expect(try blobs.deleteDays(before: 20_060) == 3)
-  let folder = blobs.root.appending(path: "lines/1")
+  let folder = blobs.root.appending(path: "reports/1")
   #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["2024"])
   #expect(
     try FileManager.default.contentsOfDirectory(atPath: folder.appending(path: "2024").path) == [

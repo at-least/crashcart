@@ -60,7 +60,7 @@ struct StatusLineJSON: Encodable {
     case .reportsWaiting(let reports, let oldestAt):
       self.line = "reportsWaiting"
       self.reports = reports
-      oldestAtMs = oldestAt.rawValue / 1_000
+      oldestAtMs = oldestAt.milliseconds
       detail =
         "Reports wait to be read past \(backlogStaleAfter / 60_000_000) minutes, so findings may be late. The "
         + "server's journal has the cause."
@@ -87,7 +87,7 @@ struct StatusLineJSON: Encodable {
     case .staleSignal(let project, let lastAt):
       self.line = "staleSignal"
       self.project = project
-      lastBatchAtMs = lastAt.rawValue / 1_000
+      lastBatchAtMs = lastAt.milliseconds
       detail =
         "Nothing has arrived for the project for \(signalStaleAfter / 3_600_000_000) hours: is the app still "
         + "sending to vigil?"
@@ -102,7 +102,7 @@ struct StatusLineJSON: Encodable {
       self.project = project
       self.finding = String(finding.rawValue)
       self.commit = commit.rawValue
-      declaredAtMs = declaredAt.rawValue / 1_000
+      declaredAtMs = declaredAt.milliseconds
       detail =
         "Declared fixed \(fixStaleAfter / 86_400_000_000) days ago or more, and no deploy verified or reopened "
         + "it. " + unsettledFixWords(unsettled, project: project)

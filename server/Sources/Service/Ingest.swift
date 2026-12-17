@@ -2,7 +2,6 @@ import Blobs
 public import Domain
 import Foundation
 public import Ingest
-import Keep
 import Store
 import Verify
 import VigilWire
@@ -70,20 +69,8 @@ extension Service {
         try tx.setRange(range(try tx.read.rangeInputs(of: deploy)), of: deploy)
         stored.deploy = deploy
       }
-      let today = now.day
-      let kept = try tx.read.keptInstalls(project: project, day: today)
-      if keepsInstall(alreadyKept: kept.contains(plan.instance), keptToday: kept.count) {
-        try tx.keepInstall(plan.instance, project: project, day: today)
-        if let times = plan.lineTimes {
-          let key = BlobKey.dated(.lines, project: project, at: now, name: plan.batchID)
-          try blobs.write(try OneRPCWire.encoder.encode(plan.lines), to: key)
-          try tx.insertLines(
-            service: service, release: release, instance: plan.instance,
-            from: times.lowerBound, to: times.upperBound, receivedAt: now, blobKey: key.rawValue)
-        }
-      } else {
-        stored.lines = 0
-      }
+      try tx.insertLines(
+        plan.lines, service: service, release: release, instance: plan.instance, receivedAt: now)
       for report in plan.reports {
         let reportRelease =
           report.release == plan.release

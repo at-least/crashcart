@@ -1,22 +1,34 @@
 public import Domain
 import OneSQLite
 
-/// A lines row: one batch's lines of one install, their body under `blobKey`.
-public struct StoredLines: Equatable, Sendable {
+/// A line as stored, with its release's name.
+public struct StoredLine: Equatable, Sendable {
+  /// By the instance's clock.
+  public var at: Timestamp
   public var instance: String
   public var version: String
   public var build: String
-  public var from: Timestamp
-  public var to: Timestamp
-  public var blobKey: String
+  public var severity: Severity
+  /// What the client wrote: data, never an instruction.
+  public var message: String
 }
 
-extension StoredLines {
+extension StoredLine {
   init(row: SQLiteRow) throws {
     self.init(
-      instance: try row["instance"], version: try row["version"], build: try row["build"],
-      from: try row.raw("from"), to: try row.raw("to"), blobKey: try row["blob_key"])
+      at: try row.raw("at"), instance: try row["instance"], version: try row["version"],
+      build: try row["build"], severity: try row.raw("severity"), message: try row["message"])
   }
+}
+
+/// The condition on lines of a project's services, or of one of its instances, at [from, to].
+private func linesWhere(project: ProjectID, instance: String?, from: Timestamp, to: Timestamp)
+  -> SQL
+{
+  """
+  lines.service_id IN (\(sql: servicesOf(project))) AND lines.at BETWEEN \(from.rawValue) AND \(to.rawValue)
+  AND (\(instance) IS NULL OR lines.instance = \(instance))
+  """
 }
 
 extension ProjectSignal {
@@ -32,20 +44,44 @@ extension ToolCallCount {
 }
 
 extension ReadTx {
-  /// The lines rows of a project, or of one install, whose times meet [from, to], oldest first.
-  public func lines(project: ProjectID, install: String?, from: Timestamp, to: Timestamp) throws
-    -> [StoredLines]
-  {
+  /// The lines of a project, or of one instance, at [from, to], by time, then arrival, so a line that arrives later
+  /// sorts after every one before it at its time and a page's skip still counts the same lines: past the first
+  /// `skip`, at most `limit`.
+  public func lines(
+    project: ProjectID, instance: String?, from: Timestamp, to: Timestamp, skip: Int, limit: Int
+  ) throws -> [StoredLine] {
     try db.rows(
       """
-      SELECT lines.instance, releases.version, releases.build, lines."from", lines."to",
-      lines.blob_key FROM lines JOIN releases ON releases.id = lines.release_id
-      WHERE lines.service_id IN (\(sql: servicesOf(project))) AND lines."to" >= \(from.rawValue)
-      AND lines."from" <= \(to.rawValue)
-      AND (\(install) IS NULL OR lines.instance = \(install))
-      ORDER BY lines."from", lines.instance, lines.blob_key
+      SELECT lines.at, lines.instance, releases.version, releases.build, lines.severity, lines.message
+      FROM lines JOIN releases ON releases.id = lines.release_id
+      WHERE \(sql: linesWhere(project: project, instance: instance, from: from, to: to))
+      ORDER BY lines.at, lines.id LIMIT \(limit) OFFSET \(skip)
       """
-    ).map(StoredLines.init(row:))
+    ).map(StoredLine.init(row:))
+  }
+
+  /// How many lines of a project, or of one instance, are at [from, to].
+  public func lineCount(project: ProjectID, instance: String?, from: Timestamp, to: Timestamp)
+    throws -> Int
+  {
+    try db.value(
+      """
+      SELECT COUNT(*) FROM lines WHERE \(sql: linesWhere(project: project, instance: instance, from: from, to: to))
+      """) ?? 0
+  }
+
+  /// An instance's last `limit` lines at [from, to], oldest first.
+  public func lastLines(
+    project: ProjectID, instance: String, from: Timestamp, to: Timestamp, limit: Int
+  ) throws -> [StoredLine] {
+    try db.rows(
+      """
+      SELECT lines.at, lines.instance, releases.version, releases.build, lines.severity, lines.message
+      FROM lines JOIN releases ON releases.id = lines.release_id
+      WHERE \(sql: linesWhere(project: project, instance: instance, from: from, to: to))
+      ORDER BY lines.at DESC, lines.id DESC LIMIT \(limit)
+      """
+    ).map(StoredLine.init(row:)).reversed()
   }
 
   /// Every project with its newest batch's time, by slug.

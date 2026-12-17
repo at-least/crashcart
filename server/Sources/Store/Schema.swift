@@ -181,17 +181,18 @@ let schema: [SQL] = [
   """,
   """
   CREATE TABLE "lines" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
     "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
     "instance" TEXT NOT NULL,
-    "from" INTEGER NOT NULL,
-    "to" INTEGER NOT NULL,
+    "at" INTEGER NOT NULL,
     "received_at" INTEGER NOT NULL,
-    "blob_key" TEXT NOT NULL UNIQUE
+    "severity" TEXT NOT NULL,
+    "message" TEXT NOT NULL
   )
   """,
   """
-  CREATE INDEX "lines_by_time" ON "lines"("service_id", "to")
+  CREATE INDEX "lines_by_time" ON "lines"("service_id", "at")
   """,
   """
   CREATE TABLE "findings" (
@@ -229,14 +230,6 @@ let schema: [SQL] = [
     "token" TEXT NOT NULL,
     "calls" INTEGER NOT NULL,
     PRIMARY KEY ("day", "tool", "token")
-  )
-  """,
-  """
-  CREATE TABLE "kept_installs" (
-    "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
-    "day" INTEGER NOT NULL,
-    "install_id" TEXT NOT NULL,
-    PRIMARY KEY ("project_id", "day", "install_id")
   )
   """,
   """

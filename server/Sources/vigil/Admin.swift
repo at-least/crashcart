@@ -510,7 +510,7 @@ func watched<T>(_ pass: TickPass, _ run: () async -> T) async -> T {
   let startedAt = now()
   return await saying(
     after: passRunsLongAfter,
-    { journal(PassRunningLong(pass: pass, startedAtMs: startedAt.rawValue / 1_000)) }, while: run)
+    { journal(PassRunningLong(pass: pass, startedAtMs: startedAt.milliseconds)) }, while: run)
 }
 
 enum TickPass: String, Encodable {

@@ -43,7 +43,7 @@ func drain(_ service: Service) async {
       journal(
         ReadFailed(
           report: id.rawValue, file: file, attempts: failed.attempts,
-          nextTryAtMs: failed.nextTryAt.rawValue / 1_000, error: cause))
+          nextTryAtMs: failed.nextTryAt.milliseconds, error: cause))
     }
   }
 }

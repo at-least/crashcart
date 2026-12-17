@@ -52,7 +52,8 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
 
 /// An install logs an error 40 minutes before its batch arrives (sent once it was back online): the error's sample in
 /// its brief shows the lines the install wrote in the 10 minutes before it logged the error, by its own clock, which
-/// the 10 minutes before the batch arrived would leave out.
+/// the 10 minutes before the batch arrived would leave out: its last 15 of them, oldest first, the 20 steps before cut
+/// to their last 13, and none of another install's, nor one past the 10 minutes, nor one after the error.
 @Test func aLoggedErrorsSampleShowsItsInstallsLinesBeforeItWasLogged() async throws {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
@@ -65,10 +66,11 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
       let loggedAt = runStartMilliseconds + hourSeconds * 1_000 - 40 * 60_000
       try await sendRelease(
         server, key: key, version: "2.0",
-        logs: [
-          log(loggedAt - 3 * 60_000, .info, "checkout opened"),
-          log(loggedAt, .error, "payment declined offline"),
-        ],
+        logs: (0..<20).map { log(loggedAt - 9 * 60_000 + Int64($0) * 10_000, .info, "step \($0)") }
+          + [
+            log(loggedAt - 3 * 60_000, .info, "checkout opened"),
+            log(loggedAt, .error, "payment declined offline"),
+          ],
         logged: [
           API.LoggedError(
             at: at(loggedAt), severity: .error, message: "payment declined offline",
@@ -84,6 +86,9 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
       let text = try await brief(server, token: token, "1")
       #expect(text.contains("before the app logged it"), "\(text)")
       #expect(text.contains("info checkout opened"), "\(text)")
+      #expect(text.contains("info step 7\n"), "\(text)")
+      #expect(text.contains("info step 19\n"), "\(text)")
+      #expect(!text.contains("info step 6\n"), "\(text)")
     }
   }
 }

@@ -116,16 +116,20 @@ extension WriteTx {
       """)
   }
 
+  /// Stores a batch's lines as rows, each at its own time by the instance's clock.
   public func insertLines(
-    service: ServiceID, release: ReleaseID, instance: String, from: Timestamp, to: Timestamp,
-    receivedAt: Timestamp, blobKey: String
+    _ lines: [Line], service: ServiceID, release: ReleaseID, instance: String,
+    receivedAt: Timestamp
   ) throws {
-    try db.execute(
-      """
-      INSERT INTO lines (service_id, release_id, instance, "from", "to", received_at, blob_key)
-      VALUES (\(service.rawValue), \(release.rawValue), \(instance), \(from.rawValue), \(to.rawValue),
-      \(receivedAt.rawValue), \(blobKey))
-      """)
+    for line in lines {
+      try db.execute(
+        """
+        INSERT INTO lines (service_id, release_id, instance, at, received_at, severity, message)
+        VALUES (\(service.rawValue), \(release.rawValue), \(instance),
+        \(line.at.rawValue), \(receivedAt.rawValue),
+        \(line.severity.rawValue), \(line.message))
+        """)
+    }
   }
 
   /// Stores a report waiting for the worker, or answers false when its dedupe key is stored already. `loggedAt` is a

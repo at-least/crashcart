@@ -79,7 +79,7 @@ extension Routes {
         about: about,
         rows: answer.events.map {
           .init(
-            id: $0.id.rawValue, atMs: $0.receivedAt.rawValue / 1_000, version: $0.version,
+            id: $0.id.rawValue, atMs: $0.receivedAt.milliseconds, version: $0.version,
             build: $0.build, installID: $0.instance, bodyKept: $0.bodyKept,
             outcome: $0.outcome.rawValue, lacked: nil)
         }))
@@ -104,7 +104,7 @@ extension Routes {
         about: about,
         rows: answer.events.map { row in
           .init(
-            id: row.event.id.rawValue, atMs: row.event.receivedAt.rawValue / 1_000,
+            id: row.event.id.rawValue, atMs: row.event.receivedAt.milliseconds,
             version: row.event.version, build: row.event.build, installID: row.event.instance,
             bodyKept: row.event.bodyKept, outcome: row.event.outcome.rawValue,
             lacked: row.lacked.map { .init(kind: $0.kind.rawValue, debugID: $0.id) })

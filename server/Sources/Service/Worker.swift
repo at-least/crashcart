@@ -132,7 +132,6 @@ extension Service {
       // the apps' wire sends no rate yet, so every install is sampled and the session the report ended weighs 1
       try tx.countCrashedSession(report, weight: Estimated(weight: 1))
     }
-    let kept = try tx.read.keptInstalls(project: report.projectID, day: report.receivedAt.day)
     let keeps: Bool
     switch grouped(resolved, appBinaries: report.launch.appBinaries, symbolless: symbolless) {
     case .noError:
@@ -140,7 +139,6 @@ extension Service {
     case .unsymbolicated(let missing):
       keeps = keepsBody(
         reportsInRelease: try tx.countUnsymbolicated(report, missing: missing),
-        installKept: kept.contains(report.instance),
         keptThisHour: try tx.read.keptUnsymbolicatedBodies(
           of: report.releaseID, inHourOf: report.receivedAt) - 1)
     case .group(let key):
@@ -149,7 +147,7 @@ extension Service {
         outcome: key.outcome, release: report.releaseID)
       let counted = try tx.countError(report, in: group)
       keeps = keepsBody(
-        reportsInRelease: counted.inRelease, installKept: kept.contains(report.instance),
+        reportsInRelease: counted.inRelease,
         keptThisHour: try tx.read.keptBodies(of: group, inHourOf: report.receivedAt) - 1)
     }
     if !keeps {

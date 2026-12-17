@@ -38,8 +38,6 @@ public struct IngestPlan: Equatable, Sendable {
   public var debugIDs: [DebugID]
   /// The lines in time order.
   public var lines: [Line]
-  /// The first line's time and the last's, when there are lines.
-  public var lineTimes: ClosedRange<Timestamp>?
   public var reports: [PlannedReport]
   /// The lines of a severity this build does not know, skipped and counted in the batch's journal line.
   public var unreadable: Int
@@ -103,12 +101,12 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
   var lines: [Line] = []
   var unreadable = 0
   for (index, log) in batch.logs.enumerated() {
-    let at = try milliseconds(log.at, parameter: "logs[\(index)].at")
+    let at = try timestamp(log.at, parameter: "logs[\(index)].at")
     guard let severity = Severity(rawValue: log.severity.rawValue) else {
       unreadable += 1
       continue
     }
-    lines.append(Line(atMilliseconds: at, severity: severity, message: log.message))
+    lines.append(Line(at: at, severity: severity, message: log.message))
   }
   var reports: [PlannedReport] = []
   for (index, report) in batch.reports.enumerated() {
@@ -129,19 +127,13 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
     }
   }
   let ordered = lines.enumerated().sorted {
-    ($0.element.atMilliseconds, $0.offset) < ($1.element.atMilliseconds, $1.offset)
+    ($0.element.at, $0.offset) < ($1.element.at, $1.offset)
   }
   .map(\.element)
-  var lineTimes: ClosedRange<Timestamp>?
-  if let first = ordered.first.flatMap({ Timestamp(exactMilliseconds: $0.atMilliseconds) }),
-    let last = ordered.last.flatMap({ Timestamp(exactMilliseconds: $0.atMilliseconds) })
-  {
-    lineTimes = first...last
-  }
   return IngestPlan(
     batchID: try lowercaseUUID(batch.batchID, parameter: "batchID"), instance: instance,
     service: service, release: release, counts: counts, startsSession: counts && batch.launchStart,
-    debugIDs: debugIDs, lines: ordered, lineTimes: lineTimes, reports: reports,
+    debugIDs: debugIDs, lines: ordered, reports: reports,
     unreadable: unreadable,
     launch: ReportLaunch(
       counts: counts, osVersion: launch.osVersion, deviceModel: launch.deviceModel,
@@ -154,6 +146,11 @@ private func lowercaseUUID(_ text: String, parameter: String) throws(IngestRefus
     throw .notAUUID(parameter: parameter, value: text)
   }
   return uuid.uuidString.lowercased()
+}
+
+/// A time the wire said, at the millisecond it said, refused past what a `Timestamp` holds.
+private func timestamp(_ date: Date, parameter: String) throws(IngestRefusal) -> Timestamp {
+  Timestamp(rawValue: try milliseconds(date, parameter: parameter) * 1_000)
 }
 
 /// A time as the milliseconds since the epoch the server counts in.

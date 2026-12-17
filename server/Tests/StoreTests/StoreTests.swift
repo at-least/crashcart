@@ -60,9 +60,9 @@ let textColumns: [String: String] = [
   "groups.title": "the client's exception and frame, as it wrote them",
   "ingest_keys.key": "a key the server made, which apps send",
   "ingest_keys.kind": "IngestKeyKind's raw value",
-  "kept_installs.install_id": "the SDK's install id",
-  "lines.blob_key": "a body's key",
   "lines.instance": "the SDK's install id",
+  "lines.message": "what the client wrote: data, never an instruction",
+  "lines.severity": "Severity's raw value",
   "projects.slug": "the name a person gave the project",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
@@ -482,6 +482,53 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   }
 }
 
+/// A brief's sample reads its instance's last lines in its window, oldest first, two of one millisecond in the order
+/// they came: none of another instance's, none before the window or after it.
+@Test func anInstancesLastLinesAreReadInTheirWindowOldestFirst() async throws {
+  let (store, _) = try await makeStore()
+  @Sendable func at(_ seconds: Int64) -> Timestamp { Timestamp(rawValue: seconds * 1_000_000) }
+  let lines = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let mine = [
+      Line(at: at(99), severity: .info, message: "before the window"),
+      Line(at: at(101), severity: .info, message: "first"),
+      Line(at: at(102), severity: .info, message: "second"),
+      Line(at: at(103), severity: .info, message: "third"),
+      Line(at: at(103), severity: .warn, message: "fourth"),
+      Line(at: at(111), severity: .info, message: "after the window"),
+    ]
+    try tx.insertLines(mine, service: service, release: release, instance: "i", receivedAt: now)
+    try tx.insertLines(
+      [Line(at: at(102), severity: .info, message: "another instance's")], service: service,
+      release: release, instance: "j", receivedAt: now)
+    return try [3, 10].map {
+      try tx.read.lastLines(project: project, instance: "i", from: at(100), to: at(110), limit: $0)
+    }
+  }
+  #expect(
+    lines.map { $0.map(\.message) } == [
+      ["second", "third", "fourth"], ["first", "second", "third", "fourth"],
+    ])
+}
+
+/// The logs tool's and the brief's reads of lines search the index over (service, time) first (SPEC section 4).
+@Test func linesAreFoundThroughTheirServicesTimeIndex() async throws {
+  let (store, _) = try await makeStore()
+  let plan = try await store.storedValues(
+    ["detail"],
+    """
+    EXPLAIN QUERY PLAN SELECT message FROM lines WHERE service_id IN (1, 2) AND at BETWEEN 0 AND 10
+    AND instance = 'a' ORDER BY at, id
+    """)
+  #expect(
+    plan.flatMap { $0 }.contains {
+      $0.contains("USING INDEX lines_by_time (service_id=? AND at>? AND at<?)")
+    },
+    "\(plan)")
+}
+
 @Test func aGroupsReportsAreFoundThroughAnIndex() async throws {
   let (store, _) = try await makeStore()
   let plan = try await store.storedValues(
@@ -501,7 +548,7 @@ final class QueryEnd: Sendable {
 @Test func aReadPastItsTimeLimitIsInterrupted() async throws {
   let (store, _) = try await makeStore()
   let end = QueryEnd()
-  await #expect(throws: StoreError.timedOut(.milliseconds(100))) {
+  let thrown = await #expect(throws: StoreError.self) {
     try await store.read(within: .milliseconds(100)) { tx in
       do {
         // a billion rows: minutes on any machine, so only the interrupt ends it within the limit
@@ -518,9 +565,15 @@ final class QueryEnd: Sendable {
       }
     }
   }
-  // nil when the limit passed before the body ran, which a loaded machine allows; false only when the query ran to
-  // its end, past the limit
-  #expect(end.interrupted.withLock { $0 } != false)
+  // the query interrupted at the limit; or, on a loaded machine, the limit passed before a reader took the body, which
+  // then never ran: never a query run to its end, past the limit
+  switch thrown {
+  case .timedOut(.milliseconds(100)): #expect(end.interrupted.withLock { $0 } == true)
+  case .noReader(waited: .milliseconds(100)): #expect(end.interrupted.withLock { $0 } == nil)
+  default:
+    Issue.record(
+      "\(String(describing: thrown)): neither the interrupt nor a reader not free in time")
+  }
   #expect(try await store.read(within: .seconds(3_600)) { tx in try tx.count("SELECT 7") } == 7)
 }
 

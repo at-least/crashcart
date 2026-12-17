@@ -147,7 +147,7 @@ extension Routes {
         ProjectsAnswer(
           about: About(noData: signals.isEmpty),
           rows: signals.map {
-            .init(slug: $0.slug, lastBatchAtMs: $0.lastBatchAt.map { $0.rawValue / 1_000 })
+            .init(slug: $0.slug, lastBatchAtMs: $0.lastBatchAt.map { $0.milliseconds })
           }))
     case .logs:
       return try await logs(arguments, now: now)

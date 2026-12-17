@@ -71,14 +71,13 @@ extension ReadTx {
 }
 
 extension WriteTx {
-  /// Deletes reports, lines and batches that arrived before `eventsBefore` and the kept installs of the days before
-  /// its day; the counts of the minutes before `aggregatesBefore` (installs by its hour) and the tool calls of the
-  /// days before its day. A body's file is left for its day's directory to take.
+  /// Deletes reports, lines and batches that arrived before `eventsBefore`; the counts of the minutes before
+  /// `aggregatesBefore` (installs by its hour) and the tool calls of the days before its day. A body's file is left for
+  /// its day's directory to take.
   public func sweep(eventsBefore: Timestamp, aggregatesBefore: Timestamp) throws -> Swept {
     let reports = try db.execute("DELETE FROM reports WHERE received_at < \(eventsBefore.rawValue)")
     let lines = try db.execute("DELETE FROM lines WHERE received_at < \(eventsBefore.rawValue)")
     let batches = try db.execute("DELETE FROM batches WHERE received_at < \(eventsBefore.rawValue)")
-    try db.execute("DELETE FROM kept_installs WHERE day < \(eventsBefore.day)")
     let minute = aggregatesBefore.minute
     let minutes =
       try db.execute("DELETE FROM session_minutes WHERE minute < \(minute)")

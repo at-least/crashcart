@@ -160,6 +160,47 @@ import VigilWire
   }
 }
 
+/// A page cut after lines of an earlier millisecond starts the next at the cut's millisecond, past the lines of it
+/// already shown, and a third page past those of the first two: of the one install asked for, beside another's lines.
+@Test func logsPageAcrossMillisecondsWithoutRepeatingOrSkippingLines() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let token = try await createToken(server, "daily-agent")
+    let early = runStartMilliseconds - 2_000
+    let late = runStartMilliseconds - 1_000
+    let lines =
+      (0..<300).map { log(early, .info, "\($0)") } + (300..<1_200).map { log(late, .info, "\($0)") }
+    let install = UUID()
+    #expect(
+      try await sendBatch(server, key: key, makeBatch(logs: lines, install: install)).status == 200)
+    let others = (0..<100).map { log(early, .info, "another install's \($0)") }
+    #expect(try await sendBatch(server, key: key, makeBatch(logs: others)).status == 200)
+    struct Page: Decodable {
+      struct About: Decodable { var cut: String? }
+      struct Row: Decodable {
+        var untrustedMessage: String
+        enum CodingKeys: String, CodingKey { case untrustedMessage = "untrusted_message" }
+      }
+      var about: About
+      var rows: [Row]
+    }
+    func page(_ arguments: [String]) async throws -> Page {
+      let ran = try await server.run(
+        ["logs", "--project", "shop", "--install", install.uuidString.lowercased()] + arguments,
+        environment: ["VIGIL_TOKEN=\(token)"])
+      return try JSONDecoder().decode(Page.self, from: Data(ran.stdout.utf8))
+    }
+    let first = try await page(["--from_ms", String(early)])
+    #expect(first.about.cut?.hasSuffix("ask again with from_ms \(late) and skip 200") == true)
+    let second = try await page(["--from_ms", String(late), "--skip", "200"])
+    #expect(second.about.cut?.hasSuffix("ask again with from_ms \(late) and skip 700") == true)
+    let third = try await page(["--from_ms", String(late), "--skip", "700"])
+    #expect(third.about.cut == nil)
+    let messages = (first.rows + second.rows + third.rows).map(\.untrustedMessage)
+    #expect(messages == (0..<1_200).map(String.init))
+  }
+}
+
 /// An agent in a session the developer opens is vigil's one reader: no tool hands work to a person, asks for one
 /// or speaks of one.
 @Test func noToolAsksForAPerson() async throws {

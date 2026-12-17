@@ -176,20 +176,21 @@ func findingOne(_ folder: URL) async throws -> String {
       try await sendCrashWithLines(server, key: key, pid: 2)
       return try blobFiles(server)
     }
-    #expect(first.count == 4)
+    // the two reports' bodies; the lines are rows
+    #expect(first.count == 2)
     try await withServer(in: folder, clockOffsetSeconds: 31 * daySeconds) { server in
       try await waitForTheStartPasses(server)
       let gone = try await server.run(
         ["event", "--id", "1"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(try errors(Data(gone.stdout.utf8)).map(\.code) == ["NOT_FOUND"])
       #expect(try await event(server, token: agent, 2).symbolication == "done")
-      // the first day's report body and lines file went with their day's directories
+      // the first day's report body went with its day's directory, its lines with their rows
       let left = try blobFiles(server)
-      #expect(left.count == 2)
+      #expect(left.count == 1)
       #expect(Set(left).isSubset(of: Set(first)))
       let sweeps = try server.journal().filter { $0.contains(#""msg":"sweep""#) }
       let sweep = try #require(sweeps.first)
-      for deleted in [#""reports":1"#, #""lines":1"#, #""batches":1"#, #""days":2"#] {
+      for deleted in [#""reports":1"#, #""lines":1"#, #""batches":1"#, #""days":1"#] {
         #expect(sweep.contains(deleted), "\(sweep)")
       }
     }

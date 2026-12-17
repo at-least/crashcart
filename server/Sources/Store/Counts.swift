@@ -131,14 +131,6 @@ extension WriteTx {
     try db.execute("UPDATE reports SET blob_key = NULL WHERE id = \(report.rawValue)")
   }
 
-  public func keepInstall(_ install: String, project: ProjectID, day: Int64) throws {
-    try db.execute(
-      """
-      INSERT INTO kept_installs (project_id, day, install_id) VALUES (\(project.rawValue), \(day), \(install))
-      ON CONFLICT DO NOTHING
-      """)
-  }
-
   /// Adds debug ids of the app's own to the release, those it held kept; an id held without its binary's name takes
   /// the name a later report gives it.
   public func addDebugIDs(_ ids: [NamedDebugID], to release: ReleaseID) throws {
@@ -166,14 +158,6 @@ extension WriteTx {
 }
 
 extension ReadTx {
-  /// The installs a project keeps the lines and bodies of on a day.
-  public func keptInstalls(project: ProjectID, day: Int64) throws -> [String] {
-    try db.values(
-      """
-      SELECT install_id FROM kept_installs WHERE project_id = \(project.rawValue) AND day = \(day)
-      """)
-  }
-
   /// The release's unsymbolicated errors in the minutes, with every symbol file they lacked.
   public func unsymbolicated(release: ReleaseID, minutes: ClosedRange<Int64>) throws
     -> Unsymbolicated

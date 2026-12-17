@@ -51,10 +51,10 @@ func sample(_ id: Int64, _ minutes: Int64) -> Sample {
     instance: "0f8e2c1a-1111-4222-8333-944455556666", resolved: crash("cart \(id) is gone"),
     lines: [
       SampleLine(
-        atMilliseconds: time(minutes - 2).rawValue / 1_000, severity: "info", message: "cart opened"
+        atMilliseconds: time(minutes - 2).milliseconds, severity: "info", message: "cart opened"
       ),
       SampleLine(
-        atMilliseconds: time(minutes - 1).rawValue / 1_000, severity: "error",
+        atMilliseconds: time(minutes - 1).milliseconds, severity: "error",
         message: "save failed"),
     ])
 }

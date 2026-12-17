@@ -444,7 +444,7 @@ func cut(_ text: String, to bytes: Int = maxQuotedBytes) -> String {
 }
 
 func iso(_ time: Timestamp) -> String {
-  isoMilliseconds(time.rawValue / 1_000)
+  isoMilliseconds(time.milliseconds)
 }
 
 func isoMilliseconds(_ milliseconds: Int64) -> String {

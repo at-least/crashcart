@@ -79,7 +79,9 @@ extension API.SendBatch.Input {
   #expect(planned.debugIDs == [DebugID(kind: .machO, id: "1c7f4b6f-7d2e-4f60-8b8c-3d4e5f6a7b8c")])
   #expect(planned.launch.appBinaries == ["Shop", "Shop Kit"])
   #expect(
-    planned.lines == [Line(atMilliseconds: 1_765_400_000_123, severity: .warn, message: "a line")])
+    planned.lines == [
+      Line(at: Timestamp(rawValue: 1_765_400_000_123_000), severity: .warn, message: "a line")
+    ])
   #expect(planned.reports.map(\.kind) == [.metricKitDiagnostic])
   #expect(planned.reports.map(\.release) == [planned.release])
   #expect(planned.unreadable == 0)
@@ -221,7 +223,6 @@ extension API.SendBatch.Input {
   ]
   let planned = try plan(batch)
   #expect(planned.lines.map(\.message) == ["a", "c", "d"])
-  #expect(planned.lineTimes == Timestamp(rawValue: 1_000)...Timestamp(rawValue: 3_000))
   #expect(planned.unreadable == 1)
 }
 
@@ -231,7 +232,7 @@ extension API.SendBatch.Input {
   // still holds each millisecond
   let late: Int64 = 9_000_000_000_000_000
   batch.logs = [API.Log(at: at(late), severity: .info, message: "a")]
-  #expect(try plan(batch).lineTimes?.upperBound == Timestamp(rawValue: late * 1_000))
+  #expect(try plan(batch).lines.map(\.at) == [Timestamp(rawValue: late * 1_000)])
   let past = Int64.max / 1_000 + 1_000
   batch.logs.append(API.Log(at: at(past), severity: .info, message: "b"))
   #expect(throws: IngestRefusal.timeOutOfRange(parameter: "logs[1].at", date: at(past))) {
