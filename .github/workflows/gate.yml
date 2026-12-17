@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   gate:
-    uses: at-least/OneGate/.github/workflows/gate-on-github.yml@v0.33.9
+    uses: at-least/OneGate/.github/workflows/gate-on-github.yml@v0.33.10
     with:
       systems: '["Linux", "macOS"]'
       # what the gate needs on macOS beside the machine's own (Linux runs in Gate/Dockerfile's container): README.md,
