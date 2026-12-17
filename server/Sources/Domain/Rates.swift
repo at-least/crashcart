@@ -1,7 +1,7 @@
 import Foundation
 
 /// Below this many sessions on a side, a crash rate is not compared, a release waits for at least this many, and a
-/// fix is not judged on fewer: sessions that came, as a test's power is in what came (6.4).
+/// fix is not judged on fewer: sessions sampled, as a test's power is in what was sampled (6.4).
 public let minSessions = Sampled(records: 100)
 
 /// `rose`'s thresholds: at least this many, at least `roseRatio` times the expected, and less likely than `roseP` by
@@ -10,7 +10,7 @@ public let roseMinCount = 5
 public let roseRatio = 2.0
 let roseP = 0.001
 
-/// Crashes that came rose over what the sessions that came predict.
+/// Crashes sampled rose over what the sessions sampled predict.
 public func rose(_ count: Sampled, expected: Expected<Sampled>) -> Bool {
   rose(count.records, expected.count)
 }

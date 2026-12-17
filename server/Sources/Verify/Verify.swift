@@ -1,7 +1,7 @@
 public import Domain
 import Foundation
 
-/// The most sessions a release waits for, as they came: a crash rate this low needs no more to show a doubling.
+/// The most sessions sampled a release waits for: a crash rate this low needs no more to show a doubling.
 public let maxSessionsToDecide = Sampled(records: 5_000)
 /// An app reaches its users over days of review and staged rollout.
 public let adoptionDeadline: Int64 = 14 * 86_400_000_000

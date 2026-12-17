@@ -211,7 +211,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     ])
 }
 
-/// A session adds 1 to what came and its weight to the estimate; a crashed one the same, the weight its session's.
+/// A session adds 1 to what was sampled and its weight to the estimate; a crashed one the same, the weight its session's.
 @Test func sessionsAreCountedByTheMinuteSampledAndByWeight() async throws {
   let (store, _) = try await makeStore()
   let exposure = try await store.write { tx in

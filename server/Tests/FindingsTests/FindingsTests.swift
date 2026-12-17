@@ -43,7 +43,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
 }
 
 /// A fix's window after is read by each rule's own population: an error rate's group events against the estimated
-/// sessions, a crash rate's crashes against the sessions that came, and the sessions that verify it as they came.
+/// sessions, a crash rate's crashes against the sessions sampled, and the sessions that verify it, sampled.
 @Test func aFixIsJudgedByItsRulesPopulation() {
   // found at 2 events per 100 sessions; the window after was sampled at a tenth
   let rate = FindingEvidence.regression(
@@ -56,7 +56,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
     Regression(
       subject: .crashRate(service: ServiceID(rawValue: 1)), before: 1, after: 20, expected: 5),
     deploy: DeployID(rawValue: 2), sessions: counted(sampled: 100, estimated: 100))
-  // 6 crashes that came are 60 estimated, which against the sessions that came would read as a return
+  // 6 crashes sampled are 60 estimated, which against the sessions sampled would read as a return
   #expect(
     judgeFix(
       crashes,
@@ -64,7 +64,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
         sessions: counted(sampled: 100, estimated: 1_000),
         crashed: counted(sampled: 6, estimated: 60)), groupEvents: 0)
       == .verified)
-  // 20 crashes that came over 100 sessions that came are back at 4 times the 5 it was fixed from, though the sessions
+  // 20 crashes sampled over 100 sessions sampled are back at 4 times the 5 it was fixed from, though the sessions
   // stand for 1,000
   #expect(
     judgeFix(
@@ -73,7 +73,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
         sessions: counted(sampled: 100, estimated: 1_000),
         crashed: counted(sampled: 20, estimated: 200)), groupEvents: 0)
       == .recurred)
-  // 99 sessions came, standing for 990: too few to verify
+  // 99 sessions sampled, standing for 990: too few to verify
   #expect(
     judgeFix(
       rate,

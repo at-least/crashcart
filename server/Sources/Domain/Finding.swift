@@ -86,7 +86,7 @@ public struct UnsettledFix: Equatable, Sendable, Codable {
   public enum Why: Equatable, Sendable, Codable {
     /// Its window held errors that made no group, any of which may be the error the fix was for.
     case unsymbolicated(errors: Int)
-    /// Its window held fewer than `minSessions` sessions, as they came.
+    /// Its window held fewer than `minSessions` sessions sampled.
     case tooFewSessions(Sampled)
     /// Its verdict came before the fix was declared or its release registered the commit, so it judged no fix.
     case decidedBefore

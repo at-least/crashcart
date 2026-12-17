@@ -238,7 +238,7 @@ struct DeployJSON: Encodable {
   }
 }
 
-/// Sessions and crashed sessions, estimated, with what came beside them.
+/// Sessions and crashed sessions, estimated, with those sampled beside them.
 struct ExposureJSON: Encodable {
   var sessions: Double
   var sessionsSampled: Int

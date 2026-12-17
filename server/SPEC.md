@@ -26,7 +26,7 @@ request are one trace.
 The aim is enough to judge, never every record. Normal traffic is sampled at its source, by install for an app and by
 trace for a server, at a rate vigil sets; a **problem** (a crash, a hang, a kill the user saw, a log line at or
 above the threshold, a failed operation, an operation past its time budget) is always sent, with the lines that led
-to it. Each record carries its sampling weight, so counts and rates are estimated from what came, and one SQLite file
+to it. Each record carries its sampling weight, so counts and rates are estimated from what was sampled, and one SQLite file
 on one machine holds a cluster's traffic: what is written grows with the rate, and what is kept with problems and days.
 
 CI and a server's deploy step register each release with its commits, and an app's release step uploads its symbol
@@ -146,7 +146,7 @@ A transition is one pure function, `next(_ state:, _ event:, now:) throws(Refusa
 Every subject is verified by a deploy, so no finding verifies itself.
 
 A count is never a bare `Int` where sampling made it an estimate: what was received and what it stands for are two
-types (`Sampled`, the records that came, which a test's power reads; `Estimated`, their weights' sum, which a rate
+types (`Sampled`, the records sampled, which a test's power reads; `Estimated`, their weights' sum, which a rate
 reads), so a rule cannot divide the one by the other's exposure.
 
 ## 4. The data
@@ -222,7 +222,7 @@ window's rows, never the table's.
   (service_id, name, started_at) and (trace_id): a sampled operation, and every failed one or one past its budget, with weight 0 for an operation
   sent only as a problem's context.
 - Counts, written in the transaction that stores what they count: `session_minutes(service, release, minute,
-  sessions_sampled, sessions_estimated, crashed_sampled, crashed_estimated)`, what came (`Sampled`) beside its weights'
+  sessions_sampled, sessions_estimated, crashed_sampled, crashed_estimated)`, what was sampled (`Sampled`) beside its weights'
   sum (`Estimated`); the problem counts, whole (`WholeCount`), as every problem is sent and weighs 1 and a logged
   error's `count` feeds none (5.1): `error_minutes(group,
   release, minute, count)`, `group_releases(group, release, events)`, `unsymbolicated_minutes(release, minute, missing
@@ -510,7 +510,7 @@ the fields marks which of them are a client's (`untrusted`).
   which `status` says with their count and the files.
 - **The brief** is a `Brief` value (the `Brief` decision target) built from values and rendered to Markdown, at most
   8 KiB (`maxBriefBytes`, a guess, measured on no app: the 64 KiB before it was most of a session's reading), the same bytes for the same data (no time relative to now, no locale). Its sections:
-  Verdict (the look's or the daily pass's numbers, estimated, with what came beside them), Suspect commits (the
+  Verdict (the look's or the daily pass's numbers, estimated, with those sampled beside them), Suspect commits (the
   deploy's range), Subject (a group's title, first release and events by release; an operation's count, failure rate
   and p50 and p95 by release, and its most frequent failure reasons), Earlier findings (of its subject), Crashes by
   group (for crash_rate: the deployed release's crash and hang groups, as an app that logs many errors would push its
@@ -542,7 +542,7 @@ the fields marks which of them are a client's (`untrusted`).
   window, the page and its bound are each a guess, measured on no app), paging by the time
   of the last and how many at that time were shown), and `event --id` (a report's body beside its resolved frames, cut
   to fit, saying it was cut). A query exists only where the brief cannot know the window. Counts are by whole minutes
-  (installs by whole hours), each an estimate with what came beside it. Every answer's head line says `no data` for
+  (installs by whole hours), each an estimate with those sampled beside it. Every answer's head line says `no data` for
   empty (zeros read as a quiet hour), where a partial window starts, and what cut it; a window past retention is a
   refusal. A window is `from`/`to`, the last 24 hours when left out, echoed in the head line.
 - **One error shape** everywhere, App Store Connect's: `errors[]` of status, `code`, title, detail, `source.parameter`,
@@ -793,7 +793,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - The worker's transaction for one report sets its symbolication, its group, the counts, the debug ids of the app's
   own its frames named (a gap where no symbol file answers one), and whether its body is kept. The counts' minute and
   hour are the report's arrival, never the worker's clock, as a restart's pass runs late.
-- A sampled install's session is crashed in the minute its report arrives, adding 1 to what came and the session's
+- A sampled install's session is crashed in the minute its report arrives, adding 1 to what was sampled and the session's
   weight, not the report's 1, to the estimate, so crashed over sessions is one rate either way (an install not sampled
   sends no session to crash, 5.1), of the release the report names (an exit record's planted
   release, a diagnostic's own version and build; a diagnostic's times name no time zone): on Android an exit record that
@@ -811,10 +811,10 @@ installs.
 - **The rate** is a service's, set by `service set` (5.5): 1 for a new service, every install or trace sampled, until
   its rows pass `rowsPerDayBudget` (1,000,000 rows a day, a guess, measured on no app: some hundreds of MB of
   SQLite a day), when `status` says so with the rate that would have kept it under. Nothing lowers it by itself: a rate
-  that moves on its own would make the window before and the window after differ in what came, and a test's power with
+  that moves on its own would make the window before and the window after differ in what was sampled, and a test's power with
   it. An app's settings reach an install within a day (5.1), a server's process within a day too (5.4); vigil
   never samples again at ingest, so a record's weight is the one it was sent with.
-- **A judgement reads estimates and is tested on what came.** Each rule names the population of its count and of its
+- **A judgement reads estimates and is tested on what was sampled.** Each rule names the population of its count and of its
   exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
   the estimated sessions or roots (`error_rate`, a logged error's fix): sampling adds the noise of an estimate to the
   exposure alone, and a rate changed between the windows biases neither. `crash_rate` reads the sampled installs'
@@ -824,7 +824,7 @@ installs.
   within one origin the sampled operations' failure share and durations are the whole's, at any rate and across a
   rate changed between the windows. A server's operations mix origins (its own traces and each app's), whose shares
   of the sample move with their rates, so a rule reads each origin apart and sums: `rose` and `fell` (6.4) take the
-  counts that came against the sum of each origin's expectation, scaled to that origin's sampled count in the window
+  counts sampled against the sum of each origin's expectation, scaled to that origin's sampled count in the window
   after, and `duration` reads its p95 from the histograms by weight. A lower rate makes a test slower to see a
   change, never a false one, and a rate changed between the windows changes the power of the test, never its
   expectation; an app has one origin, itself. The cost, stated: a
@@ -872,7 +872,7 @@ installs.
   `AdoptionDeadline`
   (14 days), since an app reaches users over days of review and staged rollout. `sessionsToDecide` is the sessions
   in which a doubled crash rate would show 5 crashes, `ceil(5 / (2 × smoothedRate))`, held between `MinSessions` (100)
-  and 5,000, counted as they came, not by weight: the test's power is in what came, so a low rate makes a deploy
+  and 5,000, counted as sampled, not by weight: the test's power is in what was sampled, so a low rate makes a deploy
   decide later; waiting dilutes the early bias, since a crash ends a session at once and a healthy one ends when the
   user leaves. The window before is as long as the window after, over the service's other releases. A halted rollout
   ends inconclusive at the deadline unless a rule found a regression. No data is `inconclusive`, never `pass`.
@@ -935,7 +935,7 @@ installs.
   - `duration`: an operation's p95, from its `durations` histogram, is past 1.5 times its p95 before, with at
     least 200 sampled operations on each side (both a guess, measured on no app): fewer read a percentile from a handful.
   - `volume`: an operation's sampled count `fell` from what the window before predicts: per sampled session for an
-    app; for a server, per hour, each origin scaled by its rate in each window (its records' rate; where none came, the
+    app; for a server, per hour, each origin scaled by its rate in each window (its records' rate; where none was sampled, the
     rate its settings held) and summed, and only over a whole `ServerWindow`, so each
     window holds each hour of a day once: a window the next deploy ended judges no volume, as a server's night and
     its day differ by more than half. A feature that stopped
@@ -953,7 +953,7 @@ installs.
   deploy of its subject's service whose release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
   one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after:
   - A crash or hang group's event at all is a recurrence, and `MinSessions` sessions sampled without one verify it,
-    a group's fix as a crash rate's: the test's power is in what came, so a low rate verifies later, never falsely.
+    a group's fix as a crash rate's: the test's power is in what was sampled, so a low rate verifies later, never falsely.
   - A rate-like subject (a logged error's group, `error_rate`, `crash_rate`, `failure_rate`) is verified when its rate
     falls under a fifth of the rate the finding was opened at, or under the rate before the regression where that is
     the higher (a rise from a level the service always had is fixed when it is back at that level), over enough
@@ -1166,7 +1166,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
     test's power read from weights, is wrong by the rate and passes every test at rate 1. Held by the compiler: a
     count is `Sampled`, `Estimated` or `WholeCount` (a problem count, every problem being sent; 3), none convertible
     to another or to `Int` but by a named property, and a rule's `rose` takes a count only with an expectation of its
-    own population: `Expected<Sampled>` of what came over the sessions that came (crash_rate), `Expected<Estimated>`
+    own population: `Expected<Sampled>` of what was sampled over the sessions sampled (crash_rate), `Expected<Estimated>`
     of a whole count over the estimated sessions (error_rate); and by tests of each rule at a rate under 1. A problem from outside the sample read as one of it is the same mistake
     once more: the count rows keep the sampled records' counts apart from the problems' (`operation_minutes`'
     `problems`), and the rules' tests run at a rate under 1 with failures from installs not sampled and a rate
@@ -1544,7 +1544,7 @@ What the server or an SDK needs is taken in this order:
     `aServicesKindIsToldByItsName`, `theCrashRateReadsTheSessionsAndCrashesSampled`,
     `anErrorRateReadsTheEstimatedSessions`, `aReleaseWaitsForSessionsSampled`, `aFixIsJudgedByItsRulesPopulation`,
     `sessionsAreCountedByTheMinuteSampledAndByWeight`, `anExposureIsStoredAsThisJSON`,
-    `anExpectationRescaledByAWholeRatioStaysWhole`; the two end-to-end tests of section 8, each also sending an
+    `anExpectationRescaledByAWholeRatioStaysWhole`, `aCrashExpectationOverAWholeRatioStaysWhole`; the two end-to-end tests of section 8, each also sending an
     operation.
 24. **Operations judged.** `operation_minutes` and `durationBuckets`, `fell`, the rules `failure_rate`, `duration` and
     `volume`, the operation subject, `untracked` operations, and a rate-like subject's fix verified under a fifth of its

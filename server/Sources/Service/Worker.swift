@@ -129,7 +129,7 @@ extension Service {
       try tx.addDebugIDs(ids, to: report.releaseID)
     }
     if resolved.outcome.crashesItsSession {
-      // the apps' wire sends no rate yet, so the session the report ended weighs 1
+      // the apps' wire sends no rate yet, so every install is sampled and the session the report ended weighs 1
       try tx.countCrashedSession(report, weight: Estimated(weight: 1))
     }
     let kept = try tx.read.keptInstalls(project: report.projectID, day: report.receivedAt.day)

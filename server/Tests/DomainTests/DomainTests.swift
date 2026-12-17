@@ -106,3 +106,12 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
   #expect(expected.count == 21)
   #expect(rose(WholeCount(problems: 42), expected: expected))
 }
+
+/// The crash rate's expectation is multiplied before it is divided too: 6 crashed of 100 sessions before predict
+/// (6 + 1) × 300 / 100 = 21 of 300 after, which 42 crashes rose over at `rose`'s edge.
+@Test func aCrashExpectationOverAWholeRatioStaysWhole() {
+  let expected = smoothedExpectation(
+    crashed: Sampled(records: 6), before: Sampled(records: 100), after: Sampled(records: 300))
+  #expect(expected.count == 21)
+  #expect(rose(Sampled(records: 42), expected: expected))
+}

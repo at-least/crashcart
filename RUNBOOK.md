@@ -311,7 +311,7 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
 - `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions_sampled`,
-  `after_sessions_sampled`, the sessions that came, which decide; `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
+  `after_sessions_sampled`, the sessions sampled, which decide; `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.

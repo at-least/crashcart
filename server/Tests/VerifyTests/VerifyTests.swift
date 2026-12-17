@@ -265,7 +265,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
 }
 
 /// crash_rate reads the sampled installs' sessions and their crashes, one population (6.3): here the window after was
-/// sampled at a quarter, so its 10 crashes that came stand for 40, which against the sessions that came would read as
+/// sampled at a quarter, so its 10 crashes sampled stand for 40, which against the sessions sampled would read as
 /// a rise.
 @Test func theCrashRateReadsTheSessionsAndCrashesSampled() {
   let quarterAfter = Windows(
@@ -280,7 +280,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
     isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15), windows: quarterAfter)
   #expect(regressions(quarterLook).isEmpty)
   #expect(verdict(quarterLook) == .pass)
-  // 30 crashes that came over the same 1,000 sessions that came are a rise, though those sessions stand for 4,000
+  // 30 crashes sampled over the same 1,000 sessions sampled are a rise, though those sessions stand for 4,000
   let risen = Windows(
     service: service, before: quarterAfter.before,
     after: Exposure(
@@ -289,7 +289,7 @@ func counted(sampled: Int, estimated: Double) -> Counted {
   let risenLook = look(
     isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15), windows: risen)
   #expect(regressions(risenLook).map(\.subject) == [.crashRate(service: service)])
-  // too few sessions came after, at the deadline, however many they stand for
+  // too few sessions were sampled after, at the deadline, however many they stand for
   let fewAfter = Windows(
     service: service, before: quarterAfter.before,
     after: Exposure(
@@ -299,8 +299,8 @@ func counted(sampled: Int, estimated: Double) -> Counted {
     isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15), windows: fewAfter)
   #expect(regressions(fewAfterLook).isEmpty)
   #expect(verdict(fewAfterLook) == .inconclusive(reason: .deadline))
-  // too few sessions came before, however many they stand for
-  let fewCame = Windows(
+  // too few sessions were sampled before, however many they stand for
+  let fewSampled = Windows(
     service: service,
     before: Exposure(
       sessions: counted(sampled: 99, estimated: 396), crashed: counted(sampled: 0, estimated: 0)),
@@ -308,13 +308,13 @@ func counted(sampled: Int, estimated: Double) -> Counted {
       sessions: counted(sampled: 1_000, estimated: 1_000),
       crashed: counted(sampled: 30, estimated: 30)), groups: [])
   let fewLook = look(
-    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15), windows: fewCame)
+    isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15), windows: fewSampled)
   #expect(regressions(fewLook).isEmpty)
   #expect(verdict(fewLook) == .inconclusive(reason: .tooFewBefore))
 }
 
 /// error_rate's count is whole, as every problem is sent, so its exposure is the estimated sessions: a quarter of the
-/// window after's sessions came, and its 10 events are the rate before, not four times it.
+/// window after's sessions were sampled, and its 10 events are the rate before, not four times it.
 @Test func anErrorRateReadsTheEstimatedSessions() {
   let quarterAfter = Windows(
     service: service,
@@ -336,17 +336,17 @@ func counted(sampled: Int, estimated: Double) -> Counted {
     regressions(risenLook).map(\.subject) == [.group(id: GroupID(rawValue: 1), rule: .errorRate)])
 }
 
-/// The sessions a release waits for are counted as they came, from the crash rate of what came before.
+/// The sessions a release waits for are counted as sampled, from the crash rate of what was sampled before.
 @Test func aReleaseWaitsForSessionsSampled() {
   let before = Exposure(
     sessions: counted(sampled: 1_000, estimated: 4_000), crashed: counted(sampled: 9, estimated: 36)
   )
   #expect(sessionsToDecide(before: before) == Sampled(records: 250))
-  // too few came before to give a rate, however many they stand for
+  // too few were sampled before to give a rate, however many they stand for
   let fewBefore = Exposure(
     sessions: counted(sampled: 99, estimated: 396), crashed: counted(sampled: 0, estimated: 0))
   #expect(sessionsToDecide(before: fewBefore) == minSessions)
-  // at the deadline, 100 sessions that came of the 250 that decide are no pass, though they stand for 400
+  // at the deadline, 100 sessions sampled of the 250 that decide are no pass, though they stand for 400
   let short = Windows(
     service: service,
     before: Exposure(

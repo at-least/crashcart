@@ -102,7 +102,7 @@ extension WriteTx {
     return DeployID(rawValue: id)
   }
 
-  /// Counts a session of the release in the minute `now` falls in: one that came, and its weight.
+  /// Counts a session of the release in the minute `now` falls in: one sampled, and its weight.
   public func countSession(
     service: ServiceID, release: ReleaseID, at now: Timestamp, weight: Estimated
   ) throws {

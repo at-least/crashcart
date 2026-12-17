@@ -151,7 +151,7 @@ struct GroupsJSON: Encodable {
 }
 
 struct TimelineJSON: Encodable {
-  /// A group's hour has events; a project's has sessions and crashed, estimated, with what came beside them.
+  /// A group's hour has events; a project's has sessions and crashed, estimated, with those sampled beside them.
   struct Row: Encodable {
     var atMs: Int64
     var events: Int?

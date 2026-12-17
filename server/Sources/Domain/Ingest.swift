@@ -126,7 +126,7 @@ public struct Evidence: Equatable, Sendable, Codable {
   public var before: Exposure
   /// The deployed release in the window after it.
   public var after: Exposure
-  /// The sessions, as they came, a doubled crash rate would show 5 crashes in.
+  /// The sessions sampled a doubled crash rate would show 5 crashes in.
   public var sessionsToDecide: Sampled
   public var regressions: [Regression]
   /// The deployed release's errors in the window after that made no group.
@@ -161,7 +161,7 @@ public struct Unsymbolicated: Equatable, Sendable, Codable {
   public static let none = Unsymbolicated(errors: 0, missing: [])
 }
 
-/// Sessions and the crashed among them, each as it came and as estimated.
+/// Sessions and the crashed among them, each sampled and estimated.
 public struct Exposure: Equatable, Sendable, Codable {
   public var sessions: Counted
   /// A crashed session counts the session's weight, so crashed over sessions is a rate either way.
@@ -176,11 +176,11 @@ public struct Exposure: Equatable, Sendable, Codable {
 /// What a rule found: the subject a finding opens on, and the counts it compared.
 public struct Regression: Equatable, Sendable, Codable {
   public var subject: FindingSubject
-  /// The group's events, whole as every problem is sent, or the crashed sessions that came, in the window before.
+  /// The group's events, whole as every problem is sent, or the crashed sessions sampled, in the window before.
   public var before: Int
   /// The same in the window after.
   public var after: Int
-  /// What the window before predicts for the window after, scaled by sessions (estimated for a group, as they came for
+  /// What the window before predicts for the window after, scaled by sessions (estimated for a group, sampled for
   /// the crash rate); 0 for a new or returned error.
   public var expected: Double
 

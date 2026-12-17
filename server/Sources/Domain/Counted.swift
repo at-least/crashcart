@@ -1,6 +1,6 @@
-/// Records that came: what a test's power reads (6.3). A count is `Sampled`, `Estimated` or `WholeCount`, none of which
+/// Records sampled: what a test's power reads (6.3). A count is `Sampled`, `Estimated` or `WholeCount`, none of which
 /// becomes another or an Int but by a named property, and a rule compares a count only with an expectation of its own
-/// population (`rose`), so it cannot divide what came by an estimated exposure (hazard 16).
+/// population (`rose`), so it cannot divide what was sampled by an estimated exposure (hazard 16).
 public struct Sampled: Equatable, Comparable, Sendable, Codable {
   public var records: Int
 
@@ -25,7 +25,7 @@ public struct Sampled: Equatable, Comparable, Sendable, Codable {
   }
 }
 
-/// The sum of the weights of the records that came: what they stand for, which a rate's exposure reads (6.3).
+/// The sum of the weights of the records sampled: what they stand for, which a rate's exposure reads (6.3).
 public struct Estimated: Equatable, Sendable, Codable {
   public var weight: Double
 
@@ -54,7 +54,7 @@ public struct WholeCount: Equatable, Sendable {
   }
 }
 
-/// A count both ways: what came, and what it stands for.
+/// A count both ways: what was sampled, and what it stands for.
 public struct Counted: Equatable, Sendable, Codable {
   public var sampled: Sampled
   public var estimated: Estimated
@@ -70,7 +70,7 @@ public struct Counted: Equatable, Sendable, Codable {
   }
 }
 
-/// An exposure a count's rate is over: the sessions that came, or their estimate.
+/// An exposure a count's rate is over: the sessions sampled, or their estimate.
 public protocol Exposed: Sendable {
   /// The exposure as a number, read by the rate's arithmetic alone.
   var amount: Double { get }
@@ -84,7 +84,7 @@ extension Estimated: Exposed {
   public var amount: Double { weight }
 }
 
-/// What a window predicts of a count over an exposure of `Population`: `Expected<Sampled>` of crashes that came,
+/// What a window predicts of a count over an exposure of `Population`: `Expected<Sampled>` of crashes sampled,
 /// `Expected<Estimated>` of a whole count of problems.
 public struct Expected<Population: Exposed>: Equatable, Sendable {
   public var count: Double
@@ -101,16 +101,16 @@ public struct Expected<Population: Exposed>: Equatable, Sendable {
   }
 }
 
-/// The crash rate of what came before, +1 smoothed so a window with no crash still shows a doubling.
+/// The crash rate of what was sampled before, +1 smoothed so a window with no crash still shows a doubling.
 public func smoothedRate(crashed: Sampled, of sessions: Sampled) -> Double {
   Double(crashed.records + 1) / max(sessions.amount, 1)
 }
 
-/// What `crashed` crashes that came over `before` predict over `after`, +1 smoothed.
+/// What `crashed` crashes sampled over `before` predict over `after`, +1 smoothed.
 public func smoothedExpectation(crashed: Sampled, before: Sampled, after: Sampled)
   -> Expected<Sampled>
 {
-  Expected(count: smoothedRate(crashed: crashed, of: before) * after.amount)
+  Expected(count: Double(crashed.records + 1)).rescaled(from: before, to: after)
 }
 
 /// What a group's `events` over `before`'s estimated sessions predict over `after`'s, +1 smoothed so a group absent
