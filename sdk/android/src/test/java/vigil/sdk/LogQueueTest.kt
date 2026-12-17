@@ -8,6 +8,7 @@ import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
 import vigil.sdk.api.LogSite
@@ -35,7 +36,10 @@ class LogQueueTest {
             val q = LogQueue(folder, 4_000)
             q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
             repeat(3) { q.append(line("x".repeat(lineChars))) }
-            q.release(checkNotNull(q.hold(logged)) { "the problem was held" }, count = 1)
+            q.release(
+                checkNotNull(q.hold(BatchRecord.loggedError(logged))) { "the problem was held" },
+                count = 1,
+            )
             assertEquals(1, q.batches().size)
             val batch = q.readBack(q.batches().single())
             assertEquals("lines of $lineChars characters", contextLines, batch.logs.size)
@@ -52,7 +56,8 @@ class LogQueueTest {
     fun aCountedBatchOutlivesItsHeldFile() {
         val q = LogQueue(dir, Long.MAX_VALUE)
         q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
-        val held = checkNotNull(q.hold(loggedAt(5))) { "the problem was held" }
+        val held =
+            checkNotNull(q.hold(BatchRecord.loggedError(loggedAt(5)))) { "the problem was held" }
         val body = held.readBytes()
         q.release(held, count = 3)
         held.writeBytes(body)

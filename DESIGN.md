@@ -38,6 +38,10 @@ An agent configuring an app follows this; `vigil-admin project create` prints th
   site on. In Swift it takes `fileID: String = #fileID, function: String = #function, line: Int = #line` and forwards
   the three to `Vigil.log`. In Kotlin the site is the caller's stack, the logger's frame first, so nothing is
   forwarded: the logger and its caller are both frames of the site.
+- A piece of work the user waits on (a purchase, a sign-in, a sync) is a `Vigil.operation(name)`, ended once with
+  `ok` or `failed(reason)` on every path, a thrown one too: one never ended is a failure at the next launch. Its name
+  is a fixed word, never an id or a path, as each name is counted apart. Each request it makes carries its
+  `traceparent` and `tracestate` as headers, so a server's lines and spans of that request are its trace.
 - vigil takes the platform's report as correct and runs nothing beside it, and it reaches as far back as the
   platform's own reporting: a collector of its own for an older system is not one a project this size keeps stable.
 

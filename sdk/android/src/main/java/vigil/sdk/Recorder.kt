@@ -9,6 +9,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.time.Instant
 import vigil.sdk.Vigil.Severity
 import vigil.sdk.api.AndroidExit
+import vigil.sdk.api.Attribute
+import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.GetSettings
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
@@ -29,7 +31,8 @@ import vigil.sdk.api.Settings
  * reads and, for the tick, stop calling it, both silently.
  *
  * [kept] is the settings the launch was sampled by, read once by [Vigil.open]: null where none were
- * kept or none could be read, and the launch asks for them.
+ * kept or none could be read, and the launch asks for them. [budgets] is each operation's time
+ * budget by name from those settings, null where the launch samples by none ([Sampling.budgets]).
  */
 internal class Recorder(
     private val dir: File,
@@ -39,6 +42,7 @@ internal class Recorder(
     private val executor: ScheduledExecutorService,
     private val pid: Long,
     private val kept: KeptSettings?,
+    private val budgets: Map<String, Long>?,
 ) {
     private val queue = LogQueue(dir, BATCH_LIMIT_BYTES)
     private var failures = 0
@@ -62,6 +66,18 @@ internal class Recorder(
     private val heldSites = LinkedHashMap<List<JVMFrame>, Held>()
 
     private class Held(val file: File, var count: Long)
+
+    /**
+     * The operations begun and not yet ended, by span id, oldest first: a line takes the last one's
+     * trace and span.
+     */
+    private val running = LinkedHashMap<String, Begun>()
+
+    /** The names a launch outside the sample sent an operation's problem of. */
+    private val reportedOperations = HashSet<String>()
+
+    /** The operations' problems written but held, by name, as [heldSites] holds logged errors. */
+    private val heldOperations = LinkedHashMap<String, Held>()
 
     val installId: String
         get() = launch.installID
@@ -202,11 +218,24 @@ internal class Recorder(
      * tick, which sends it with the times the site came meanwhile: a loop that logs one error a
      * hundred times sends one report with its count. The site sends no more in the launch.
      */
-    fun log(severity: Severity, message: String, throwable: Throwable?, site: JVMSite?) {
+    fun log(
+        severity: Severity,
+        message: String,
+        throwable: Throwable?,
+        site: JVMSite?,
+        attributes: Map<String, String> = emptyMap(),
+    ) {
         val at = now()
         executor.execute {
             run {
-                append(severity, message, throwable, at)
+                append(
+                    severity,
+                    message,
+                    throwable,
+                    at,
+                    attributesOf(attributes),
+                    running.values.lastOrNull(),
+                )
                 if (site == null) return@run
                 val held = heldSites[site.frames]
                 if (held != null) {
@@ -222,7 +251,9 @@ internal class Recorder(
                             site = LogSite.jvm(site),
                         )
                     // one past the cap is said at the next send, as a batch of lines is
-                    queue.hold(logged)?.let { heldSites[site.frames] = Held(it, count = 1) }
+                    queue.hold(BatchRecord.loggedError(logged))?.let {
+                        heldSites[site.frames] = Held(it, count = 1)
+                    }
                 }
             }
         }
@@ -239,17 +270,93 @@ internal class Recorder(
         }
     }
 
-    /** Makes each held logged error a batch with the times its site came in the launch so far. */
+    /**
+     * Makes each held logged error and operation a batch with the times its site or name came in
+     * the launch so far.
+     */
     private fun releaseHeld() {
-        for (held in heldSites.values) queue.release(held.file, held.count)
+        for (held in heldSites.values + heldOperations.values) queue.release(held.file, held.count)
         heldSites.clear()
+        heldOperations.clear()
+    }
+
+    /**
+     * Begins the operation [name] ([Vigil.operation]): its ids now, its record on the recorder's
+     * thread, which keeps it in `operations.running` until it ends. One named "" is not recorded,
+     * said in a line, as vigil refuses it.
+     */
+    fun begin(name: String, attributes: Map<String, String>): Vigil.Operation {
+        val startMs = now()
+        val ids = SpanIds.random()
+        val begun =
+            Begun(
+                name = cutBytes(name, MAX_NAME_BYTES),
+                traceID = ids.traceID,
+                spanID = ids.spanID,
+                startMs = startMs,
+                attributes = attributesOf(attributes),
+            )
+        executor.execute {
+            run {
+                if (begun.name.isEmpty()) {
+                    append(
+                        Severity.WARN,
+                        "vigil.operation status=refused reason=empty_name",
+                        null,
+                        startMs,
+                    )
+                } else {
+                    running[begun.spanID] = begun
+                    queue.begin(begun)
+                }
+            }
+        }
+        return Vigil.Operation(
+            traceparent = ids.traceparent(sampled = launch.sampled),
+            tracestate = budgets?.let { tracestate(launch.rate) },
+        ) { outcome, durationMs ->
+            executor.execute { run { ended(begun, outcome, durationMs) } }
+        }
+    }
+
+    /**
+     * Records [begun]'s end: a sampled launch's every operation goes with its lines; one outside
+     * the sample sends its problems alone, the first of each name a launch, held until the tick
+     * with the times its name was a problem meanwhile, as a logged error is.
+     */
+    private fun ended(begun: Begun, outcome: Vigil.Outcome, durationMs: Long) {
+        // one named "" never ran
+        if (running.remove(begun.spanID) == null) return
+        queue.ended(begun.spanID)
+        val record = begun.record(outcome, durationMs, count = 1)
+        if (launch.sampled) {
+            queue.appendOperation(record)
+            sealIfFull()
+            return
+        }
+        if (!isProblem(record, budgets)) return
+        val held = heldOperations[record.name]
+        if (held != null) {
+            held.count++
+        } else if (reportedOperations.add(record.name)) {
+            queue.hold(BatchRecord.operation(record))?.let {
+                heldOperations[record.name] = Held(it, count = 1)
+            }
+        }
     }
 
     /**
      * A throwable's stack rides in the line's message: a line is its message and nothing else, cut
      * to [MAX_MESSAGE_CHARS].
      */
-    private fun append(severity: Severity, message: String, throwable: Throwable?, at: Long) {
+    private fun append(
+        severity: Severity,
+        message: String,
+        throwable: Throwable?,
+        at: Long,
+        attributes: List<Attribute> = emptyList(),
+        inside: Begun? = null,
+    ) {
         val text =
             if (throwable == null) message else message + "\n" + throwable.stackTraceToString()
         queue.append(
@@ -257,10 +364,16 @@ internal class Recorder(
                 at = Instant.fromEpochMilliseconds(at),
                 severity = severity.wire,
                 message = cut(text, MAX_MESSAGE_CHARS),
-                attributes = emptyList(),
+                attributes = attributes,
+                traceID = inside?.traceID,
+                spanID = inside?.spanID,
             ),
         )
-        if (queue.pendingLines >= MAX_LINES_PER_BATCH || queue.pendingBytes >= SEAL_BYTES) {
+        sealIfFull()
+    }
+
+    private fun sealIfFull() {
+        if (queue.pendingRecords >= MAX_LINES_PER_BATCH || queue.pendingBytes >= SEAL_BYTES) {
             queue.seal()
         }
     }
@@ -310,7 +423,7 @@ internal class Recorder(
     /** Seals the launch's lines and sends what is queued: lines wait for it, as a batch each. */
     private fun tick() {
         releaseHeld()
-        if (queue.pendingLines > 0) queue.seal()
+        if (queue.pendingRecords > 0) queue.seal()
         send()
     }
 

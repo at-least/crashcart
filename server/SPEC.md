@@ -48,8 +48,9 @@ None of these can be redesigned; the design takes them as they are.
 - **Android**: `ApplicationExitInfo` (API 30+) is read by a later launch. Its fields: reason, status, importance, pss,
   rss, timestamp, description, pid, and the trace stream (an ANR's text dump; a native crash's tombstone protobuf from
   API 31, from a buffer other apps' crashes overwrite, so it can be absent). Before Android 11 there are no records. A
-  record holds no Java stack, so the SDK's uncaught-exception handler keeps one; before Android 11 the handler's
-  `fatal` line is a logged error at the throwable's frames, the one report such a crash leaves. A record names no app version, so the
+  record holds no Java stack, so the SDK's uncaught-exception handler keeps one; before Android 11 the main
+  process's handler's `fatal` line is a logged error at the throwable's frames, the one report such a crash leaves (a
+  crash of the app's other processes before 11 leaves none, as they record no line). A record names no app version, so the
   SDK plants the release with `setProcessStateSummary`, capped at 128 bytes. The reason is not what tells a crash or a
   hang: Android kills a crashed process for something else while its crash dialog shows (`REASON_EXCESSIVE_RESOURCE_USAGE`, on API
   34's emulator), and an ANR stopped by the user leaves `REASON_USER_REQUESTED` with the dump; a record with a kept Java stack is a crash, one with a thread dump
@@ -268,9 +269,17 @@ The SDK's surface is the same on both platforms: `Vigil.start(url, key)` (Androi
 thing at launch; `Vigil.log(severity, message, attributes)` with four severities: info, warn, error, fatal; and
 `Vigil.operation(name, attributes)`, which begins an operation and answers it: its `traceparent`, the header the
 app puts on each request the operation makes, so the server's side of it is the same trace, and its `end(outcome)`,
-`ok` or `failed(reason)`, which records it with its duration. A line logged while an operation runs carries its trace
-and span. An operation the launch never ended is recorded at the launch's next start as `failed("not ended")`, as a
-process that died inside it is a failure its user met. It brings
+`ok` or `failed(reason)`, which records it with its duration (a second `end` records nothing). A line logged while an
+operation runs carries its trace and span: the operation begun last and not yet ended, whatever thread or task logs
+it, as neither a thread nor a task is the same thing on both platforms. An operation the launch never ended is
+recorded at the launch's next start as `failed("not ended")`, under the launch that began it, as a process that died
+inside it is a failure its user met; its duration runs to the last line its launch wrote, or is 0 if it wrote none
+after the start. An operation named "" is not recorded, said in a `warn` line,
+`vigil.operation status=refused reason=empty_name`, as vigil refuses one. Its `traceparent` is
+`00-<trace id>-<span id>-<flags>`, the ids random, the flags `01` for a sampled launch and `00` for any other; its
+`tracestate` is `vigil=s:<platform>;r:<rate>`, the rate written as the shortest decimal that reads back as it, in
+plain digits with no trailing zero (`1`, `0.5`, `0.0001`), as `sdk/testdata/sampling.json` holds both SDKs to, and it
+is none for a launch with no settings, whose rate is no rate vigil set. It brings
 no dependency that pulls further libraries into an app, since it serves other apps too (a Connect client once brought
 okhttp, moshi, coroutines, ktor-http and kotlin-reflect into one); the one allowed is Kotlin's own serialization
 (kotlinx-serialization-json, which depends only on the Kotlin standard library, and its compiler plugin at the app's
@@ -301,8 +310,8 @@ Android sends the exit record of the process before under that process's own lau
 launch it ended (counted beside its session, or in no rate with its lines); a sampled one only at the rate the
 running launch samples by, as vigil refuses a rate it replaced two days before, and the record with it: else under
 the running launch. A site's logged error is sent once a launch, by every install, and an
-operation's failure once a launch by an install not sampled (a sampled one sends every operation), the first with how
-many times it came in the launch until it was sent, at the SDK's next tick (30 s; at once as the process crashes; a
+operation's problem (a failure, or a run past its name's budget) once a launch for each name by an install not
+sampled (a sampled one sends every operation), the first with how many times it came in the launch until it was sent, at the SDK's next tick (30 s; at once as the process crashes; a
 launch killed before it sends it at the next launch with the count it had when written): an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
 install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
@@ -388,8 +397,9 @@ a version or a build does: no dSYM could be found for its frames.
   its own; the line itself is a line as any other. Swift's `log` takes `#fileID`, `#function` and `#line` as default
   arguments, which a logger of the app's own forwards (DESIGN.md); Kotlin's takes `Throwable().stackTrace` at the
   threshold and above alone, past the frames of the SDK's class by its name at run time (R8 may rename it), so a
-  logger of the app's own is a frame of the site. The SDK's own lines (the crash handler's `fatal`, the `vigil.*`
-  lines) send none.
+  logger of the app's own is a frame of the site. The SDK's own lines (the `vigil.*` lines, and the crash handler's
+  `fatal` where an exit record or a MetricKit payload reports the crash) send none; on Android before 11, which keeps
+  no exit record, the handler's `fatal` is a logged error at the throwable's frames (none for a throwable with none).
 - **An operation** is `name`, `traceID`, `spanID`, `parentSpanID?`, `start`, `durationMs`, `outcome`, `reason?`,
   `attributes` and `count`; an app's operation is a root, as no request reaches an app. Its name is the app's own
   words, at most 128 bytes, as is an attribute's key; a value at most 1,024 (both a guess, measured on no app). A
@@ -1568,6 +1578,8 @@ What the server or an SDK needs is taken in this order:
     and an operation's failure sent once a launch with its count; operations as rows; a problem's context lines
     deleted with its body; and ingest's refusal of a rate its service has not held in two days. Depends on 22. Tests:
     `aSampledInstallSendsItsLaunchLinesAndOperations`, `anInstallNotSampledSendsItsProblemsWithTheirContextAlone`,
+    `anOperationsProblemOutsideTheSampleIsSentOnceALaunchWithItsCount`, `aRateIsWrittenInPlainDigitsInTheTracestate`,
+    `anOperationWithNoSettingsCarriesNoRate`,
     `anInstallWithNoSettingsYetSendsItsProblemsAlone`, `theSettingsReachAnInstallInEveryAnswer`,
     `aSessionCountsByItsInstallsRate`, `aContextLineCountsNothing`, `anOperationsLinesAreInItsTrace`,
     `anOperationNotEndedIsAFailureAtTheNextStart`, `aBatchWhoseRateIsNoFractionIsRefused`,

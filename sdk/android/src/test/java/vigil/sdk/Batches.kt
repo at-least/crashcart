@@ -13,6 +13,8 @@ import vigil.sdk.api.Launch
 import vigil.sdk.api.LogLine
 import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LoggedError
+import vigil.sdk.api.Operation
+import vigil.sdk.api.OperationBudget
 import vigil.sdk.api.Platform
 import vigil.sdk.api.SendRecords
 import vigil.sdk.api.Settings
@@ -64,8 +66,11 @@ internal fun launchOf(
     )
 
 /** Settings as `vigil service set` writes them, no budget unless named. */
-internal fun settingsOf(rate: Double, threshold: LogSeverity = LogSeverity.error) =
-    Settings(rate = rate, threshold = threshold, budgets = emptyList())
+internal fun settingsOf(
+    rate: Double,
+    threshold: LogSeverity = LogSeverity.error,
+    budgets: List<OperationBudget> = emptyList(),
+) = Settings(rate = rate, threshold = threshold, budgets = budgets)
 
 /** vigil's answer of a stored batch or a settings call, at the rate 1. */
 internal val storedAtOne = Sent.Stored(settingsOf(1.0))
@@ -106,6 +111,10 @@ internal val SendRecords.Input.reports: List<BatchRecord>
 /** The exit records a batch holds. */
 internal val SendRecords.Input.exits: List<AndroidExit>
     get() = records.filterIsInstance<BatchRecord.androidExit>().map { it.value }
+
+/** The operations a batch holds. */
+internal val SendRecords.Input.operations: List<Operation>
+    get() = records.filterIsInstance<BatchRecord.operation>().map { it.value }
 
 /** The errors the app logged that a batch holds. */
 internal val SendRecords.Input.loggedErrors: List<LoggedError>

@@ -2,11 +2,18 @@
 # Writes sampling.json beside it: install ids with the fraction each samples at and whether a rate samples it, as
 # server/SPEC.md 5.1 says (the first 8 bytes of the SHA-256 of the install id's UTF-8, big-endian and unsigned, over
 # 2^64, under the rate). Python computes it, apart from both SDKs, whose tests read the file: an SDK that reads the
-# bytes signed, or compares with <=, disagrees with it. Run from anywhere; it prints what it wrote.
+# bytes signed, or compares with <=, disagrees with it. Each rate also has its text in an operation's tracestate
+# (`r:<rate>`): the shortest decimal that reads back as the rate, in plain digits with no trailing zero, where
+# Kotlin's Double.toString writes 1.0E-4. Run from anywhere; it prints what it wrote.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 python3 -I - "$here/sampling.json" <<'PY'
-import hashlib, json, math, sys
+import decimal, hashlib, json, math, sys
+
+def rate_text(rate):
+    # repr is the shortest decimal that reads back as the rate; "f" writes it in plain digits
+    text = format(decimal.Decimal(repr(rate)), "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
 
 ids = [
     "2e3f4a5b-6c7d-4e8f-9a0b-1c2d3e4f5a6b",
@@ -27,7 +34,7 @@ for install in ids:
         "installID": install,
         "prefix": prefix.hex(),
         "fraction": fraction,
-        "rates": [{"rate": r, "sampled": fraction < r} for r in rates],
+        "rates": [{"rate": r, "sampled": fraction < r, "text": rate_text(r)} for r in rates],
     })
 # an id whose prefix has its top bit set: read signed, it would be negative and sampled at every rate
 assert any(c["fraction"] >= 0.5 for c in cases), "no id with the top bit set"
@@ -36,6 +43,10 @@ with open(sys.argv[1], "w") as out:
         "made": "sdk/testdata/record-sampling.sh: a fraction is the first 8 bytes of the SHA-256 of the install id, "
                 "big-endian and unsigned, over 2^64; an install is sampled when it is under the rate",
         "cases": cases,
+        "rateTexts": [
+            {"rate": r, "text": rate_text(r)}
+            for r in [1.0, 0.5, 0.1, 0.3, 2 / 3, 0.001, 0.0001, 1e-05, 1e-07, 1.5e-10, 0.123456789012345678]
+        ],
     }, out, indent=2)
     out.write("\n")
 print(f"wrote {sys.argv[1]}: {len(cases)} install ids, {sum(len(c['rates']) for c in cases)} rates")

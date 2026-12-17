@@ -2,6 +2,7 @@ package vigil.sdk
 
 import java.io.File
 import java.io.IOException
+import java.math.BigDecimal
 import java.security.MessageDigest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -43,6 +44,13 @@ internal data class KeptSettings(
     companion object {
         private fun file(dir: File) = File(dir, "settings")
 
+        /** Deletes the kept settings: a new install id takes none of the id's before it. */
+        @Throws(IOException::class)
+        fun forget(dir: File) {
+            val kept = file(dir)
+            if (kept.exists() && !kept.delete()) throw IOException("delete $kept")
+        }
+
         /**
          * The kept settings, or null where none are: a file that cannot be read or decoded (cut by
          * a kill, an older SDK's) is none, and the next answer replaces it.
@@ -71,8 +79,17 @@ internal data class KeptSettings(
     }
 }
 
-/** How a launch sends, fixed at its start: an answer during it is taken from the next launch. */
-internal data class Sampling(val sampled: Boolean, val rate: Double, val threshold: LogSeverity) {
+/**
+ * How a launch sends, fixed at its start: an answer during it is taken from the next launch.
+ * [budgets] is each operation's time budget by name, null where the launch samples by no settings:
+ * it times no operation against a budget, and its rate is no rate vigil set.
+ */
+internal data class Sampling(
+    val sampled: Boolean,
+    val rate: Double,
+    val threshold: LogSeverity,
+    val budgets: Map<String, Long>?,
+) {
     companion object {
         /**
          * The launch's sampling at [nowMs] by [kept]: an install with no settings it may sample by
@@ -82,13 +99,27 @@ internal data class Sampling(val sampled: Boolean, val rate: Double, val thresho
         fun of(installId: String, kept: KeptSettings?, nowMs: Long): Sampling {
             val settings =
                 kept?.takeIf { it.heldAt(nowMs) }?.settings
-                    ?: return Sampling(sampled = false, rate = 1.0, threshold = LogSeverity.error)
+                    ?: return Sampling(
+                        sampled = false,
+                        rate = 1.0,
+                        threshold = LogSeverity.error,
+                        budgets = null,
+                    )
             return Sampling(
                 sampled = sampled(installId, settings.rate),
                 rate = settings.rate,
                 threshold = settings.threshold,
+                budgets = settings.budgets.associate { it.operation to it.milliseconds },
             )
         }
+
+        /**
+         * [rate] as an operation's `tracestate` writes it: the shortest decimal that reads back as
+         * it, in plain digits with no trailing zero (`1`, `0.5`, `0.0001`), where Double.toString
+         * writes `1.0E-4`. sdk/testdata's vectors hold both SDKs to it.
+         */
+        fun rateText(rate: Double): String =
+            BigDecimal(rate.toString()).stripTrailingZeros().toPlainString()
 
         /** Whether [installId] is in the sample at [rate]: its fraction is under it. */
         fun sampled(installId: String, rate: Double): Boolean = fractionOf(installId) < rate

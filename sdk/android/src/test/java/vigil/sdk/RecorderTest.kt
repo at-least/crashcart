@@ -57,6 +57,7 @@ class RecorderTest {
             executor,
             PID,
             null,
+            null,
         )
     }
 
@@ -548,6 +549,7 @@ class RecorderTest {
                 { nowMs },
                 executor,
                 PID,
+                null,
                 null,
             )
         throwing.start()

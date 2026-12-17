@@ -194,25 +194,97 @@ public object Vigil {
      * judges as it does a crash: the first one a launch logs at a site is sent as a report of its
      * own. Only these take the stack, which costs a Throwable.
      */
-    public fun log(severity: Severity, message: String) {
+    // a Java app calls it without attributes too
+    @JvmOverloads
+    public fun log(
+        severity: Severity,
+        message: String,
+        attributes: Map<String, String> = emptyMap(),
+    ) {
+        val r = recording("a line logged") ?: return
+        r.log(severity, message, null, siteOf(severity, r.threshold), attributes)
+    }
+
+    /**
+     * Internal until the Swift SDK offers it too (the gate holds both SDKs to the same public
+     * names); then public, with [Outcome] and [Operation].
+     *
+     * Begins the operation [name] (a purchase, a sign-in, a sync: the app's own words, at most 128
+     * bytes; an attribute's key at most 128, its value 1,024, each cut past it) and answers it. The
+     * app puts its [Operation.traceparent] and [Operation.tracestate] on each request the operation
+     * makes, so the server's side is the same trace, and calls [Operation.end] once it ends. A line
+     * logged while it runs, and no later one begun, carries its trace and span.
+     *
+     * Before [start], and in a process other than the main one, the operation is dropped, said once
+     * on System.err as a line is, and its headers name a trace no launch records.
+     */
+    internal fun operation(name: String, attributes: Map<String, String> = emptyMap()): Operation {
+        val r = recording("an operation begun") ?: return Operation.unrecorded()
+        return r.begin(name, attributes)
+    }
+
+    /** The recorder, or null after saying once on System.err that [what] was dropped. */
+    private fun recording(what: String): Recorder? {
         val r = recorder
         val other = otherProcess
         if (other != null) {
             if (!droppedBeforeStart.getAndSet(true)) {
                 System.err.println(
-                    "vigil dropped a line of process $other: lines are recorded in the main " +
-                        "process alone",
+                    "vigil dropped $what in process $other: lines and operations are recorded " +
+                        "in the main process alone",
                 )
             }
-            return
+            return null
         }
         if (r == null) {
             if (!droppedBeforeStart.getAndSet(true)) {
-                System.err.println("vigil dropped a line logged before Vigil.start")
+                System.err.println("vigil dropped $what before Vigil.start")
             }
-            return
+            return null
         }
-        r.log(severity, message, null, siteOf(severity, r.threshold))
+        return r
+    }
+
+    /** How an operation ended: [Ok], or [Failed] with why, which the brief shows. */
+    internal sealed interface Outcome {
+        data object Ok : Outcome
+
+        data class Failed(val reason: String) : Outcome
+    }
+
+    /**
+     * An operation [operation] began. [traceparent] is the W3C header, `00-<trace id>-<span
+     * id>-<flags>`, its flags `01` where the launch is sampled; [tracestate] is vigil's entry,
+     * `vigil=s:android;r:<rate>`, so a server follows the launch's sampling, or null where the
+     * launch samples by no settings, whose rate is no rate vigil set (a server then samples the
+     * trace by its own).
+     */
+    internal class Operation
+    internal constructor(
+        val traceparent: String,
+        val tracestate: String?,
+        private val ended: (Outcome, Long) -> Unit,
+    ) {
+        private val startedNanos = System.nanoTime()
+
+        /**
+         * Records the operation with [outcome] and its duration; a second call records nothing, as
+         * the recorder keeps the operation until its first.
+         */
+        fun end(outcome: Outcome = Outcome.Ok) {
+            // a monotonic clock: the wall clock can step back while the operation runs
+            ended(outcome, (System.nanoTime() - startedNanos) / NANOS_PER_MS)
+        }
+
+        internal companion object {
+            private const val NANOS_PER_MS = 1_000_000L
+
+            /** An operation no launch records: its trace is unsampled, as nothing will send it. */
+            fun unrecorded(): Operation {
+                val ids = SpanIds.random()
+                return Operation(ids.traceparent(sampled = false), null) { _, _ -> }
+            }
+        }
     }
 
     /**
@@ -221,7 +293,8 @@ public object Vigil {
      * next launch sends the exit record with the kept stack.
      */
     internal fun crashSiteOf(e: Throwable, exitRecords: Boolean): JVMSite? =
-        if (exitRecords) null else callerSite(e.stackTrace)
+        // vigil refuses a site with no frame: a throwable made without its stack has none
+        if (exitRecords || e.stackTrace.isEmpty()) null else callerSite(e.stackTrace)
 
     /** Where a line at or above [threshold] was logged, read from here; none under it. */
     internal fun siteOf(severity: Severity, threshold: LogSeverity): JVMSite? =
@@ -272,16 +345,27 @@ public object Vigil {
         var diskFailure: IOException? = null
         val stored =
             try {
-                storedInstallId(dir)
+                // a new id asks for its own settings: the id before it's go, so a launch after
+                // one that got no answer takes none of them either
+                storedInstallId(dir).also { if (it.replaced) KeptSettings.forget(dir) }
             } catch (e: IOException) {
                 diskFailure = e
                 StoredInstallId(UUID.randomUUID().toString(), replaced = false)
             }
-        // no settings kept, or none read, is an install vigil has not answered yet; so is a new
-        // id, which asks for its own
-        val kept = if (diskFailure == null && !stored.replaced) KeptSettings.read(dir) else null
+        // no settings kept, or none read, is an install vigil has not answered yet
+        val kept = if (diskFailure == null) KeptSettings.read(dir) else null
         val sampling = Sampling.of(stored.id, kept, now())
-        val r = Recorder(dir, launch(stored.id, sampling), sender, now, executor, pid, kept)
+        val r =
+            Recorder(
+                dir,
+                launch(stored.id, sampling),
+                sender,
+                now,
+                executor,
+                pid,
+                kept,
+                sampling.budgets,
+            )
         if (diskFailure == null) r.start() else r.stop(diskFailure)
         if (stored.replaced) {
             r.log(

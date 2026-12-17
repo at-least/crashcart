@@ -8,27 +8,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": false
+          "sampled": false,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.6960687514968139,
-          "sampled": false
+          "sampled": false,
+          "text": "0.6960687514968139"
         },
         {
           "rate": 0.696068751496814,
-          "sampled": true
+          "sampled": true,
+          "text": "0.696068751496814"
         }
       ]
     },
@@ -39,27 +45,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": false
+          "sampled": false,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.8574269937527692,
-          "sampled": false
+          "sampled": false,
+          "text": "0.8574269937527692"
         },
         {
           "rate": 0.8574269937527693,
-          "sampled": true
+          "sampled": true,
+          "text": "0.8574269937527693"
         }
       ]
     },
@@ -70,27 +82,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": true
+          "sampled": true,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.4014683256723592,
-          "sampled": false
+          "sampled": false,
+          "text": "0.4014683256723592"
         },
         {
           "rate": 0.40146832567235924,
-          "sampled": true
+          "sampled": true,
+          "text": "0.40146832567235924"
         }
       ]
     },
@@ -101,27 +119,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": true
+          "sampled": true,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.394449744944207,
-          "sampled": false
+          "sampled": false,
+          "text": "0.394449744944207"
         },
         {
           "rate": 0.39444974494420704,
-          "sampled": true
+          "sampled": true,
+          "text": "0.39444974494420704"
         }
       ]
     },
@@ -132,27 +156,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": true
+          "sampled": true,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": true
+          "sampled": true,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.059231125771951686,
-          "sampled": false
+          "sampled": false,
+          "text": "0.059231125771951686"
         },
         {
           "rate": 0.05923112577195169,
-          "sampled": true
+          "sampled": true,
+          "text": "0.05923112577195169"
         }
       ]
     },
@@ -163,27 +193,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": false
+          "sampled": false,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.9020221351984417,
-          "sampled": false
+          "sampled": false,
+          "text": "0.9020221351984417"
         },
         {
           "rate": 0.9020221351984418,
-          "sampled": true
+          "sampled": true,
+          "text": "0.9020221351984418"
         }
       ]
     },
@@ -194,27 +230,33 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": false
+          "sampled": false,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.9862966073156403,
-          "sampled": false
+          "sampled": false,
+          "text": "0.9862966073156403"
         },
         {
           "rate": 0.9862966073156404,
-          "sampled": true
+          "sampled": true,
+          "text": "0.9862966073156404"
         }
       ]
     },
@@ -225,29 +267,81 @@
       "rates": [
         {
           "rate": 1.0,
-          "sampled": true
+          "sampled": true,
+          "text": "1"
         },
         {
           "rate": 0.5,
-          "sampled": false
+          "sampled": false,
+          "text": "0.5"
         },
         {
           "rate": 0.1,
-          "sampled": false
+          "sampled": false,
+          "text": "0.1"
         },
         {
           "rate": 0.0001,
-          "sampled": false
+          "sampled": false,
+          "text": "0.0001"
         },
         {
           "rate": 0.8098302503481027,
-          "sampled": false
+          "sampled": false,
+          "text": "0.8098302503481027"
         },
         {
           "rate": 0.8098302503481029,
-          "sampled": true
+          "sampled": true,
+          "text": "0.8098302503481029"
         }
       ]
+    }
+  ],
+  "rateTexts": [
+    {
+      "rate": 1.0,
+      "text": "1"
+    },
+    {
+      "rate": 0.5,
+      "text": "0.5"
+    },
+    {
+      "rate": 0.1,
+      "text": "0.1"
+    },
+    {
+      "rate": 0.3,
+      "text": "0.3"
+    },
+    {
+      "rate": 0.6666666666666666,
+      "text": "0.6666666666666666"
+    },
+    {
+      "rate": 0.001,
+      "text": "0.001"
+    },
+    {
+      "rate": 0.0001,
+      "text": "0.0001"
+    },
+    {
+      "rate": 1e-05,
+      "text": "0.00001"
+    },
+    {
+      "rate": 1e-07,
+      "text": "0.0000001"
+    },
+    {
+      "rate": 1.5e-10,
+      "text": "0.00000000015"
+    },
+    {
+      "rate": 0.12345678901234568,
+      "text": "0.12345678901234568"
     }
   ]
 }

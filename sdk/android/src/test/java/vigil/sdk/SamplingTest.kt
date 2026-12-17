@@ -19,12 +19,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vigil.sdk.Vigil.Severity
+import vigil.sdk.api.Attribute
 import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.GetSettings
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
 import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LogSite
+import vigil.sdk.api.OperationBudget
+import vigil.sdk.api.OperationOutcome
 import vigil.sdk.api.SendRecords
 
 /** Launches of one install, each sampled by the settings the launches before it kept. */
@@ -93,11 +96,16 @@ class SamplingTest {
 
     private fun sentNow() = synchronized(sent) { sent.toList() }
 
-    private fun keep(rate: Double, version: String = "219", answeredAtMs: Long = nowMs) =
+    private fun keep(
+        rate: Double,
+        version: String = "219",
+        answeredAtMs: Long = nowMs,
+        budgets: List<OperationBudget> = emptyList(),
+    ) =
         KeptSettings.write(
             dir,
             KeptSettings(
-                settings = settingsOf(rate),
+                settings = settingsOf(rate, budgets = budgets),
                 answeredAtMs = answeredAtMs,
                 version = version,
                 build = "1",
@@ -123,6 +131,8 @@ class SamplingTest {
             for (rated in case.jsonObject.getValue("rates").jsonArray) {
                 val rate = rated.jsonObject.getValue("rate").jsonPrimitive.double
                 val sampled = rated.jsonObject.getValue("sampled").jsonPrimitive.boolean
+                val text = rated.jsonObject.getValue("text").jsonPrimitive.content
+                assertEquals("$id: the text of $rate", text, Sampling.rateText(rate))
                 assertEquals("$id at $rate", sampled, Sampling.sampled(id, rate))
             }
         }
@@ -338,6 +348,200 @@ class SamplingTest {
     }
 
     /**
+     * An operation's `tracestate` writes its launch's rate as both SDKs do: the shortest decimal
+     * that reads back as it, in plain digits, where Double.toString writes `1.0E-4`.
+     */
+    @Test
+    fun aRateIsWrittenInPlainDigitsInTheTracestate() {
+        val vectors = Json.parseToJsonElement(File("../testdata/sampling.json").readText())
+        val texts = vectors.jsonObject.getValue("rateTexts").jsonArray
+        assertTrue("${texts.size} rates", texts.size >= 10)
+        for (rated in texts) {
+            val rate = rated.jsonObject.getValue("rate").jsonPrimitive.double
+            val text = rated.jsonObject.getValue("text").jsonPrimitive.content
+            assertEquals("the text of $rate", text, Sampling.rateText(rate))
+        }
+        assertEquals("vigil=s:android;r:0.0001", tracestate(0.0001))
+    }
+
+    /**
+     * A sampled install sends its launch, its lines and every operation, ok or failed, in the
+     * launch's batches; each operation is one of a trace whose `traceparent` says sampled, with the
+     * rate vigil set in its `tracestate`.
+     */
+    @Test
+    fun aSampledInstallSendsItsLaunchLinesAndOperations() {
+        keep(rate = 1.0)
+        val r = launch(pid = 1)
+        val pay = r.begin("checkout", mapOf("cart" to "3 items"))
+        r.log(Severity.INFO, "paying", null, null, mapOf("method" to "card"))
+        nowMs += 40
+        pay.end()
+        val sync = r.begin("sync", emptyMap())
+        sync.end(Vigil.Outcome.Failed("offline"))
+        sync.end()
+        r.tickNow()
+        val batches = sentNow()
+        assertEquals(listOf(true, false), batches.map { it.launchStart })
+        val operations = batches.flatMap { it.operations }
+        assertEquals(listOf("checkout", "sync"), operations.map { it.name })
+        assertEquals(
+            listOf(OperationOutcome.ok, OperationOutcome.failed),
+            operations.map { it.outcome },
+        )
+        assertEquals(listOf(null, "offline"), operations.map { it.reason })
+        assertEquals("a second end records nothing", listOf(1L, 1L), operations.map { it.count })
+        assertEquals(listOf(Attribute("cart", "3 items")), operations.first().attributes)
+        assertEquals(listOf(Attribute("method", "card")), batches.last().logs.single().attributes)
+        val checkout = operations.first()
+        assertEquals(
+            "00-${checkout.traceID}-${checkout.spanID}-01",
+            pay.traceparent,
+        )
+        assertEquals("vigil=s:android;r:1", pay.tracestate)
+        assertEquals(nowMs - 40, checkout.start.toEpochMilliseconds())
+        assertEquals(listOf(null), operations.map { it.parentSpanID }.distinct())
+    }
+
+    /**
+     * A line logged while an operation runs carries its trace and span: the operation begun last
+     * and not yet ended, whatever thread logs it.
+     */
+    @Test
+    fun anOperationsLinesAreInItsTrace() {
+        keep(rate = 1.0)
+        val r = launch(pid = 1)
+        r.log(Severity.INFO, "before", null, null)
+        val outer = r.begin("checkout", emptyMap())
+        r.log(Severity.INFO, "in checkout", null, null)
+        val inner = r.begin("pay", emptyMap())
+        val other = Thread { r.log(Severity.INFO, "in pay, from another thread", null, null) }
+        other.start()
+        other.join()
+        inner.end()
+        r.log(Severity.INFO, "in checkout again", null, null)
+        outer.end()
+        r.log(Severity.INFO, "after", null, null)
+        r.tickNow()
+        val spans = sentNow().flatMap { it.operations }.associate { it.name to it.spanID }
+        val traces = sentNow().flatMap { it.operations }.associate { it.spanID to it.traceID }
+        assertEquals(
+            listOf(
+                "before" to null,
+                "in checkout" to spans["checkout"],
+                "in pay, from another thread" to spans["pay"],
+                "in checkout again" to spans["checkout"],
+                "after" to null,
+            ),
+            sentNow().flatMap { it.logs }.map { it.message to it.spanID },
+        )
+        for (line in sentNow().flatMap { it.logs }) {
+            assertEquals(line.message, traces[line.spanID], line.traceID)
+        }
+    }
+
+    /**
+     * An operation a killed launch never ended is a failure at the next start, under the launch
+     * that began it, its duration to the last line that launch wrote: a sampled launch's as an
+     * operation, one outside the sample's as its problem, one a name with how many, with its
+     * context.
+     */
+    @Test
+    fun anOperationNotEndedIsAFailureAtTheNextStart() {
+        val first = launch(pid = 1)
+        first.begin("checkout", emptyMap())
+        first.begin("checkout", emptyMap())
+        first.begin("sync", emptyMap()).end()
+        nowMs += 5_000
+        first.log(Severity.INFO, "still paying", null, null)
+        // killed: no tick, no drain, once its thread wrote what it was given
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+
+        keep(rate = 1.0)
+        val second = launch(pid = 2)
+        second.tickNow()
+        val outside = sentNow().filter { it.operations.isNotEmpty() }
+        assertEquals(listOf(false), outside.map { it.launch.sampled })
+        val notEnded = outside.single().operations.single()
+        assertEquals("checkout" to 2L, notEnded.name to notEnded.count)
+        assertEquals(OperationOutcome.failed to "not ended", notEnded.outcome to notEnded.reason)
+        assertEquals(5_000L, notEnded.durationMs)
+        assertEquals(listOf("still paying"), outside.single().logs.map { it.message })
+
+        second.begin("sync", emptyMap())
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+        launch(pid = 3).tickNow()
+        val sampled = sentNow().last { it.operations.isNotEmpty() }
+        assertEquals(true, sampled.launch.sampled)
+        assertEquals(listOf("sync"), sampled.operations.map { it.name })
+        assertEquals("before any line of its launch", 0L, sampled.operations.single().durationMs)
+        assertEquals(emptyList<String>(), sampled.logs.map { it.message })
+    }
+
+    /**
+     * An install outside the sample sends an operation's problem (a failure, or a run past its
+     * name's budget) once a launch for each name, at the tick, with the times it came, and its
+     * context; an operation that is none, nothing. Its trace says unsampled.
+     */
+    @Test
+    fun anOperationsProblemOutsideTheSampleIsSentOnceALaunchWithItsCount() {
+        keep(rate = 0.5, budgets = listOf(OperationBudget("checkout", 100)))
+        val r = launch(pid = 1)
+        r.log(Severity.INFO, "opened the cart", null, null)
+        val first = r.begin("checkout", emptyMap())
+        repeat(2) { r.begin("checkout", emptyMap()).end(Vigil.Outcome.Failed("declined")) }
+        first.end(Vigil.Outcome.Failed("declined"))
+        r.begin("sync", emptyMap()).end(Vigil.Outcome.Failed("offline"))
+        r.begin("search", emptyMap()).end()
+        r.tickNow()
+        r.begin("checkout", emptyMap()).end(Vigil.Outcome.Failed("declined"))
+        r.tickNow()
+        val problems = sentNow().filter { it.operations.isNotEmpty() }
+        assertEquals(
+            listOf("checkout" to 3L, "sync" to 1L),
+            problems.flatMap { it.operations }.map { it.name to it.count },
+        )
+        assertEquals(listOf(false, false), problems.map { it.launch.sampled })
+        assertEquals("opened the cart", problems.first().logs.first().message)
+        assertTrue("flags 00: ${first.traceparent}", first.traceparent.endsWith("-00"))
+        assertEquals("vigil=s:android;r:0.5", first.tracestate)
+
+        val budgets = mapOf("checkout" to 100L)
+        val record = Begun("checkout", "a".repeat(32), "b".repeat(16), 0, emptyList())
+        assertEquals(false, isProblem(record.record(Vigil.Outcome.Ok, 100, 1), budgets))
+        assertEquals(true, isProblem(record.record(Vigil.Outcome.Ok, 101, 1), budgets))
+        assertEquals(
+            "no settings: no budget",
+            false,
+            isProblem(record.record(Vigil.Outcome.Ok, 101, 1), null),
+        )
+    }
+
+    /**
+     * With no settings, an operation's `tracestate` is none: its rate is no rate vigil set. One
+     * named "" is not recorded, said in a line; a name and an attribute are cut to the bytes vigil
+     * takes, at a character's start.
+     */
+    @Test
+    fun anOperationWithNoSettingsCarriesNoRate() {
+        val r = launch(pid = 1)
+        val op = r.begin("checkout", emptyMap())
+        assertNull(op.tracestate)
+        r.begin("", emptyMap()).end(Vigil.Outcome.Failed("x"))
+        r.log(Severity.ERROR, "card declined", null, site)
+        r.tickNow()
+        assertEquals(
+            listOf("vigil.operation status=refused reason=empty_name", "card declined"),
+            sentNow().flatMap { it.logs }.map { it.message },
+        )
+        assertEquals(emptyList<String>(), sentNow().flatMap { it.operations }.map { it.name })
+        assertEquals("é".repeat(64), cutBytes("é".repeat(65), MAX_NAME_BYTES))
+        assertEquals("a" + "é".repeat(63), cutBytes("a" + "é".repeat(64), MAX_NAME_BYTES))
+    }
+
+    /**
      * The ring keeps the lines a sampled launch sent too: a problem of the launch after, outside
      * the sample, goes with them.
      */
@@ -369,6 +573,11 @@ class SamplingTest {
         r.log(Severity.INFO, "opened checkout", null, null)
         val e = IllegalStateException("no cart")
         assertNull(Vigil.crashSiteOf(e, exitRecords = true))
+        val stackless = IllegalStateException("no stack").apply { stackTrace = emptyArray() }
+        assertNull(
+            "vigil refuses a site with no frame",
+            Vigil.crashSiteOf(stackless, exitRecords = false),
+        )
         r.log(
             Severity.FATAL,
             "vigil.crash thread=main",
@@ -396,9 +605,14 @@ class SamplingTest {
     fun aNewInstallIdAsksForItsOwnSettings() {
         keep(rate = 1.0)
         File(dir, "install_id").writeText("not-a-uuid")
+        askAnswer = Sent.Later("offline")
         val r = launch(pid = 1)
         r.tickNow()
         assertEquals(1, asked.size)
+        assertEquals("no start: unsampled", 0, sentNow().count { it.launchStart })
+        // no answer came: the launch after it, the new id read back, still takes none
+        launch(pid = 2).tickNow()
+        assertEquals(2, asked.size)
         assertEquals("no start: unsampled", 0, sentNow().count { it.launchStart })
     }
 
