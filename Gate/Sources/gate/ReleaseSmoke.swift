@@ -242,13 +242,13 @@ private func deployCheckBatch(version: String) -> String {
   """
 }
 
-/// Asks `url`, POSTing `body` when there is one, and refuses any status but `status`.
-private func expect(_ status: Int, _ what: String, of url: String, key: String?, body: String?)
+/// POSTs `body` to `url` and refuses any status but `status`.
+private func expect(_ status: Int, _ what: String, of url: String, key: String?, body: String)
   throws
 {
   var words = ["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", url]
   if let key { words += ["-H", "Authorization: Bearer \(key)"] }
-  if let body { words += ["-H", "Content-Type: application/json", "-d", body] }
+  words += ["-H", "Content-Type: application/json", "-d", body]
   let got = try attempt(words).text
   guard got == String(status) else { throw Refused("\(what) was answered \(got), not \(status)") }
 }

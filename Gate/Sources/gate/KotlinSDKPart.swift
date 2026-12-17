@@ -22,9 +22,15 @@ func kotlinSDKPart(environment: [String: String]) -> Part {
       }
       let (end, output) = try attempt(gradle(["-q", "testDebugUnitTest"]), in: sdk)
       let results = "\(sdk)/build/test-results/testDebugUnitTest"
-      let reports = try (FileManager.default.contentsOfDirectory(atPath: results))
-        .filter { $0.hasSuffix(".xml") }
-        .map { try String(contentsOfFile: "\(results)/\($0)", encoding: .utf8) }
+      var reports: [String] = []
+      // Gradle stopped before its tests writes no folder: no report, which the refusal names with Gradle's end
+      if FileManager.default.fileExists(atPath: results) {
+        reports = try FileManager.default.contentsOfDirectory(atPath: results)
+          .filter { $0.hasSuffix(".xml") }
+          .map { try String(contentsOfFile: "\(results)/\($0)", encoding: .utf8) }
+      } else {
+        steps.say("Gradle wrote no \(results), so no JUnit report is read")
+      }
       try refuseKotlinTestsOtherThan(declared, end: end, output: output, reports: reports)
     }
   }
