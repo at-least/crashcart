@@ -208,13 +208,15 @@ extension WriteTx {
     return release
   }
 
-  /// Opens a finding at `now` with its first log entry.
+  /// Opens a finding of `deploy`'s `regression` at `now`, with its first log entry: the look's `verdict`, and the deploy.
   public func openFinding(
-    project: ProjectID, evidence: FindingEvidence, verdict: Evidence, by author: String,
-    at now: Timestamp
+    project: ProjectID, regression: Regression, deploy: DeployID, sessions: Counted,
+    verdict: Evidence, by author: String, at now: Timestamp
   ) throws -> FindingID {
-    let finding = try insertFinding(project: project, evidence: evidence, at: now)
-    try log(.opened(verdict), on: finding, by: author, at: now)
+    let finding = try insertFinding(
+      project: project, evidence: .regression(regression, deploy: deploy, sessions: sessions),
+      at: now)
+    try log(.opened(verdict, deploy: deploy), on: finding, by: author, at: now)
     return finding
   }
 

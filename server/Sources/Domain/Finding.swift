@@ -54,8 +54,9 @@ public struct Untracked: Equatable, Sendable, Codable {
 
 /// One entry of a finding's log: who moved it with which words is one read.
 public enum FindingLogEntry: Equatable, Sendable, Codable {
-  /// A deploy's look opened it, with what the look compared.
-  case opened(Evidence)
+  /// `deploy`'s look opened it, with what the look compared. A later deploy's rate that reopens it changes the finding's
+  /// evidence, and this entry still names the deploy that opened it.
+  case opened(Evidence, deploy: DeployID)
   /// The daily pass opened it.
   case openedUntracked(Untracked)
   case note(String)

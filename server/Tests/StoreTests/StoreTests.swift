@@ -768,11 +768,10 @@ final class QueryEnd: Sendable {
       for (rule, state) in rules {
         let finding = try tx.openFinding(
           project: project,
-          evidence: .regression(
-            Regression(
-              subject: .group(id: GroupID(rawValue: 1), rule: rule), before: 0, after: 1,
-              expected: 0),
-            deploy: DeployID(rawValue: 1), sessions: .whole(4)),
+          regression: Regression(
+            subject: .group(id: GroupID(rawValue: 1), rule: rule), before: 0, after: 1,
+            expected: 0),
+          deploy: DeployID(rawValue: 1), sessions: .whole(4),
           verdict: evidence, by: "vigil", at: now)
         try tx.move(
           finding, to: .fixed(commit: fix, declaredAt: now, by: TokenName(rawValue: "a")),
@@ -872,9 +871,9 @@ final class QueryEnd: Sendable {
         by: "vigil", at: now)
       let byRate = try tx.openFinding(
         project: project,
-        evidence: .regression(
+        regression:
           Regression(subject: .crashRate(service: service), before: 0, after: 1, expected: 0),
-          deploy: DeployID(rawValue: 1), sessions: .whole(4)),
+        deploy: DeployID(rawValue: 1), sessions: .whole(4),
         verdict: evidence, by: "vigil", at: now)
       for finding in [byGroup, byRate] {
         try tx.move(
@@ -920,4 +919,32 @@ final class QueryEnd: Sendable {
     return try tx.read.crashGroupsOfRelease(release, limit: 10).map(\.title)
   }
   #expect(listed == ["crash", "hang"])
+}
+
+/// The deploy that opened a finding still settled it after another deploy's rate reopened it, which changed its
+/// evidence: its looks see the finding as theirs.
+@Test func aDeployThatOpenedAFindingStillSettledItAfterAnotherReopenedIt() async throws {
+  let (store, _) = try await makeStore()
+  let evidence = Evidence(
+    lookedAt: now, before: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    after: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    sessionsToDecide: Sampled(records: 100), regressions: [], unsymbolicated: .none)
+  let settled = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let group = GroupID(rawValue: 1)
+    let finding = try tx.openFinding(
+      project: project,
+      regression: Regression(
+        subject: .group(id: group, rule: .newError), before: 0, after: 1, expected: 0),
+      deploy: DeployID(rawValue: 1), sessions: .whole(4), verdict: evidence, by: "vigil", at: now)
+    try tx.standFor(
+      .regression(
+        Regression(subject: .group(id: group, rule: .errorRate), before: 0, after: 30, expected: 1),
+        deploy: DeployID(rawValue: 2), sessions: .whole(100)),
+      finding: finding)
+    return try (1...3).map { try tx.read.hasSettled(finding, by: DeployID(rawValue: $0)) }
+  }
+  // the reopening deploy logs its recurrence where it reopens, which settles it then
+  #expect(settled == [true, false, false])
 }

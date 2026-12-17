@@ -152,7 +152,8 @@ private func settle(
     regression, deploy: deploy.id, sessions: evidence.after.sessions)
   func open() throws -> FindingID {
     try tx.openFinding(
-      project: deploy.projectID, evidence: found, verdict: evidence, by: vigil, at: now)
+      project: deploy.projectID, regression: regression, deploy: deploy.id,
+      sessions: evidence.after.sessions, verdict: evidence, by: vigil, at: now)
   }
   guard
     let newest = try tx.read.latestFinding(project: deploy.projectID, subject: regression.subject)

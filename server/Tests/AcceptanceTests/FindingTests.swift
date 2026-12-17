@@ -554,3 +554,87 @@ actor DeployRows {
     #expect(try errors(Data(unknown.stdout.utf8)).map(\.code) == ["NOT_FOUND"])
   }
 }
+
+/// A finding the daily pass opened, dismissed, then reopened by a later release's rate, has a brief: the reopening
+/// deploy's look, which the finding now stands for.
+@Test func anUntrackedFindingReopenedByARateHasABrief() async throws {
+  let credentials = Credentials()
+  var brief: Run?
+  try await hourly([
+    { server in
+      let key = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      await credentials.set(key: key, ci: "", agent: agent)
+      try await rateRelease(server, credentials, "1.0", 1, kills: 3)
+    },
+    { server in
+      let dismissed = try await verb(
+        server, token: await credentials.agent, ["dismiss", "--id", "1", "--reason", "rare"])
+      #expect(dismissed.end == .exited(0), "\(dismissed.stdout)")
+      try await rateRelease(server, credentials, "2.0", 0, kills: 4)
+    },
+    { server in try await rateRelease(server, credentials, "3.0", 30) },
+    { server in
+      #expect(try await state(server, token: await credentials.agent, "1") == "open")
+      brief = try await verb(server, token: await credentials.agent, ["brief", "--id", "1"])
+    },
+  ])
+  #expect(brief?.end == .exited(0), "\(brief?.stdout ?? "") \(brief?.stderr ?? "")")
+}
+
+/// A regression finding reopened by a later deploy's rate is briefed with that deploy and its own look, never the
+/// first deploy's look beside the later deploy.
+@Test func aReopenedFindingsBriefPairsTheReopeningDeployWithItsLook() async throws {
+  var brief = ""
+  _ = try await dismissedRate(more: [
+    { server, credentials in
+      brief = try await verb(server, token: await credentials.agent, ["brief", "--id", "4"]).stdout
+    }
+  ])
+  // "Deploy N at <at>, looked at <lookedAt>": a deploy's look is never before it
+  let line = try #require(
+    brief.split(separator: "\n").first { $0.hasPrefix("Deploy ") }, "\(brief)")
+  let words = line.split(separator: " ")
+  let at = words[3].trimmingCharacters(in: CharacterSet(charactersIn: ","))
+  let looked = words[6].trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+  #expect(looked >= at, "\(line)")
+}
+
+/// A deploy that opened a finding still settled it after another deploy's rate reopened it: its later looks log no
+/// recurrence of the finding it opened itself.
+@Test func aWatchingDeployLogsNoRecurrenceOfTheFindingItOpened() async throws {
+  let credentials = Credentials()
+  var brief = ""
+  try await hourly([
+    { server in
+      let key = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      await credentials.set(key: key, ci: "", agent: agent)
+      try await rateRelease(server, credentials, "1.0", 0, kills: 3)
+    },
+    { server in
+      try await launches(
+        server, key: await credentials.key, version: "2.0", count: 4, exits: [crashG(1)])
+    },
+    { server in
+      let agent = await credentials.agent
+      let dismissed = try await verb(
+        server, token: agent, ["dismiss", "--id", "1", "--reason", "rare"])
+      #expect(dismissed.end == .exited(0), "\(dismissed.stdout)")
+      try await rateRelease(server, credentials, "1.0", 0)
+    },
+    { server in
+      try await launches(
+        server, key: await credentials.key, version: "3.0", count: 400,
+        exits: (0..<60).map { crashG(Int32($0 + 1)) })
+    },
+    { _ in },
+    { _ in },
+    { server in
+      brief = try await verb(server, token: await credentials.agent, ["brief", "--id", "1"]).stdout
+    },
+  ])
+  let notes = try #require(brief.split(separator: "## Notes").last.map(String.init), "\(brief)")
+  #expect(notes.contains("opened by deploy 2's look"), "\(notes)")
+  #expect(!notes.contains("recurred: deploy 2's"), "\(notes)")
+}

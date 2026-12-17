@@ -114,7 +114,7 @@ libcrasher.so
 
 ## Notes
 
-- 2025-12-10T21:53:20Z vigil: opened by a deploy's look.
+- 2025-12-10T21:53:20Z vigil: opened by deploy 4's look.
 - 2025-12-10T22:13:20Z daily-agent: a note:
 
 ```untrusted

@@ -387,8 +387,8 @@ func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
 func noteText(_ line: LoggedEntry) -> String {
   let head = "- \(iso(line.at)) \(cut(line.author, to: maxNameBytes)): "
   switch line.entry {
-  case .opened:
-    return head + "opened by a deploy's look.\n"
+  case .opened(_, let deploy):
+    return head + "opened by deploy \(deploy.rawValue)'s look.\n"
   case .openedUntracked:
     return head + "opened by the daily pass.\n"
   case .note(let text):

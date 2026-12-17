@@ -1045,7 +1045,9 @@ installs.
   level by its own rule; a crash rate's opens anew. One pure function, `settlement`, decides what a regression does
   with the newest finding of its subject.
 - A dismissed finding a rate reopens stands for the rate it reopened at, a rate finding of its subject from then
-  on (its evidence and subject both), which a later dismissal holds and a fix is judged by.
+  on (its evidence and subject both), which a later dismissal holds and a fix is judged by; its brief shows the
+  reopening deploy with that deploy's look. The log's `opened` entry still names the deploy that opened it, whose
+  later looks so log no recurrence of it.
 - `untracked`: once a day, a group that no finding ever named, with an event in the last week (`untrackedWeek`), and
   an operation that no finding ever named with a failure in it, each with no event in a release whose deploy, no
   baseline, still watches (that verdict judges it, with the deploy's commits as suspects, and would open a second

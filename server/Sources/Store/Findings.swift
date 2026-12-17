@@ -68,10 +68,9 @@ extension ReadTx {
   public func hasSettled(_ finding: FindingID, by deploy: DeployID) throws -> Bool {
     try db.value(
       """
-      SELECT EXISTS (SELECT 1 FROM findings WHERE id = \(finding.rawValue)
-      AND json_extract(evidence, '$.regression.deploy') = \(deploy.rawValue))
-      OR EXISTS (SELECT 1 FROM finding_log WHERE finding_id = \(finding.rawValue)
-      AND json_extract(entry, '$.recurred.deploy') = \(deploy.rawValue))
+      SELECT EXISTS (SELECT 1 FROM finding_log WHERE finding_id = \(finding.rawValue)
+      AND \(deploy.rawValue) IN
+      (json_extract(entry, '$.opened.deploy'), json_extract(entry, '$.recurred.deploy')))
       """)
       ?? false
   }

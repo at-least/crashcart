@@ -110,8 +110,9 @@ func groupBrief(
       LoggedEntry(
         at: time(60), author: "vigil",
         entry: .opened(
-          evidence(.init(subject: .group(id: group, rule: rule), before: 0, after: 12, expected: 0))
-        ))
+          evidence(
+            .init(subject: .group(id: group, rule: rule), before: 0, after: 12, expected: 0)),
+          deploy: deploy.id))
     ] + log, unsettledFix: unsettledFix)
 }
 
