@@ -58,7 +58,8 @@ booted() {
   [[ "$completed" == 1 ]]
 }
 if ! booted; then
-  log="${TMPDIR:-/tmp}/vigil-emulator.log"
+  # a file of this run's: another run's emulator would write over a fixed path
+  log=$(mktemp "${TMPDIR:-/tmp}/vigil-emulator.XXXXXX")
   echo "starting $avd as $serial (log: $log)" >&2
   nohup "$sdk/emulator/emulator" -avd "$avd" -read-only -port "$port" -no-window -no-audio \
     -no-boot-anim -no-snapshot -memory 3072 -cores 4 >"$log" 2>&1 &

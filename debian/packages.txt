@@ -13,7 +13,7 @@
 # run
 # each library ldd shows for the binary, by its package (dpkg -S): glibc's, libstdc++'s, libgcc's, and zlib (Foundation's
 # and NIO's), SQLite being inside the binary (OneSQLite carries it); ca-certificates for the tools' https calls to a
-# vigil (`vigil attention` with VIGIL_URL), files read at first use.
+# vigil (the agents' tools, `vigil <tool>` with VIGIL_URL), files read at first use.
 libc6 libstdc++6 libgcc-s1 zlib1g ca-certificates
 
 # server

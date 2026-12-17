@@ -1114,10 +1114,11 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 6. **A clock read inside a decision.** Decisions take `now: Timestamp`; only entry points read the clock. Held by a
    swift-syntax check refusing in decision targets `Date()`, `Date(timeIntervalSinceNow:)`,
    `Date.timeIntervalSinceReferenceDate`, `systemUptime`, a clock type's `.now` and `ContinuousClock` and
-   `SuspendingClock` themselves, and the C library's and Core Foundation's clock calls (`time`, `clock_gettime`,
-   `gettimeofday`, `clock`, `mach_absolute_time`, `CFAbsoluteTimeGetCurrent`). The environment is read at an
+   `SuspendingClock` themselves, and the C library's and Core Foundation's clock calls (`cClockCalls` in
+   Gate/Sources/GateChecks/SourceChecks.swift). The environment is read at an
    executable's entry alone (`Main.swift`, `main.swift`), which passes the values down: a swift-syntax check refuses
-   `ProcessInfo.processInfo.environment` and `getenv`/`setenv` in any other source file.
+   `ProcessInfo.processInfo.environment` and the C library's environment calls (`environmentCalls`, beside it) in any
+   other source file.
 7. **Text parsed back as data.** Rows hold Codable facts; words are rendered only at the edge (brief, a tool's answer, CLI). The only stored text is what a person, an agent or a client wrote. Held by a gate test listing every
    TEXT column against an allow-list of such text.
 8. **One report counted twice.** `batches`, `reports.dedupe_key` and an operation's trace and span are unique, and counts are written in the
@@ -1286,11 +1287,11 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   configuration shows is found at `gate linux`, not at a commit's gate.
 - **The gate** (`gate test` before each commit, the test steps that have not passed for the files they read; `gate test --all` every step; each
   runs `gate`, OneGate's command, which builds the package Gate/ and runs its program, its parts in Gate/Sources/gate,
-  after Gate's own tests, which run again only when Gate/ changed; Gate/, the server and the SDK are built with SwiftPM's
-  native build system, deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
+  after Gate's own tests, which run again only when Gate/ changed; Gate/ and the server are built with SwiftPM's
+  native build system (the Swift SDK with the default one, as an app builds it), deprecated but rebuilding an edit in seconds where the default one's planning alone takes about
   10). Before Gate's tests, OneGate's standard: the layout by swift-format, shfmt and, on Linux, ktfmt, the shell scripts by shellcheck, every Swift target's
   settings, and no configuration of the repository's own. Its logic is Swift, which a compiler checks, where a shell
-  script would run on past a mistake. A part on Linux alone: ShellCheck over server/testdata's scripts, which the standard leaves out. The server's part: the checks of section 7 (Gate,
+  script would run on past a mistake. A part on Linux alone: ShellCheck over server/testdata's and sdk/testdata's scripts, which the standard leaves out. The server's part: the checks of section 7 (Gate,
   its own package so the server never links swift-syntax, with a planted case of each in its tests), the repository's checks, the build with
   warnings as errors, strict memory safety and the upcoming features that make an import, its access and an `any`
   written (each Swift target's `strict`, which the manifest check holds for the server's), each ending it where it fails; then, every one run whatever the others gave, the server's unit, acceptance and end-to-end tests, and `ReaderFuzz` (hazard 10).

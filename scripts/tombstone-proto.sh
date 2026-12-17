@@ -22,7 +22,9 @@ grep -q "swift-protobuf.git\", exact: \"$swift_protobuf\"" server/Package.swift 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 curl -sSf "https://android.googlesource.com/platform/system/core/+/refs/tags/$tag/debuggerd/proto/tombstone.proto?format=TEXT" |
-  base64 -d >"$folder/tombstone.proto"
+  base64 -d >"$work/tombstone.proto"
+# replaced only once the download is whole: a failed curl leaves the tracked file as it was
+mv "$work/tombstone.proto" "$folder/tombstone.proto"
 git clone -q --depth 1 --branch "$swift_protobuf" https://github.com/apple/swift-protobuf.git "$work/swift-protobuf"
 swift build --package-path "$work/swift-protobuf" --scratch-path "$work/build" -c release --product protoc-gen-swift
 "$protoc" --plugin=protoc-gen-swift="$work/build/release/protoc-gen-swift" --swift_out="$work" \

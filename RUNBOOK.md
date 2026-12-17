@@ -216,7 +216,7 @@ cp /opt/vigil/bin/vigil /root/vigil-$v.bin
   keeps writing; the CLI's `.backup` starts over each time another connection writes, which ingest does all the time.
 - Going back needs no copy of blobs/: a body is written under a new key and never changed, so a file the restored
   database does not name is swept with its day.
-- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 10, stage 22): until then an
+- The schema is version 1 (`PRAGMA user_version`), edited in place until the switch (server/SPEC.md section 10, stage 27): until then an
   upgrade that changes it starts on a new database: the old file moved away, then `vigil-admin init`. After the
   switch the first schema change brings version 2 and the step that upgrades a database to it, not written yet. A
   binary refuses a database of a version it does not know, so going back needs both the database copy and the old
@@ -295,8 +295,9 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
 - `serve: test levers set` (`levers`): vigil.env holds a setting only tests give; remove it.
 
 **notice**: a client or a person was refused.
-- `ingest: refused` (`path`, `status`, `code`, `detail`, and `project` once the key named one): a batch or a settings
-  call refused. A 400 is a batch the SDK then drops for good; a 429's first of a second is written, the rest of that second are not.
+- `ingest: refused` (`method`, `path`, `status`, `code`, `detail`, and `project` once the key named one): a batch or a
+  settings call refused. A 400 is a batch the SDK then drops for good. A 429 is a line of its own (`project`, `limit`,
+  `detail`): a second's first is written, the rest of that second are not.
 - `ingest: old format refused` (`answered`, at most one line a second): installed builds of an SDK from
   before `SendRecords` are sending to `/v1/batches`; each is answered 400 so the build drops the batch and stops.
   Expected for months after an app moved to `SendRecords`, and nothing to fix on the box.
@@ -308,7 +309,8 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
 - `ingest: stored` (`project`, `batch`, `lines`, `operations`, `reports`, `duplicate_reports`, `unreadable`,
   `session`, `deploy` when the batch made one), `ingest: already stored`, `settings: answered` (`project`, `service`, `version`, `build`,
   `counts`, whether a production call counted its install, and `deploy` when that install made one), `symbols: stored`, `releases: registered`.
-- `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, and
+- `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, `unread_trace`
+  when a native crash's exit record gave no frames (`noTombstone`, `notATombstone`, `noCrashingThread`), and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
 - `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions_sampled`,
@@ -361,7 +363,7 @@ SELECT r.version, r.build, sum(s.sessions_estimated), sum(s.sessions_sampled), s
 FROM session_minutes s JOIN releases r ON r.id = s.release_id WHERE s.service_id = ? GROUP BY r.id;
 ```
 
-4. Why a release is no deploy yet (it needs three production installs):
+4. Why a release is no deploy yet (it needs three production installs; `?` the service's id):
 
 ```sql
 SELECT r.version, r.build, count(*) FROM release_installs i JOIN releases r ON r.id = i.release_id

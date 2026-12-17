@@ -13,7 +13,9 @@ url=${VIGIL_URL:?release.sh: VIGIL_URL is the vigil server}
 auth="Authorization: Bearer ${VIGIL_TOKEN:?release.sh: VIGIL_TOKEN is a ci token}"
 tools="${ANDROID_HOME:?release.sh: ANDROID_HOME is the Android SDK}/build-tools"
 aapt2="$(find "$tools" -mindepth 2 -maxdepth 2 -name aapt2 | sort -V | tail -n 1)"
-package=$("$aapt2" dump badging "$apk" | head -n 1)
+# read whole, then its first line: head ending early would end aapt2 with SIGPIPE, which pipefail fails on
+badging=$("$aapt2" dump badging "$apk")
+package=${badging%%$'\n'*}
 version=$(sed -n "s/.* versionName='\([^']*\)'.*/\1/p" <<<"$package")
 build=$(sed -n "s/.* versionCode='\([^']*\)'.*/\1/p" <<<"$package")
 curl --fail-with-body -sS -H "$auth" --data-binary "@$mapping" "$url/api/v1/symbols?project=$project"
@@ -22,4 +24,5 @@ find "$libs" -name '*.so' -print0 | while IFS= read -r -d '' lib; do
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$url/api/v1/releases?project=$project&service=android&version=$version&build=$build"
+    --url-query "version=$version" --url-query "build=$build" \
+    "$url/api/v1/releases?project=$project&service=android"

@@ -16,4 +16,5 @@ for dwarf in "$dsym"/Contents/Resources/DWARF/*; do
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$url/api/v1/releases?project=$project&service=ios&version=$version&build=$build"
+    --url-query "version=$version" --url-query "build=$build" \
+    "$url/api/v1/releases?project=$project&service=ios"

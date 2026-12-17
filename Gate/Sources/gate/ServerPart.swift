@@ -5,7 +5,7 @@ import OneGate
 /// alone takes about 10 (measured on Linux, Swift 6.4.3).
 private let native = ["--build-system", "native"]
 
-/// ShellCheck over the scripts of server/testdata, which the standard leaves out. A part of its own, as a check takes no
+/// ShellCheck over the scripts of server/testdata and sdk/testdata, which the standard leaves out. A part of its own, as a check takes no
 /// `on:` and a part does: the other system then names it among what it left.
 let testdataScriptsPart = Part("testdata-scripts", on: .linux) { (steps) throws(PartStopped) in
   try steps.check("shellcheck") { try shellCheckTestdata() }

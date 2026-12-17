@@ -3,7 +3,7 @@ FROM swift:6.4.3-trixie
 
 # in this order: what OneGate fetches its pinned tools with; what the server's build links and its tests run (zlib's
 # headers, RUNBOOK.md's queries' sqlite3 CLI, git for the e2e release step's commits); ShellCheck over server/testdata's
-# scripts; the JDK the Kotlin SDK, detekt and the Android app build with, and unzip for the Android SDK's zip; the
+# and sdk/testdata's scripts; the JDK the Kotlin SDK, detekt and the Android app build with, and unzip for the Android SDK's zip; the
 # system libraries the Android emulator's windowed qemu loads beside its own lib64 (ldd in this image, emulator 37.3.10;
 # its headless one needs none); the `# run` section of debian/packages.txt, which the release binary loads
 RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends \

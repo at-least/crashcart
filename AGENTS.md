@@ -19,7 +19,7 @@ What an agent runs by hand is done on lab, but for this, which is the mini's alo
   VigilSDK (macOS alone), and `theIOSAppsReleaseStepAndLaunchReachTheServer` needs xcodegen (Homebrew) and runs in a
   simulator the gate makes for the run and deletes after it.
 - The Swift SDK: `gate test` on the mini builds the root `Package.swift`, which an app takes the SDK by, and runs
-  `sdk/swift`'s tests. `gate format` rewrites its layout.
+  `sdk/swift`'s tests.
 - The reference answers of Apple's tools, which the server's `swift test` reads on any machine:
   `server/testdata/debuginfo/record-atos.sh` (atos; after a fixture is rebuilt or `record-llvm-symbolizer.sh` ran on
   lab) and `server/testdata/swiftdemangle/record-swift-demangle.sh` (swift-demangle; when the port moves to another

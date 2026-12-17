@@ -3,7 +3,8 @@
 # (RUNBOOK.md, step 6)
 # The user, the settings file and the binary are vigil.service's, read from systemd, which has put the box's
 # drop-ins into it: they are written there alone.
-# The state directory as the unit has it, so `init` finds /var/lib/vigil before the service's first start.
+# The group and the state directory as the unit has them, so `init` finds /var/lib/vigil before the service's first
+# start, owned as the service will own it.
 set -eu
 unit=vigil.service
 
@@ -13,14 +14,18 @@ property() {
 }
 
 user=$(property User)
+group=$(property Group)
+state=$(property StateDirectory)
+mode=$(property StateDirectoryMode)
 # systemd prints "<path> (ignore_errors=no)", a line for each file
 files=$(property EnvironmentFiles)
 settings=$(printf '%s\n' "$files" | sed -n 's/ (ignore_errors=[a-z]*)$//p')
 # systemd prints "{ path=<path> ; argv[]=<path> serve ; … }"
 started=$(property ExecStart)
 program=$(printf '%s\n' "$started" | sed -n 's/^{ path=\([^ ]*\) ;.*/\1/p')
-if [ -z "$user" ] || [ -z "$settings" ] || [ -z "$program" ]; then
-  echo "vigil-admin: $unit gives User=$user EnvironmentFile=$settings ExecStart=$program, and each is needed:" \
+if [ -z "$user" ] || [ -z "$settings" ] || [ -z "$program" ] || [ -z "$state" ]; then
+  echo "vigil-admin: $unit gives User=$user EnvironmentFile=$settings ExecStart=$program StateDirectory=$state," \
+    "and each is needed:" \
     "install the unit and its drop-in (RUNBOOK.md, Install step 3), run systemctl daemon-reload, and read what" \
     "systemd has with: systemctl cat $unit" >&2
   exit 1
@@ -32,5 +37,6 @@ if [ "$count" -ne 1 ]; then
   echo "$settings" >&2
   exit 1
 fi
-exec systemd-run --pipe --wait --quiet -p EnvironmentFile="$settings" -p User="$user" \
-  -p StateDirectory=vigil -p StateDirectoryMode=0750 "$program" "$@"
+# Group= only where the unit sets one: systemd-run refuses an empty value
+exec systemd-run --pipe --wait --quiet -p EnvironmentFile="$settings" -p User="$user" ${group:+-p Group="$group"} \
+  -p StateDirectory="$state" -p StateDirectoryMode="$mode" "$program" "$@"

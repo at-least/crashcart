@@ -90,7 +90,7 @@ every step that failed:
 
 0. OneGate's standard (the layout by swift-format and, on Linux, ktfmt; every
    Swift target's settings), then Gate's own tests.
-1. On Linux, ShellCheck over the scripts of server/testdata. Then the server's (server/): the checks of server/SPEC.md section
+1. On Linux, ShellCheck over the scripts of server/testdata and sdk/testdata. Then the server's (server/): the checks of server/SPEC.md section
    7 and of the repository's texts and build files (Gate), its build
    with warnings as errors, its tests.
 2. On Linux the Kotlin SDK's: detekt, the compiler with its warnings as errors, and the
