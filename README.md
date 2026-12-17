@@ -106,8 +106,8 @@ hand before a release. `gate passed` says whether a commit passed on both system
 from the notes those runs push on it.
 
 `gate format` rewrites the layout of the Swift and, on Linux, the Kotlin.
-`gate generate` writes the generated code anew: the API's from
-sdk/swift/Schema/v1, and the tombstone's when its inputs changed.
+`gate generate` writes the API's generated code anew, from
+sdk/swift/Schema/v1.
 
 `gate linux` builds the server's binary, for a Debian 13 server, and starts it once;
 `gate release-check` also runs it alone in a bare Debian 13 container.
