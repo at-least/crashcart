@@ -1,5 +1,5 @@
 public import Domain
-import OneDB
+import OneSQLite
 
 /// A lines row: one batch's lines of one install, their body under `blobKey`.
 public struct StoredLines: Equatable, Sendable {

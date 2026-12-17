@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 /// A fixed finding with the deploys whose releases registered its commit.
 public struct FixedFinding: Sendable {

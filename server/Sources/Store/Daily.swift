@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 /// A group no finding named, with its counts over a week.
 public struct GroupWeek: Equatable, Sendable {

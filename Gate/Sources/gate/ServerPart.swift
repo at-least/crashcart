@@ -86,7 +86,7 @@ private func anAwaitInStoreWriteIsRefused(modules: String) throws {
   let plant = "server/testdata/plants/await-in-store-write.swift"
   let typecheck = [
     "swiftc", "-typecheck", "-swift-version", "6", "-I", modules, "-Xcc",
-    "-fmodule-map-file=server/.build/checkouts/OneDB/Sources/CSQLite/include/module.modulemap",
+    "-fmodule-map-file=server/.build/checkouts/OneSQLite/Sources/CSQLite/include/module.modulemap",
     plant,
   ]
   try run(typecheck)

@@ -4,8 +4,8 @@ import Testing
 let manifest = Manifest(targets: [
   Target(name: "Domain", type: .regular, dependencies: []),
   Target(name: "Verify", type: .regular, dependencies: [.byName("Domain")]),
-  Target(name: "Store", type: .regular, dependencies: [.byName("Domain"), .product("OneDB")]),
-  Target(name: "StoreTests", type: .test, dependencies: [.byName("Store"), .product("OneDB")]),
+  Target(name: "Store", type: .regular, dependencies: [.byName("Domain"), .product("OneSQLite")]),
+  Target(name: "StoreTests", type: .test, dependencies: [.byName("Store"), .product("OneSQLite")]),
   Target(
     name: "HTTP", type: .regular, dependencies: [.product("Hummingbird"), .product("NIOCore")]),
   Target(
@@ -152,13 +152,13 @@ func places(
 }
 
 @Test func eachLibraryIsImportedByItsTargetAlone() {
-  #expect(places("import OneDB", target: "Store") == [])
-  #expect(places("import OneDB", target: "StoreTests", isTest: true) == [])
+  #expect(places("import OneSQLite", target: "Store") == [])
+  #expect(places("import OneSQLite", target: "StoreTests", isTest: true) == [])
   #expect(places("import Hummingbird\nimport NIOCore", target: "HTTP") == [])
   #expect(places("import AsyncHTTPClient\nimport NIOCore", target: "Outbound") == [])
   #expect(places("import HTTPTypes", target: "Outbound") == ["1:1"])
-  #expect(places("import OneDB", target: "ServiceTests", isTest: true) == ["1:1"])
-  #expect(places("import OneDB") == ["1:1"])
+  #expect(places("import OneSQLite", target: "ServiceTests", isTest: true) == ["1:1"])
+  #expect(places("import OneSQLite") == ["1:1"])
   #expect(
     places("import Hummingbird\nimport NIOPosix\nimport AsyncHTTPClient", target: "Store") == [
       "1:1", "2:1", "3:1",
@@ -173,7 +173,7 @@ func places(
 }
 
 @Test func anExportedImportIsRefused() {
-  #expect(places("@_exported import OneDB", target: "Store") == ["1:1"])
+  #expect(places("@_exported import OneSQLite", target: "Store") == ["1:1"])
 }
 
 @Test func anImportOfATargetNotDependedOnIsRefused() {

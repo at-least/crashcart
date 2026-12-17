@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 public struct GroupCount: Equatable, Sendable {
   public var id: GroupID

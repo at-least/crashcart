@@ -1,4 +1,4 @@
-import OneDB
+import OneSQLite
 
 /// `Symbolication.waiting` as `storedJSON` writes it, a literal in each statement: the queue's partial index serves no
 /// query that binds the value.

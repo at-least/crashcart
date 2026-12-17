@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 /// A deploy as a brief names it.
 public struct BriefDeploy: Equatable, Sendable {

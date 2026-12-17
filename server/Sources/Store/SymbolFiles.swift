@@ -1,5 +1,5 @@
 public import Domain
-import OneDB
+import OneSQLite
 
 extension WriteTx {
   /// Stores where a symbol file's body is, replacing an earlier upload of the same id.

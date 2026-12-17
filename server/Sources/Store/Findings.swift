@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 /// A finding as the verdicts and the verbs read it.
 public struct StoredFinding: Equatable, Sendable {

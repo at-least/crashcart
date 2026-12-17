@@ -1,6 +1,6 @@
 public import Domain
 import Foundation
-import OneDB
+import OneSQLite
 
 /// A deploy whose verification looks now.
 public struct DueDeploy: Equatable, Sendable {

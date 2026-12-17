@@ -18,7 +18,7 @@ public enum Role {
   /// The packages server/Package.swift takes by URL, those server/SPEC.md section 10 lists that a stage has added so
   /// far: a stage that first needs another of that list adds its URL here.
   public static let serverPackages: Set<String> = [
-    "https://github.com/facebook/zstd.git", "https://github.com/at-least/OneDB.git",
+    "https://github.com/facebook/zstd.git", "https://github.com/at-least/OneSQLite.git",
     "https://github.com/hummingbird-project/hummingbird.git",
     "https://github.com/apple/swift-nio.git",
     "https://github.com/apple/swift-http-types.git",
@@ -49,7 +49,7 @@ public enum Library: Sendable {
 
   /// The library a module or product of that name belongs to, if any.
   public init?(module: String) {
-    if module == "OneDB" || module == "CSQLite" {
+    if module == "OneSQLite" || module == "CSQLite" {
       self = .database
     } else if module.hasPrefix("Hummingbird") || module == "HTTPTypes" {
       self = .httpServer
@@ -82,7 +82,7 @@ public enum Library: Sendable {
 
   var words: String {
     switch self {
-    case .database: "OneDB"
+    case .database: "OneSQLite"
     case .httpServer: "Hummingbird and HTTPTypes"
     case .httpClient: "AsyncHTTPClient"
     case .nio: "NIO"

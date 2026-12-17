@@ -1,6 +1,6 @@
 import Domain
 import Foundation
-import OneDB
+import OneSQLite
 import Synchronization
 import Testing
 

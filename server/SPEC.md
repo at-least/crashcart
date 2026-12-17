@@ -151,7 +151,7 @@ reads), so a rule cannot divide the one by the other's exposure.
 
 ## 4. The data
 
-SQLite through OneDB, which carries its own SQLite. A row's columns are read by name into the type the place asks for,
+SQLite through OneSQLite, which carries its own SQLite. A row's columns are read by name into the type the place asks for,
 an id, a time or a plain enum by its raw value (`SQLiteRow.raw`, which refuses a value the type does not hold) and any
 other value of ours by its Codable JSON (`SQLiteRow.json`; written through `OneRPCWire.encoder`, declared `JSONTEXT`, so
 hazard 7's test tells it from text). Times are `Timestamp`, Int64 microseconds, so a nanosecond `Date` never meets a
@@ -1023,12 +1023,12 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    `Set` type or a `Set(…)` not sorted where it is made (`Set(x).sorted()`, `Array(Set(x)).sorted()`), except a lookup
    marked `// lookup: <reason>` on the line before its declaration, and `JSONEncoder()` outside the generated file) and by a test
    that produces each golden output (brief, answers, row ids) in two processes and compares them.
-2. **A write outside a transaction.** Only the `Store` target and its tests import OneDB. Its write functions take a `WriteTx`, which
-   only `Store.write { tx in … }` makes (one OneDB write transaction); reads get a `ReadTx` from `Store.read`. Held by
-   the compiler: OneDB hands out no connection, and runs no statement outside the body of a `read` or a `write`. The
-   gate's import check refuses OneDB elsewhere, and its swift-syntax check a `SQL(trusted:)` outside the tests, which
+2. **A write outside a transaction.** Only the `Store` target and its tests import OneSQLite. Its write functions take a `WriteTx`, which
+   only `Store.write { tx in … }` makes (one OneSQLite write transaction); reads get a `ReadTx` from `Store.read`. Held by
+   the compiler: OneSQLite hands out no connection, and runs no statement outside the body of a `read` or a `write`. The
+   gate's import check refuses OneSQLite elsewhere, and its swift-syntax check a `SQL(trusted:)` outside the tests, which
    would take a text built at run time as a statement.
-3. **Waiting on the network while holding the writer.** OneDB's `write` takes a synchronous closure, so an `await` on
+3. **Waiting on the network while holding the writer.** OneSQLite's `write` takes a synchronous closure, so an `await` on
    the network inside `Store.write` does not compile. Held by the compiler, and by a gate test that plants such a call
    and expects the build to fail: the gate typechecks server/testdata/plants/await-in-store-write.swift
    against the built Store as it is and with `-D PLANT`, and expects the compiler's refusal at its line. A blocking wait
@@ -1039,10 +1039,10 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    swift-format's NeverForceUnwrap in the gate.
 5. **A decision woven into I/O.** The decision targets (`Ingest`, `Verify`, `Findings`, `Keep`, `Setup`, `Grouping`, `Brief`,
    `Domain`, `VigilWire`, and the readers: `Budget`, `Retrace`, `DebugInfo`, `SwiftDemangle`, `CxxDemangle`,
-   `Tombstone`, `Reports`, `Symbolicate`) depend on no OneDB, Hummingbird, AsyncHTTPClient, Store, Outbound or networking; no target
+   `Tombstone`, `Reports`, `Symbolicate`) depend on no OneSQLite, Hummingbird, AsyncHTTPClient, Store, Outbound or networking; no target
    but `HTTP` imports Hummingbird, none but `Outbound` AsyncHTTPClient, and none but those two NIO. Held by the gate: its import check (a
    target imports one of the package's targets, or a product server/Package.swift names, only as its own direct
-   dependency; OneDB only in Store, Hummingbird and HTTPTypes only in HTTP, AsyncHTTPClient only in Outbound, NIO only
+   dependency; OneSQLite only in Store, Hummingbird and HTTPTypes only in HTTP, AsyncHTTPClient only in Outbound, NIO only
    in those two, each also in its target's own tests; no
    `@_exported` import, which would hand a module past the check; `import FoundationNetworking` nowhere), and its
    manifest check, which reads server/Package.swift as `swift package dump-package` gives it and refuses such a
@@ -1170,7 +1170,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   notify socket in process, on POSIX sockets, as only HTTP and Outbound take NIO), `VigilWire` (to build batches)
   and, on macOS, `VigilSDK` (an app's client of the same HTTP surface: its queue and sender against the server). They go in through HTTP and the CLI and read back
   through them. Every process of a test's folder reads the test's own clock (`ServerClock`), which stands still until the test moves it, so no test rests on
-  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, OneDB or a decision target. They are written from this file.
+  how long its steps take; a test that reads back lines a real device stamped, as the iOS app's does, runs its server on the machine's (`withServerOnTheMachinesClock`). At most `testsAtOnce` of them hold a folder, and so run servers, at once (`withFolder`); the rest wait. The gate's import and manifest checks keep them from Store, OneSQLite or a decision target. They are written from this file.
 - **Each acceptance test is seen failing** on a planted mutation of the code that decides it, before its stage is
   committed.
 - **Unit tests** of the decision targets take values and no database. `Store` tests write a SQLite file of their own.
@@ -1300,7 +1300,7 @@ Stages 1 to 22 are built; 23 to 28 are not. Each stage is gated (`gate test`) an
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
-(3), swift-syntax (6, in Gate alone), OneRPC (7, in Gate alone, which generates the API's code), OneDB (8), swift-collections (where an ordered accumulator is first written),
+(3), swift-syntax (6, in Gate alone), OneRPC (7, in Gate alone, which generates the API's code), OneSQLite (8), swift-collections (where an ordered accumulator is first written),
 Hummingbird 2, swift-http-types and swift-nio (named for the types of Hummingbird's and AsyncHTTPClient's answers that
 HTTP and Outbound read), swift-argument-parser and swift-crypto (SHA-256 of a
 token and a diagnostic; Apple's, already built for AsyncHTTPClient) (9), swift-protobuf
@@ -1316,7 +1316,7 @@ What the server or an SDK needs is taken in this order:
    swift-collections, swift-syntax, swift-log, kotlinx.serialization, zstd's own SwiftPM package, and outbound HTTP (the CLI's
    calls to the server, the test harness's) by AsyncHTTPClient, the Swift Server Workgroup's client
    on SwiftNIO, the same on Linux and macOS: on Linux URLSession is FoundationNetworking, a separate implementation
-   over libcurl. Only the `Outbound` target imports it, as one target each imports Hummingbird and OneDB: a request
+   over libcurl. Only the `Outbound` target imports it, as one target each imports Hummingbird and OneSQLite: a request
    (method, URL, headers, body) in, its status, headers and body out, `OutboundError` typed; the CLI and the harness call it.
 3. Else the most established package built on the official base, its reason written beside it: Hummingbird 2 on
    SwiftNIO, since Swift has no official HTTP server library (SwiftNIO
@@ -1324,14 +1324,14 @@ What the server or an SDK needs is taken in this order:
    proposal, seen 2026-12-10). The framework is so the dependency most likely to be replaced, and replacing it must
    touch one module: Hummingbird and its types are imported only by the outermost HTTP target, which owns the
    routes and turns a request into a call with the server's own values and a result into a response, as only Store
-   imports OneDB. NIO's types stay in HTTP and Outbound: an import is internal unless it says `public`, so the compiler
+   imports OneSQLite. NIO's types stay in HTTP and Outbound: an import is internal unless it says `public`, so the compiler
    refuses one in a declaration Outbound exports.
 4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
 5. The API between the SDKs and the server is the owner's OneRPC (github.com/at-least/OneRPC, at an exact tag, in
    Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
    code can drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and
    2 take.
-6. SQLite is the owner's OneDB (github.com/at-least/OneDB, at an exact tag): SQLite's own interface is C, and OneDB holds
+6. SQLite is the owner's OneSQLite (github.com/at-least/OneSQLite, at an exact tag): SQLite's own interface is C, and OneSQLite holds
    by the compiler what this server asks of storage (no statement outside a transaction, no `await` while the writer is
    held, no value joined into a SQL literal as text; its one way round, `SQL(trusted:)`, the gate refuses), stops a read at its time limit, and carries SQLite itself, so the binary
    runs the one its tests ran, whatever the box's Debian holds.
@@ -1373,7 +1373,7 @@ What the server or an SDK needs is taken in this order:
    module.
 6. **The gate's checks.** A swift-syntax tool run by the gate (section 7: Dictionary types, `JSONEncoder()`, clock
    reads, imports, a for-in over a directory enumerator), NeverForceUnwrap, and the manifest check of each target's
-   dependencies (the decision and acceptance targets', OneDB in Store alone, Hummingbird in HTTP alone, NIO in HTTP and
+   dependencies (the decision and acceptance targets', OneSQLite in Store alone, Hummingbird in HTTP alone, NIO in HTTP and
    Outbound, AsyncHTTPClient in Outbound alone), written so they hold once those targets exist.
    Depends on 1. Tests: a planted case of each check is refused.
 7. **The API.** sdk/swift/Schema/v1's OneRPC schema and Gate's GenerateAPI (OneRPC at an exact tag, in the gate's
@@ -1381,7 +1381,7 @@ What the server or an SDK needs is taken in this order:
    the Android SDK's `Api.generated.kt`; `Domain` (Timestamp, the ids, `FindingSubject`, `FindingState`, `Verdict`,
    `Refusal`, `Line`) in server/. Tests: `theGeneratedFilesAreWhatTheSchemaGenerates`; the stored JSON
    of a finding's subject and state.
-8. **Storage.** OneDB, the schema of section 4, `Store` (the only target importing OneDB, `WriteTx` and `ReadTx`),
+8. **Storage.** OneSQLite, the schema of section 4, `Store` (the only target importing OneSQLite, `WriteTx` and `ReadTx`),
    `Blobs` (temporary file and rename, dated keys). Depends on 6, 7. Tests: Store tests on SQLite files of their own;
    the TEXT-column allow-list; the planted `await` inside `Store.write` fails to build;
    `aWriteThatFailsLeavesNoTemporaryFile`, `theTemporaryFilesAKilledUploadLeftAreDeleted`,

@@ -30,8 +30,8 @@ func messages(_ targets: [Target]) -> [String] {
 
 @Test func eachLibraryIsTakenByItsTargetAlone() {
   let owners = [
-    Target(name: "Store", type: .regular, dependencies: [.product("OneDB")]),
-    Target(name: "StoreTests", type: .test, dependencies: [.product("OneDB")]),
+    Target(name: "Store", type: .regular, dependencies: [.product("OneSQLite")]),
+    Target(name: "StoreTests", type: .test, dependencies: [.product("OneSQLite")]),
     Target(
       name: "HTTP", type: .regular,
       dependencies: [.product("Hummingbird"), .byName("NIOCore"), .product("VigilWireServer")]),
@@ -41,7 +41,7 @@ func messages(_ targets: [Target]) -> [String] {
   ]
   #expect(messages(owners) == [])
   let others = [
-    Target(name: "ServiceTests", type: .test, dependencies: [.product("OneDB")]),
+    Target(name: "ServiceTests", type: .test, dependencies: [.product("OneSQLite")]),
     Target(name: "vigil", type: .executable, dependencies: [.product("HummingbirdCore")]),
     Target(name: "Worker", type: .regular, dependencies: [.product("AsyncHTTPClient")]),
     Target(name: "Service", type: .regular, dependencies: [.product("NIOCore")]),
@@ -50,7 +50,7 @@ func messages(_ targets: [Target]) -> [String] {
   ]
   #expect(
     messages(others) == [
-      "remove \"OneDB\" from ServiceTests's dependencies in Package.swift: only Store may import OneDB, so "
+      "remove \"OneSQLite\" from ServiceTests's dependencies in Package.swift: only Store may import OneSQLite, so "
         + "call Store's functions",
       "remove \"HummingbirdCore\" from vigil's dependencies in Package.swift: only HTTP may import "
         + "Hummingbird and HTTPTypes, so call HTTP's functions",
@@ -117,7 +117,7 @@ func messages(_ targets: [Target]) -> [String] {
 
 @Test func aDecisionTargetReachesNoStorageOrNetwork() {
   let targets = [
-    Target(name: "Store", type: .regular, dependencies: [.product("OneDB")]),
+    Target(name: "Store", type: .regular, dependencies: [.product("OneSQLite")]),
     Target(name: "Helpers", type: .regular, dependencies: [.byName("Store")]),
     Target(name: "Verify", type: .regular, dependencies: [.byName("Helpers")]),
   ]
@@ -126,7 +126,7 @@ func messages(_ targets: [Target]) -> [String] {
       "remove \"Helpers\" from Verify's dependencies in Package.swift: Verify is a decision target and reaches "
         + "Store through Verify → Helpers → Store, and a decision takes values, with no storage or network",
       "remove \"Helpers\" from Verify's dependencies in Package.swift: Verify is a decision target and reaches "
-        + "OneDB through Verify → Helpers → Store → OneDB, and a decision takes values, with no storage or "
+        + "OneSQLite through Verify → Helpers → Store → OneSQLite, and a decision takes values, with no storage or "
         + "network",
     ])
   #expect(
@@ -164,15 +164,15 @@ func messages(_ targets: [Target]) -> [String] {
         + "CLI",
     ])
   let storing = [
-    Target(name: "VigilHarness", type: .regular, dependencies: [.product("OneDB")]),
+    Target(name: "VigilHarness", type: .regular, dependencies: [.product("OneSQLite")]),
     Target(name: "AcceptanceTests", type: .test, dependencies: [.byName("VigilHarness")]),
   ]
   #expect(
     messages(storing) == [
-      "remove \"OneDB\" from VigilHarness's dependencies in Package.swift: only Store may import OneDB, "
+      "remove \"OneSQLite\" from VigilHarness's dependencies in Package.swift: only Store may import OneSQLite, "
         + "so call Store's functions",
       "remove \"VigilHarness\" from AcceptanceTests's dependencies in Package.swift: AcceptanceTests reaches "
-        + "OneDB through AcceptanceTests → VigilHarness → OneDB, and it reads back only through HTTP and the CLI",
+        + "OneSQLite through AcceptanceTests → VigilHarness → OneSQLite, and it reads back only through HTTP and the CLI",
     ])
 }
 
@@ -201,11 +201,11 @@ func messages(_ targets: [Target]) -> [String] {
     messages(Role.serverPackages.sorted().map { .url($0) } + [.path("/checkout/sdk/swift")]) == [])
   #expect(
     messages([
-      .url("https://github.com/vapor/vapor.git"), .url("git@github.com:someone/OneDB.git"),
+      .url("https://github.com/vapor/vapor.git"), .url("git@github.com:someone/OneSQLite.git"),
       .path("/checkout/vendor/lib"), .registry("apple.swift-log"),
     ]) == [
       "remove the package https://github.com/vapor/vapor.git" + fix,
-      "remove the package git@github.com:someone/OneDB.git" + fix,
+      "remove the package git@github.com:someone/OneSQLite.git" + fix,
       "remove the package at /checkout/vendor/lib" + fix,
       "remove the registry's package apple.swift-log" + fix,
     ])

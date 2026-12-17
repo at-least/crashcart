@@ -1,6 +1,6 @@
 import Domain
 import Foundation
-import OneDB
+import OneSQLite
 import Synchronization
 
 /// The SQLite file, the one way to it: a write is one transaction (`write`), a read one snapshot (`read`).

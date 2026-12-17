@@ -1,5 +1,5 @@
 import Foundation
-import OneDB
+import OneSQLite
 
 /// The columns of a type of ours: an id, a time or an enum by its raw value, anything else by its JSON.
 extension SQLiteRow {

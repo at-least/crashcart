@@ -1,5 +1,5 @@
 {
-  "originHash" : "76917dc7a46565f54ab513bfc839b3fdfddfd2b5ad3989cc9ba5b9b7a5c0f86d",
+  "originHash" : "0e97961298d303b9fff6a0000dcb36ec5608a0a80bb4163a99c1370c6a128057",
   "pins" : [
     {
       "identity" : "async-http-client",
@@ -20,12 +20,12 @@
       }
     },
     {
-      "identity" : "onedb",
+      "identity" : "onesqlite",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/at-least/OneDB.git",
+      "location" : "https://github.com/at-least/OneSQLite.git",
       "state" : {
-        "revision" : "0d7798ac4018c6ac014e1a9c680d3e4f0ff2156e",
-        "version" : "0.14.0"
+        "revision" : "7475f062f0c497be929efaea656f123255ba007e",
+        "version" : "0.15.0"
       }
     },
     {
