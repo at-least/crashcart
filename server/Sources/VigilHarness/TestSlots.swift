@@ -2,7 +2,7 @@ import Foundation
 
 /// How many tests may hold a folder, and so run servers of their own, at once. The test runner starts every test
 /// together: on GitHub's Mac of 3 cores some 150 shared the cores, and half the tests took over a minute each, near the
-/// harness's limits on a wait (20 s) and on a command (`runLimit`), which are there to end what hangs.
+/// harness's limit on a wait and on a command (`hangLimit`), which is there to end what hangs.
 let testsAtOnce = 2 * ProcessInfo.processInfo.activeProcessorCount
 
 /// Whether this task already holds a slot.

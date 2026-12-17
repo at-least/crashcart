@@ -76,7 +76,7 @@ public struct Server: Sendable {
     let ended = await withTaskGroup(of: ChildEnd?.self) { group in
       group.addTask { await process.end }
       group.addTask {
-        try? await Task.sleep(for: runLimit)
+        try? await Task.sleep(for: hangLimit)
         return nil
       }
       let first = await group.next() ?? nil
@@ -87,7 +87,7 @@ public struct Server: Sendable {
       await process.stop()
       throw HarnessError(
         description:
-          "vigil \(arguments.joined(separator: " ")) ran past \(runLimit) and was stopped")
+          "vigil \(arguments.joined(separator: " ")) ran past \(hangLimit) and was stopped")
     }
     return Run(
       end: end,
@@ -117,8 +117,10 @@ public struct Server: Sendable {
   }
 }
 
-/// How long one command the harness runs may take.
-let runLimit: Duration = .seconds(30)
+/// How long one command the harness runs may take, and serve may take to listen: there to end what hangs, which never
+/// ends, so far past what any honest run takes. GitHub's Mac of 3 cores has stalled for over a minute in which no test
+/// ended, and a 30 s limit stopped `vigil project create` there.
+let hangLimit: Duration = .seconds(120)
 
 public struct Run: Sendable {
   public var end: ChildEnd
@@ -211,13 +213,15 @@ private func withServer<T>(
   }
 }
 
-/// Waits for serve's `serve: listening` line, at most 20 s.
+/// Waits for serve's `serve: listening` line, at most `hangLimit` by the clock.
 func listeningPort(_ output: URL, serving: Child) async throws -> Int {
   struct Listening: Decodable {
     var msg: String
     var port: Int?
   }
-  for _ in 0..<400 {
+  let clock = ContinuousClock()
+  let deadline = clock.now + hangLimit
+  while clock.now < deadline {
     let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
     for line in text.split(separator: "\n") where line.hasPrefix("{") {
       if let listening = try? JSONDecoder().decode(Listening.self, from: Data(line.utf8)),
@@ -231,7 +235,7 @@ func listeningPort(_ output: URL, serving: Child) async throws -> Int {
     }
     try await Task.sleep(for: .milliseconds(50))
   }
-  throw HarnessError(description: "vigil serve did not listen within 20 s: \(output.path)")
+  throw HarnessError(description: "vigil serve did not listen within \(hangLimit): \(output.path)")
 }
 
 extension Server {
