@@ -278,8 +278,9 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
 
 **error**: the server or what it depends on failed.
 - `api: unexpected` (`method`, `path`, `error`, `token` once read, `project` when the key or the request named one):
-  a request answered 500, the only line of that request. With path `/health` it is the 503: the database's writer
-  does not answer.
+  a request answered 500, with no `api: refused` line beside it; a tool call that also could not be counted writes a
+  second one (`error` beginning `not counted`). With path `/health` it is the 503: the database's writer does not
+  answer.
 - `worker: failed` (`report`, `file`, `attempts`, `next_try_at_ms`, `error`): a report's body or symbol file could
   not be read; it is tried again by itself. `worker: stopped`: the database failed under the worker; the report stays
   due.

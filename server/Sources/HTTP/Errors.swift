@@ -4,7 +4,7 @@ import Hummingbird
 import VigilWire
 import VigilWireServer
 
-/// What a caller branches on: server/SPEC.md section 5.3's codes.
+/// What a caller branches on: the one list of the codes, which server/SPEC.md section 5.3 points to.
 enum ErrorCode: String, Encodable {
   case invalid = "PARAMETER_ERROR.INVALID"
   case illegal = "PARAMETER_ERROR.ILLEGAL"
