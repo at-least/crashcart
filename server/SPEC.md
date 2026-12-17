@@ -913,8 +913,9 @@ installs.
   replaced adds nothing.
 - **A service's first deploy is a baseline.** Its verdict is `inconclusive(reason: .baseline)` and it opens nothing: on an
   empty database every existing error would read as new, with the first release's commits as suspects. Its errors
-  are found by the daily pass instead (`untracked`, 6.5), which its watching holds back from no subject, and fix
-  matching starts at the second deploy.
+  are found by the daily pass instead (`untracked`, 6.5), which its watching holds back from no subject. A fix it
+  brings is judged at its verdict as at any other deploy's (6.5): judging one reads only the window after the deploy,
+  which a baseline has.
 - An app's verification first looks an hour after its deploy (at the deploy its release has three installs), then
   hourly, and decides
   when the release has `sessionsToDecide` sampled sessions and every report of its window after is read (a waiting or failed

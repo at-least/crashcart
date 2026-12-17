@@ -310,7 +310,7 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
   `session`, `deploy` when the batch made one), `ingest: already stored`, `settings: answered` (`project`, `service`, `version`, `build`,
   `counts`, whether a production call counted its install, and `deploy` when that install made one), `symbols: stored`, `releases: registered`.
 - `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, `unread_trace`
-  when a native crash's exit record gave no frames (`noTombstone`, `notATombstone`, `noCrashingThread`), and
+  when a native crash's exit record gave no frames (why, a case of `UnreadTrace` in server/Sources/Domain/Report.swift), and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
 - `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions_sampled`,

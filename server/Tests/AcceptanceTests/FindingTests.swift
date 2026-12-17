@@ -197,6 +197,38 @@ func fixTimeline(
   #expect(states == ["fixed", "verified"])
 }
 
+/// A service's first deploy is a baseline and opens nothing, but a fix its release holds is judged at its verdict as at
+/// any deploy's: judging a fix reads only the window after the deploy, which a baseline has (SPEC 6.4).
+@Test func aBaselineThatHoldsAFixJudgesIt() async throws {
+  let credentials = Credentials()
+  var seen: [String?] = []
+  try await hourly([
+    { server in
+      let key = try await createProject(server, "shop")
+      let ci = try await createToken(server, "release-step", scope: "ci")
+      let agent = try await createToken(server, "daily-agent")
+      await credentials.set(key: key, ci: ci, agent: agent)
+      // two installs, no deploy: G's production crash is found by the daily pass
+      try await launches(server, key: key, version: "0.9", count: 2, exits: [crashG(1)])
+    },
+    { server in
+      let (key, ci, agent) = (await credentials.key, await credentials.ci, await credentials.agent)
+      seen.append(try await state(server, token: agent, "1"))
+      let fixed = try await verb(server, token: agent, ["fix", "--id", "1", "--commit", c1])
+      #expect(fixed.end == .exited(0), "\(fixed.stdout)")
+      try await registerRelease(server, ci: ci, "1.0", [c1])
+      try await launches(server, key: key, version: "1.0", count: 150)
+    },
+    { _ in },
+    { server in
+      seen.append(try await state(server, token: await credentials.agent, "1"))
+      let baseline = try await deploys(server, token: await credentials.agent).first { $0.version == "1.0" }
+      #expect(baseline?.findings == [])
+    },
+  ])
+  #expect(seen == ["open", "verified"])
+}
+
 @Test func aRecurrenceInTheFixsWindowReopensIt() async throws {
   let states = try await fixTimeline(fourth: [crashG(1)])
   #expect(states == ["fixed", "open"])
