@@ -935,7 +935,7 @@ installs.
   user leaves. The window before is as long as the window after, over the service's other releases. A halted rollout
   ends inconclusive at the deadline unless a rule found a regression. No data is `inconclusive`, never `pass`.
 - A server's verification looks hourly too, and decides at `ServerWindow` (24 hours, a guess, measured on no app: one day's cycle of its
-  traffic) after its deploy, when every production launch's report of its window is read; its exposure is its sampled root operations,
+  traffic) after its deploy, when every report of its window is read (a server's report has no launch, so each counts); its exposure is its sampled root operations,
   with `MinRoots` (1,000, a guess, measured on no app) of them on each side for a pass. A server's next deploy ends a window still
   watching, decided on what it holds, but for `volume` (below).
 - A look counts whole minutes: the window after runs from the deploy's minute to the look's, or to the deadline's for
