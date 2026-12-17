@@ -7,7 +7,8 @@ import os
 
 /// vigil's SDK.
 ///
-/// An app calls `start` once, first thing at launch, then `log`.
+/// An app calls `start` once, first thing at launch, then `log`, and `operation` for each piece of its work it wants
+/// timed and traced.
 ///
 /// vigil's SDK names the install itself (a random UUID kept until the app
 /// is deleted, never an account, left out of backups so a restored phone is a
@@ -27,15 +28,22 @@ import os
 /// production's; and keep both words out of the name of one that ships, or
 /// its launches may count nothing.
 ///
+/// vigil samples by install: an install in the sample sends its launch, its
+/// lines and its operations; any other sends its problems alone (a MetricKit
+/// payload, a logged error, an operation that failed or ran past its
+/// budget), each with the last lines the device kept before it. The rate and
+/// the threshold are the service's settings, which vigil answers and the next
+/// launch samples by; until an install has them it sends its problems alone.
+///
 /// A disk that cannot be written does not fail the app: it stops recording
-/// for the launch and says so in one line of the system log. A `log` before
-/// `start` does not either: it drops its line and says so once. A second
+/// for the launch and says so in one line of the system log. A `log` or an
+/// `operation` before `start` does not either: it is dropped, said once. A second
 /// `start`, `installID` before `start`, an Info.plist without a version
 /// or a build, and an executable linked without an LC_UUID end the app.
 ///
 /// Only the app records: in an app extension (a `.appex` bundle) `start`
-/// records nothing and says so in one line of the system log, and `log`
-/// drops its lines, said once. An extension's container is not the app's, so
+/// records nothing and says so in one line of the system log, and `log` and
+/// `operation` drop what they are given, said once. An extension's container is not the app's, so
 /// it would be another install's queue counting its own sessions.
 public enum Vigil: Sendable {
   /// A line's severity.
@@ -85,9 +93,9 @@ public enum Vigil: Sendable {
       executable: Bundle.main.executableURL, frameworks: Bundle.main.privateFrameworksURL)
     let opened = open(
       dir: URL.applicationSupportDirectory.appendingPathComponent("vigil"),
-      launch: {
+      launch: { installID, sampling in
         API.Launch(
-          installID: $0, version: info("CFBundleShortVersionString"),
+          installID: installID, version: info("CFBundleShortVersionString"),
           build: info("CFBundleVersion"),
           environment: environment,
           osVersion:
@@ -96,12 +104,12 @@ public enum Vigil: Sendable {
           platform: .ios(
             API.IOSBuild(
               executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)),
-          // every launch is sampled at the rate 1 until the SDK keeps the settings vigil answers (stage 23's
-          // sampling): a service set to a lower rate refuses these
-          sampled: true, rate: 1, threshold: .error)
+          sampled: sampling.sampled, rate: sampling.rate, threshold: sampling.threshold)
       },
       sender: HTTPSender(url: url, key: key, session: URLSession(configuration: .ephemeral)),
-      say: systemLog
+      now: { Date() },
+      // since boot, sleep included: an operation the user waited on through it took that long
+      elapsedMs: { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }, say: systemLog
     )
     started.withLock {
       precondition($0 == nil, "Vigil.start was called twice")
@@ -126,9 +134,10 @@ public enum Vigil: Sendable {
   private static let metricKit = Mutex<MetricKitSubscriber?>(nil)
 
   /// The disk work of `start`, apart from it so that a test runs it without an app's bundle: `launch` makes the
-  /// launch for the install's id.
+  /// launch for the install's id and its sampling by the kept settings, both read here.
   static func open(
-    dir: URL, launch: (String) -> API.Launch, sender: any Sender,
+    dir: URL, launch: (String, Sampling) -> API.Launch, sender: any Sender,
+    now: @escaping @Sendable () -> Date, elapsedMs: @escaping @Sendable () -> Int64,
     say: @escaping @Sendable (String) -> Void
   ) -> Recorder {
     var installID = UUID().uuidString.lowercased()
@@ -139,8 +148,22 @@ public enum Vigil: Sendable {
     } catch {
       diskFailure = error
     }
+    // a new id asks for its own settings: the id before it's go, a directory in their place too, so a launch after
+    // one that got no answer takes none of them either; ones that cannot go are said, and this launch still takes none
+    if replaced {
+      do {
+        try KeptSettings.forget(in: dir)
+      } catch {
+        say("vigil could not delete the settings of the install id before: \(error)")
+      }
+    }
+    // no settings kept, or none read, is an install vigil has not answered yet
+    let kept = diskFailure == nil && !replaced ? KeptSettings.read(in: dir) : nil
+    let sampling = Sampling.of(installID: installID, kept: kept, now: now())
     let recorder = Recorder(
-      dir: dir, launch: launch(installID), sender: sender, now: { Date() }, say: say)
+      dir: dir, launch: launch(installID, sampling), sender: sender, now: now, elapsedMs: elapsedMs,
+      say: say,
+      kept: kept, budgets: sampling.budgets)
     if let diskFailure {
       recorder.stop(diskFailure)
     } else {
@@ -186,46 +209,108 @@ public enum Vigil: Sendable {
     }
   }
 
-  /// Records a line. An `error` or a `fatal` is also an error vigil groups by where it was logged, `fileID` and
-  /// `function`, and judges as it does a crash: the first one a launch logs at a site is sent as a report of its own.
-  /// A logger of the app's own that calls this forwards its caller's `#fileID`, `#function` and `#line`, or every
-  /// error is grouped as the logger's.
+  /// Records a line, with `attributes` (each key cut at 128 bytes, each value at 1,024, sent ordered by key), in the
+  /// operation begun last and not yet ended. A line at or above the service's threshold (`error` until vigil has
+  /// answered, and as `vigil service set` changes it, from the first launch after vigil's next answer reaches the
+  /// install, within a day) is also an error vigil groups by where it was logged, `fileID` and `function`, and judges
+  /// as it does a crash: the first one a launch logs at a site is sent as a report of its own, at the next tick
+  /// (30 s), with the times the site logged meanwhile. A logger of the app's own that calls this forwards its caller's
+  /// `#fileID`, `#function` and `#line`, or every error is grouped as the logger's.
   public static func log(
-    _ severity: Severity, _ message: String, fileID: String = #fileID,
-    function: String = #function, line: Int = #line
+    _ severity: Severity, _ message: String, attributes: [String: String] = [:],
+    fileID: String = #fileID, function: String = #function, line: Int = #line
   ) {
     log(
-      severity, message, site: API.SwiftSite(fileID: fileID, function: function, line: line),
-      say: systemLog)
+      severity, message, attributes: attributes,
+      site: API.SwiftSite(fileID: fileID, function: function, line: line), say: systemLog)
   }
 
   static func log(
-    _ severity: Severity, _ message: String, site: API.SwiftSite, say: (String) -> Void
+    _ severity: Severity, _ message: String, attributes: [String: String] = [:],
+    site: API.SwiftSite, say: (String) -> Void
   ) {
+    guard let recorder = recording("a line logged", say: say) else { return }
+    recorder.log(severity, message, attributes: attributes, site: site)
+  }
+
+  /// Begins the operation `name` (a purchase, a sign-in, a sync: the app's own words, at most 128 bytes; an
+  /// attribute's key at most 128, its value 1,024, each cut past it) and answers it. The app puts its `traceparent` and
+  /// `tracestate` on each request the operation makes, so the server's side is the same trace, and calls `end` once
+  /// it ends. A line logged while it runs, and no later one begun, carries its trace and span. An operation the
+  /// launch never ended is recorded at the next launch's start as `failed("not ended")`. While 100 others run, one
+  /// more is not recorded, said in a line; a line or an operation keeps its first 32 attributes by key.
+  ///
+  /// Before `start`, and in an app extension, the operation is dropped, said once as a line is, and its headers name a
+  /// trace no launch records.
+  public static func operation(_ name: String, attributes: [String: String] = [:]) -> Operation {
+    guard let recorder = recording("an operation begun", say: systemLog) else {
+      return Operation.unrecorded()
+    }
+    return recorder.begin(name, attributes: attributes)
+  }
+
+  /// How an operation ended: `ok`, or `failed` with why, which the brief shows.
+  public enum Outcome: Sendable, Equatable {
+    case ok
+    case failed(reason: String)
+  }
+
+  /// An operation `operation` began. `traceparent` is the W3C header, `00-<trace id>-<span id>-<flags>`, its flags
+  /// `01` where the launch is sampled; `tracestate` is vigil's entry, `vigil=s:ios;r:<rate>`, so a server follows the
+  /// launch's sampling, or nil where the launch samples by no settings, whose rate is no rate vigil set (a server then
+  /// samples the trace by its own).
+  public final class Operation: Sendable {
+    public let traceparent: String
+    public let tracestate: String?
+    private let ended: @Sendable (Outcome) -> Void
+
+    init(
+      traceparent: String, tracestate: String?,
+      ended: @escaping @Sendable (Outcome) -> Void
+    ) {
+      self.traceparent = traceparent
+      self.tracestate = tracestate
+      self.ended = ended
+    }
+
+    /// Records the operation with `outcome` and its duration; a second call records nothing, as the recorder keeps
+    /// the operation until its first.
+    public func end(_ outcome: Outcome = .ok) {
+      ended(outcome)
+    }
+
+    /// An operation no launch records: its trace is unsampled, as nothing will send it.
+    static func unrecorded() -> Operation {
+      Operation(traceparent: SpanIDs.random().traceparent(sampled: false), tracestate: nil) { _ in }
+    }
+  }
+
+  /// The recorder, or nil after saying once through `say` that `what` was dropped.
+  private static func recording(_ what: String, say: (String) -> Void) -> Recorder? {
     let started = started.withLock({ $0 })
     if case .recording(let recorder) = started {
-      recorder.log(severity, message, site: site)
-      return
+      return recorder
     }
-    let saidBefore = droppedLineSaid.withLock { said in
+    let saidBefore = droppedSaid.withLock { said in
       defer { said = true }
       return said
     }
     if !saidBefore {
-      say(droppedLine(started))
+      say(dropped(what, started))
     }
+    return nil
   }
 
-  /// The one line saying why `log` dropped its lines, when `start` began started.
-  static func droppedLine(_ started: Started?) -> String {
+  /// The one line saying why `what` was dropped, when `start` began started.
+  static func dropped(_ what: String, _ started: Started?) -> String {
     switch started {
     case .appExtension:
-      "vigil dropped a line of an app extension: lines are recorded in the app alone"
-    case .recording, nil: "vigil dropped a line logged before Vigil.start"
+      "vigil dropped \(what) in an app extension: lines and operations are recorded in the app alone"
+    case .recording, nil: "vigil dropped \(what) before Vigil.start"
     }
   }
 
-  private static let droppedLineSaid = Mutex(false)
+  private static let droppedSaid = Mutex(false)
 
   private static func info(_ key: String) -> String {
     guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else {

@@ -123,6 +123,8 @@ func sdkBatchCaps(_ files: [RepositoryFile]) -> [Finding] {
 private struct Scope {
   var name: String
   var isOpen: Bool
+  /// An `enum class`'s body, whose entries come first.
+  var isEnum = false
 
   func member(_ name: String) -> String {
     self.name.isEmpty || name.isEmpty ? self.name + name : "\(self.name).\(name)"
@@ -143,14 +145,39 @@ func kotlinSurface(_ source: String) -> [String] {
   let hidden = #/\b(?:private|internal|protected)\b/#
   let setterAccess = #/\w+\(set\)/#
   let constructorProperty = #/((?:\w+\s+)*)(?:val|var)\s+(\w+)/#
+  // an enum class's entry, which its body begins with: a name, then its arguments, its body, or the next entry
+  let entry = #/^[\ \t]*(?:@[\w.:]+(?:\([^)]*\))?[\ \t]+)*(\w+)[\ \t]*(?:[(,;{]|$)/#
   let code = codeOf(source, interpolation: "${", charLiterals: true)
   var names: [String] = []
   var scopes = [Scope(name: "", isOpen: true)]
   // the scope the next brace opens, once a type's declaration is read
   var body: Scope?
+  // the type a line declared whose constructor may begin on the next line: `class Operation` then `internal
+  // constructor(`
+  var headed: Scope?
+  // the depth of the enum class's body whose entries are being read
+  var entriesAt: Int?
   var parens = 0
+  /// The properties of `type`'s constructor, whose parenthesis opens `rest`.
+  func readConstructor(of type: Scope, _ rest: Substring) {
+    guard type.isOpen, let close = closingParenthesis(rest) else { return }
+    for property in rest[..<close].matches(of: constructorProperty)
+    where property.output.1.firstMatch(of: hidden) == nil {
+      names.append("\(type.name).\(property.output.2.lowercased())")
+    }
+  }
   for line in code.split(separator: "\n", omittingEmptySubsequences: false) {
-    if parens == 0, let match = line.firstMatch(of: declaration) {
+    // the type the line before declared, whose header this line may go on with
+    let header = headed
+    headed = nil
+    var declared: Scope?
+    if parens == 0, let type = header, let open = constructorParenthesis(code[line.startIndex...]) {
+      body = type
+      readConstructor(of: type, code[open...])
+    } else if parens == 0, let match = line.firstMatch(of: declaration) {
+      if entriesAt == scopes.count {
+        entriesAt = nil
+      }
       let scope = scopes[scopes.count - 1]
       let modifiers = match.output.1.replacing(setterAccess, with: "")
       let keyword = match.output.2 ?? match.output.4 ?? ""
@@ -161,15 +188,23 @@ func kotlinSurface(_ source: String) -> [String] {
         names.append(name)
       }
       if isType {
-        body = Scope(name: name, isOpen: isPublic)
-      }
-      // a class's properties declared in its constructor, which may go on over the next lines
-      let rest = code[match.range.upperBound...]
-      if isType, isPublic, rest.hasPrefix("("), let close = closingParenthesis(rest) {
-        for property in rest[..<close].matches(of: constructorProperty)
-        where property.output.1.firstMatch(of: hidden) == nil {
-          names.append("\(name).\(property.output.2.lowercased())")
+        let type = Scope(
+          name: name, isOpen: isPublic,
+          isEnum: keyword == "class" && modifiers.contains(/\benum\b/))
+        body = type
+        declared = type
+        // a class's properties declared in its constructor, which may go on over the next lines
+        if let open = constructorParenthesis(code[match.range.upperBound...]) {
+          readConstructor(of: type, code[open...])
         }
+      }
+    } else if parens == 0, entriesAt == scopes.count {
+      if let match = line.firstMatch(of: entry), scopes[scopes.count - 1].isOpen {
+        names.append(scopes[scopes.count - 1].member(match.output.1.lowercased()))
+      }
+      // the entries end at their semicolon
+      if line.contains(";") {
+        entriesAt = nil
       }
     }
     for character in line {
@@ -180,22 +215,39 @@ func kotlinSurface(_ source: String) -> [String] {
         if let opened = body, parens == 0 {
           scopes.append(opened)
           body = nil
+          if opened.isEnum {
+            entriesAt = scopes.count
+          }
         } else {
           scopes.append(Scope(name: scopes[scopes.count - 1].name, isOpen: false))
         }
       case "}":
         if scopes.count > 1 { scopes.removeLast() }
+        if let depth = entriesAt, scopes.count < depth { entriesAt = nil }
       default:
         break
       }
     }
-    // a type with no body; one whose supertypes go on to the next line still opens its own
+    // a type with no body; one whose supertypes go on to the next line still opens its own, and one whose
+    // constructor begins the next line is read there
     let tail = line.last { !$0.isWhitespace }
     if parens == 0, tail != ",", tail != ":" {
+      if let type = declared, body != nil {
+        headed = type
+      }
       body = nil
     }
   }
   return names
+}
+
+/// Where the parenthesis of a constructor that begins `text` opens: at once after a class's name, or after its
+/// modifiers and `constructor` (`internal constructor(`), which may begin the line after the name.
+private func constructorParenthesis(_ text: Substring) -> Substring.Index? {
+  if text.hasPrefix("(") { return text.startIndex }
+  let constructor = #/^[\ \t]*(?:(?:@[\w.:]+(?:\([^)]*\))?|\w+)[\ \t]+)*constructor[\ \t]*\(/#
+  guard let match = text.prefixMatch(of: constructor) else { return nil }
+  return text.index(before: match.range.upperBound)
 }
 
 /// Where the parenthesis that opens `text` closes.
@@ -281,7 +333,8 @@ func kotlinSeverities(_ source: String) -> [String] {
 // MARK: - Swift, read as Swift
 
 /// Every declaration of `source` an app can name, by its enclosing types' names and its own, in lower case: one that
-/// says `public` or `open`, or sits in a public extension or protocol.
+/// says `public` or `open`, or sits in a public extension or protocol, and a public enum's cases with the labels of
+/// their values, as Kotlin's enum entries and a sealed type's classes with their properties are.
 func swiftSurface(_ source: String) -> [String] {
   let surface = SwiftSurface(viewMode: .sourceAccurate)
   surface.walk(Parser.parse(source: source))
@@ -290,8 +343,9 @@ func swiftSurface(_ source: String) -> [String] {
 
 private final class SwiftSurface: SyntaxVisitor {
   var names: [String] = []
-  /// The enclosing types' names, and whether a member that says no access is public there.
-  var scopes: [(name: String, membersArePublic: Bool)] = []
+  /// The enclosing types' names, whether a member that says no access is public there, and whether the type is a
+  /// public enum, whose cases are.
+  var scopes: [(name: String, membersArePublic: Bool, casesArePublic: Bool)] = []
 
   func isPublic(_ modifiers: DeclModifierListSyntax) -> Bool {
     // `private(set) public var` is public; its setter's access is no access of its own
@@ -305,15 +359,32 @@ private final class SwiftSurface: SyntaxVisitor {
     (scopes.map(\.name) + [name.lowercased()]).joined(separator: ".")
   }
 
-  func enter(_ name: String, _ modifiers: DeclModifierListSyntax, membersArePublic: Bool) {
+  func enter(
+    _ name: String, _ modifiers: DeclModifierListSyntax, membersArePublic: Bool,
+    isEnum: Bool = false
+  ) {
     let isPublic = isPublic(modifiers)
     if isPublic { names.append(qualified(name)) }
-    scopes.append((name.lowercased(), membersArePublic && isPublic))
+    scopes.append((name.lowercased(), membersArePublic && isPublic, isEnum && isPublic))
   }
 
   override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-    enter(node.name.text, node.modifiers, membersArePublic: false)
+    enter(node.name.text, node.modifiers, membersArePublic: false, isEnum: true)
     return .visitChildren
+  }
+
+  override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
+    guard scopes.last?.casesArePublic == true else { return .skipChildren }
+    for element in node.elements {
+      let name = qualified(element.name.text)
+      names.append(name)
+      for value in element.parameterClause?.parameters ?? [] {
+        if let label = value.firstName, label.tokenKind != .wildcard {
+          names.append("\(name).\(label.text.lowercased())")
+        }
+      }
+    }
+    return .skipChildren
   }
   override func visitPost(_ node: EnumDeclSyntax) { scopes.removeLast() }
 
@@ -344,7 +415,7 @@ private final class SwiftSurface: SyntaxVisitor {
   // an extension adds to its type's members and is no name of its own
   override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
     let isPublic = node.modifiers.contains { $0.name.text == "public" }
-    scopes.append((node.extendedType.trimmedDescription.lowercased(), isPublic))
+    scopes.append((node.extendedType.trimmedDescription.lowercased(), isPublic, false))
     return .visitChildren
   }
   override func visitPost(_ node: ExtensionDeclSyntax) { scopes.removeLast() }

@@ -43,8 +43,11 @@
         platform: platform, sampled: true, rate: 1, threshold: .error)
       let sender = HTTPSender(
         url: server.url, key: key, session: URLSession(configuration: .ephemeral))
+      // sampled at the rate 1, with no settings kept: it asks the server for them before it sends
       recorder = Recorder(
-        dir: folder, launch: launch, sender: sender, now: { clock.read() }, say: { _ in })
+        dir: folder, launch: launch, sender: sender, now: { clock.read() },
+        elapsedMs: { Int64(clock.read().timeIntervalSince1970 * 1000) }, say: { _ in },
+        kept: nil, budgets: nil)
     }
 
     /// Ticks until the device holds no batch, a second of the server's clock and past the longest backoff between ticks.
@@ -77,7 +80,10 @@
       let batch = try JSONDecoder().decode(
         API.SendRecords.Input.self, from: try makeBatch(start: true, platform: probe))
       let stored = await offThePool { sender.send(batch) }
-      #expect(stored == .stored)
+      guard case .stored = stored else {
+        Issue.record("a batch the server stores is stored: \(stored)")
+        return
+      }
       var noID = batch
       noID.batchID = "batch-1"
       guard case .refused(let reason) = await offThePool({ [noID] in sender.send(noID) }) else {

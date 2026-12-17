@@ -2,10 +2,12 @@ import Foundation
 import Synchronization
 import VigilWire
 
-/// What vigil said to a batch.
+/// What vigil said to a batch, or to a call for the settings.
 enum Sent: Equatable {
-  case stored
-  /// 400: vigil never stores this batch; it is deleted.
+  /// Stored, or answered: the service's settings, which every answer carries.
+  case stored(API.Settings)
+  /// 400: vigil never stores this batch, which is deleted; or never answers this settings call, asked again at the
+  /// next launch.
   case refused(String)
   /// Every other answer (401, 429, 503, a 200 that is not vigil's) and the network: the same batch, later.
   case later(String)
@@ -16,9 +18,14 @@ protocol Sender: Sendable {
   /// thread until the answer, so an async caller, whose thread the answer's Task may need, cannot call it.
   @available(*, noasync)
   func send(_ batch: API.SendRecords.Input) -> Sent
+
+  /// Asks for the install's settings, naming the release it runs, and blocks its thread as `send` does.
+  @available(*, noasync)
+  func ask(_ call: API.GetSettings.Input) -> Sent
 }
 
-/// Sends a batch with the API's `sendRecords` over URLSession, plain: Foundation deflates and has no gzip frame.
+/// Sends a batch with the API's `sendRecords`, and asks for the settings with its `getSettings`, over URLSession,
+/// plain: Foundation deflates and has no gzip frame.
 struct HTTPSender: Sender {
   let url: URL
   let key: String
@@ -29,12 +36,28 @@ struct HTTPSender: Sender {
 
   @available(*, noasync)
   func send(_ batch: API.SendRecords.Input) -> Sent {
+    answer { (transport) async throws(Call) in try await transport.sendRecords(batch).settings }
+  }
+
+  @available(*, noasync)
+  func ask(_ call: API.GetSettings.Input) -> Sent {
+    answer { (transport) async throws(Call) in try await transport.getSettings(call).settings }
+  }
+
+  /// What a call of the API throws.
+  private typealias Call = OneRPCCallError<Transport.Failure>
+
+  /// What vigil said to `call`, waited for on this thread.
+  @available(*, noasync)
+  private func answer(
+    _ call: @escaping @Sendable (Transport) async throws(Call) -> API.Settings
+  ) -> Sent {
     let transport = Transport(base: url, key: key, session: session)
-    // Recorder's queue waits for the answer: one batch at a time, in order
+    // Recorder's queue waits for the answer: one call at a time, in order
     let answer = Mutex(Sent.later("no answer"))
     let done = DispatchSemaphore(value: 0)
     Task {
-      let sent = await Self.sent(batch, over: transport)
+      let sent = await Self.sent(over: transport, call)
       answer.withLock { $0 = sent }
       done.signal()
     }
@@ -43,17 +66,17 @@ struct HTTPSender: Sender {
   }
 
   private static func sent(
-    _ batch: API.SendRecords.Input, over transport: Transport
+    over transport: Transport,
+    _ call: @Sendable (Transport) async throws(Call) -> API.Settings
   ) async -> Sent {
     do {
-      _ = try await transport.sendRecords(batch)
-      return .stored
+      return .stored(try await call(transport))
     } catch {
       switch error {
       case .sendFailed(_, let failure):
         return .later(failure.description)
       case .unwritableInput(_, let why):
-        // a batch JSON cannot hold is one it never will
+        // a call JSON cannot hold is one it never will
         return .refused(why.description)
       case .refused(_, let status, let error):
         let detail = error.errors.first?.detail ?? ""
@@ -65,7 +88,7 @@ struct HTTPSender: Sender {
     }
   }
 
-  /// What an answer that stored nothing means for the batch, its reason cut short.
+  /// What an answer that stored nothing means for the call, its reason cut short.
   private static func answered(_ status: Int, reason: String) -> Sent {
     let reason = reason.isEmpty ? "an empty body" : String(reason.prefix(maxReasonCharacters))
     return switch status {

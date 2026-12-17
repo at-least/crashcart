@@ -32,6 +32,35 @@ private let kotlin = """
           fun unreachable() {}
       }
 
+      public sealed interface Outcome {
+          public data object Ok : Outcome
+
+          public data class Failed(public val reason: String) : Outcome
+      }
+
+      public class Operation
+      internal constructor(
+          public val traceparent: String,
+          private val ended: () -> Unit,
+      ) {
+          public fun end() {}
+
+          internal companion object {
+              fun unrecorded() {}
+          }
+      }
+
+      internal enum class Kind {
+          LINE,
+      }
+
+      public enum class Level {
+          LOW,
+          HIGH;
+
+          public fun louder(): Level = HIGH
+      }
+
       public companion object {
           public fun shared(): Vigil = this
       }
@@ -57,7 +86,11 @@ private let kotlin = """
   #expect(
     kotlinSurface(kotlin) == [
       "vigil", "vigil.version", "vigil.start", "vigil.installid",
-      "vigil.severity",
+      "vigil.severity", "vigil.severity.info", "vigil.severity.warn", "vigil.severity.error",
+      "vigil.severity.fatal",
+      "vigil.outcome", "vigil.outcome.ok", "vigil.outcome.failed", "vigil.outcome.failed.reason",
+      "vigil.operation", "vigil.operation.traceparent", "vigil.operation.end",
+      "vigil.level", "vigil.level.low", "vigil.level.high", "vigil.level.louder",
       "vigil.shared", "options", "options.url", "options.retries", "options.close",
       "attributes",
     ])
@@ -79,6 +112,15 @@ private let swift = """
     static func flush() {}
 
     public typealias Severity = Level
+
+    public enum Outcome: Sendable {
+      case ok
+      case failed(reason: String), skipped(String)
+    }
+
+    enum Kind {
+      case line
+    }
   }
 
   public struct Options {
@@ -114,6 +156,8 @@ private let swift = """
     swiftSurface(swift) == [
       "vigil", "vigil.version", "vigil.installid", "vigil.start",
       "vigil.severity",
+      "vigil.outcome", "vigil.outcome.ok", "vigil.outcome.failed", "vigil.outcome.failed.reason",
+      "vigil.outcome.skipped",
       "options", "options.url", "options.init", "options.subscript", "options.close",
       "options.retries",
       "sink", "sink.write", "sender.send",
@@ -180,14 +224,26 @@ private func twoSDKs(
       Finding(
         place: "sdk",
         message:
-          "Android's SDK alone offers [\"vigil.flush\"] and iOS's alone [], of 5 and 4 names, want "
+          "Android's SDK alone offers [\"vigil.flush\"] and iOS's alone [], of 9 and 8 names, want "
           + "the same names on both, vigil.start among them: give the other SDK each name, or keep it from "
           + "an app (Kotlin's internal or private; no public in Swift)")
     ])
   #expect(
     sdkSurfaces(twoSDKs(swiftExtra: "  public static var installID = \"\"")).map(\.message) == [
-      "Android's SDK alone offers [] and iOS's alone [\"vigil.installid\"], of 4 and 5 names, want the "
+      "Android's SDK alone offers [] and iOS's alone [\"vigil.installid\"], of 8 and 9 names, want the "
         + "same names on both, vigil.start among them: give the other SDK each name, or keep it from an app "
+        + "(Kotlin's internal or private; no public in Swift)"
+    ])
+  // a case of one SDK's enum, and a property of a constructor that begins the line after its class
+  #expect(
+    sdkSurfaces(
+      twoSDKs(
+        kotlinExtra:
+          "    public class Operation\n    internal constructor(public val traceparent: String) {}",
+        swiftExtra: "  public final class Operation {}")
+    ).map(\.message) == [
+      "Android's SDK alone offers [\"vigil.operation.traceparent\"] and iOS's alone [], of 10 and 9 names, want "
+        + "the same names on both, vigil.start among them: give the other SDK each name, or keep it from an app "
         + "(Kotlin's internal or private; no public in Swift)"
     ])
 }
@@ -196,7 +252,7 @@ private func twoSDKs(
   #expect(sdkSurfaces(twoSDKs()) == [])
   #expect(
     sdkSurfaces(twoSDKs(apiVisibility: "public")).map(\.message) == [
-      "Android's SDK alone offers [\"launch\", \"launch.installid\"] and iOS's alone [], of 6 and 4 names, want "
+      "Android's SDK alone offers [\"launch\", \"launch.installid\"] and iOS's alone [], of 10 and 8 names, want "
         + "the same names on both, vigil.start among them: give the other SDK each name, or keep it from an "
         + "app (Kotlin's internal or private; no public in Swift)"
     ])
@@ -205,9 +261,12 @@ private func twoSDKs(
 @Test func aSeverityOneSDKAloneHasIsRefused() {
   #expect(
     sdkSurfaces(twoSDKs(swiftCases: "info, warn, error")).map(\.message) == [
+      "Android's SDK alone offers [\"vigil.severity.fatal\"] and iOS's alone [], of 8 and 7 names, want the "
+        + "same names on both, vigil.start among them: give the other SDK each name, or keep it from an app "
+        + "(Kotlin's internal or private; no public in Swift)",
       "Android's severities are [\"info\", \"warn\", \"error\", \"fatal\"] (enum class Severity in Vigil.kt) "
         + "and iOS's [\"info\", \"warn\", \"error\"] (enum Severity in sdk/swift/Sources/VigilSDK/Vigil.swift), "
-        + "want [\"info\", \"warn\", \"error\", \"fatal\"] on both: write the same cases in that order"
+        + "want [\"info\", \"warn\", \"error\", \"fatal\"] on both: write the same cases in that order",
     ])
 }
 

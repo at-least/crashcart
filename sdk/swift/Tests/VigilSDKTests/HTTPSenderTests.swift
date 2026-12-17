@@ -97,7 +97,7 @@ private final class StubProtocol: URLProtocol {
 
   /// The API's batch method as ingest reads it: plain JSON, the ingest key as a bearer.
   @Test func aStoredBatchIsPostedWholeAsPlainJSONWithTheBearerKey() throws {
-    #expect(try sender().send(batch) == .stored)
+    #expect(try sender().send(batch) == storedAtOne)
     let request = try #require(StubProtocol.request)
     #expect(request.url?.absoluteString == "https://vigil.example.com/v1/SendRecords")
     #expect(request.httpMethod == "POST")
@@ -105,6 +105,30 @@ private final class StubProtocol: URLProtocol {
     #expect(request.value(forHTTPHeaderField: "Content-Encoding") == nil)
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer key-1")
     #expect(try JSONDecoder().decode(API.SendRecords.Input.self, from: StubProtocol.body) == batch)
+  }
+
+  /// A settings call names the install's release and is answered with the service's settings, which the next launch
+  /// samples by.
+  @Test func aSettingsCallIsAnsweredWithTheServicesSettings() throws {
+    StubProtocol.answer = (
+      200,
+      #"{"settings":{"rate":0.25,"threshold":"warn","budgets":[{"operation":"checkout","milliseconds":800}]}}"#
+    )
+    let named = launch("2.2")
+    let call = API.GetSettings.Input(
+      installID: named.installID, version: named.version, build: named.build,
+      environment: named.environment, platform: named.platform)
+    #expect(
+      try sender().ask(call)
+        == .stored(
+          settings(
+            rate: 0.25, threshold: .warn,
+            budgets: [API.OperationBudget(operation: "checkout", milliseconds: 800)])))
+    let request = try #require(StubProtocol.request)
+    #expect(request.url?.absoluteString == "https://vigil.example.com/v1/GetSettings")
+    #expect(try JSONDecoder().decode(API.GetSettings.Input.self, from: StubProtocol.body) == call)
+    StubProtocol.answer = (400, refusal(400, "no such release"))
+    #expect(try sender().ask(call) == .refused("no such release"))
   }
 
   @Test func a400IsRefusedWithVigilsDetail() throws {
@@ -130,7 +154,7 @@ private final class StubProtocol: URLProtocol {
     _ = try queue.append(line("player.select path=/music/a"))
     _ = try queue.seal()
     let file = try #require(try queue.batches().first)
-    #expect(try sender().send(#require(try queue.read(file))) == .stored)
+    #expect(try sender().send(#require(try queue.read(file))) == storedAtOne)
     #expect(StubProtocol.body == (try Data(contentsOf: file)))
   }
 

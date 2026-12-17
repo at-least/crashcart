@@ -19,8 +19,9 @@
   }
 
   /// The iOS app as a person ships it: built with the SDK from the repository's root package, its release step run
-  /// (its dSYM's DWARF uploaded, its release registered with the commits), then launched in a simulator, whose launch
-  /// and lines reach the server and count as production's; the project then has no setup gap.
+  /// (its dSYM's DWARF uploaded, its release registered with the commits), then launched in a simulator twice: the
+  /// first launch takes its settings, and the second, sampled by them, sends its launch, lines and operation, which
+  /// reach the server and count as production's; the project then has no setup gap.
   @Test func theIOSAppsReleaseStepAndLaunchReachTheServer() async throws {
     let device = try simulator()
     // the app stamps its lines by the simulator's clock, which is the machine's
@@ -47,23 +48,45 @@
         ],
         environment: ["VIGIL_URL": server.url.absoluteString, "VIGIL_TOKEN": ci])
 
-      var messages: [String] = []
       try command(["xcrun", "simctl", "install", device, bundle.path])
-      try command(
-        ["xcrun", "simctl", "launch", device, "app.vigil.e2e"],
-        environment: [
-          "SIMCTL_CHILD_VIGIL_URL": server.url.absoluteString,
-          "SIMCTL_CHILD_VIGIL_KEY": key,
-        ])
+      func launchApp() throws {
+        try command(
+          ["xcrun", "simctl", "launch", device, "app.vigil.e2e"],
+          environment: [
+            "SIMCTL_CHILD_VIGIL_URL": server.url.absoluteString,
+            "SIMCTL_CHILD_VIGIL_KEY": key,
+          ])
+      }
+      // the install's first launch has no settings: it asks for them, counts no session, and its logged error goes
+      // alone with its lines; the launch after it is sampled at the rate 1 vigil answers
+      try launchApp()
+      try await waitForJournal(server, #""msg":"settings: answered""#)
+      let container = try command([
+        "xcrun", "simctl", "get_app_container", device, "app.vigil.e2e", "data",
+      ]).trimmingCharacters(in: .whitespacesAndNewlines)
+      let kept = URL(filePath: container).appending(
+        path: "Library/Application Support/vigil/settings")
+      // the app keeps the answer once it has read it, a moment after the server wrote its line
+      for _ in 0..<100 where !FileManager.default.fileExists(atPath: kept.path) {
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      #expect(
+        FileManager.default.fileExists(atPath: kept.path), "the first launch kept no settings")
+      try command(["xcrun", "simctl", "terminate", device, "app.vigil.e2e"])
+      try launchApp()
 
-      // the SDK sends on its 30 s tick
-      for _ in 0..<90 where messages.count < 2 {
+      // the SDK sends the sampled launch's lines and its operation on its 30 s tick
+      let operationStored = #""operations":1"#
+      for _ in 0..<90 {
+        if try server.journal().contains(where: { $0.contains(operationStored) }) { break }
         try await Task.sleep(for: .seconds(1))
-        let run = try await server.run(
-          ["logs", "--project", "ios"], environment: ["VIGIL_TOKEN=\(agent)"])
-        messages = try answer(run.stdout).rows.compactMap(\.untrustedMessage)
       }
       try command(["xcrun", "simctl", "terminate", device, "app.vigil.e2e"])
+      let stored = try server.journal().contains { $0.contains(operationStored) }
+      #expect(stored, "the sampled launch's operation was stored")
+      let run = try await server.run(
+        ["logs", "--project", "ios"], environment: ["VIGIL_TOKEN=\(agent)"])
+      let messages = try answer(run.stdout).rows.compactMap(\.untrustedMessage)
       #expect(messages.contains("e2e cart.load_fail reason=offline"), "\(messages)")
       let launched = messages.filter { $0.hasPrefix("e2e launched install=") }
       #expect(!launched.isEmpty, "\(messages)")

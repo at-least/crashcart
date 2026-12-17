@@ -163,3 +163,60 @@ import VigilWire
   #expect(batches.map(\.logs.count) == [1, 1, 1, 1, 1])
   #expect(try queue.batches().allSatisfy { try Data(contentsOf: $0).count <= batchLimitBytes })
 }
+
+/// A launch outside the sample: its batches send no line of itself.
+private func unsampled(_ version: String) -> API.Launch {
+  var outside = launch(version)
+  outside.sampled = false
+  return outside
+}
+
+private let declined = API.BatchRecord.loggedError(
+  API.LoggedError(
+    at: Date(timeIntervalSince1970: 0.005), severity: .error, message: "card declined", count: 1,
+    site: .swift(site)))
+
+/// A problem outside the sample goes with its context while the batch fits the cap, and without it past the cap: the
+/// problem is worth more than the lines before it, and a batch past the cap is never sent.
+@Test func aContextThatWouldPassTheCapIsLeftOutAndTheProblemSent() throws {
+  for (lineCharacters, contextLines) in [(10, 3), (2_000, 0)] {
+    let queue = LogQueue(dir: try temporaryDirectory(), cap: 4_000)
+    _ = try queue.open(launch: unsampled("2.2"))
+    for _ in 0..<3 {
+      _ = try queue.append(line(String(repeating: "x", count: lineCharacters)))
+    }
+    try queue.release(try #require(try queue.hold(declined), "the problem was held"), count: 1)
+    let batches = try sealed(queue)
+    #expect(batches.map(\.logs.count) == [contextLines], "lines of \(lineCharacters) characters")
+    #expect(batches.flatMap(\.loggedErrors).map(\.message) == ["card declined"])
+  }
+}
+
+/// A logged error held, counted and written as a batch, then killed before its held file went: the next launch keeps
+/// the batch with its count.
+@Test func aCountedBatchOutlivesItsHeldFile() throws {
+  let dir = try temporaryDirectory()
+  let queue = LogQueue(dir: dir)
+  _ = try queue.open(launch: unsampled("2.2"))
+  let held = try #require(try queue.hold(declined), "the problem was held")
+  let body = try Data(contentsOf: held)
+  try queue.release(held, count: 3)
+  try body.write(to: held)
+  let next = LogQueue(dir: dir)
+  _ = try next.open(launch: unsampled("2.2"))
+  #expect(try sealed(next).flatMap(\.loggedErrors).map(\.count) == [3])
+  #expect(
+    try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".held") }
+      == [])
+}
+
+/// What vigil refuses of a launch's sampling is never written, as a 400 deletes the batch and a problem with it: a
+/// start or a line of itself outside the sample.
+@Test func aBatchVigilWouldRefuseForItsSamplingIsNeverWritten() throws {
+  let queue = LogQueue(dir: try temporaryDirectory())
+  _ = try queue.open(launch: unsampled("2.2"))
+  #expect(throws: LogQueue.Unsendable.self) { try queue.sealStart() }
+  _ = try queue.append(line("a line of itself"))
+  #expect(try queue.seal() == 0)
+  #expect(try queue.batches() == [], "its lines go to the ring alone")
+}

@@ -62,7 +62,11 @@ import VigilWire
       bundle: URL(
         filePath: "/private/var/containers/Bundle/Application/X/Shop.app/PlugIns/Share.appex")))
   #expect(
-    Vigil.droppedLine(.appExtension(installID: "x"))
-      == "vigil dropped a line of an app extension: lines are recorded in the app alone")
-  #expect(Vigil.droppedLine(nil) == "vigil dropped a line logged before Vigil.start")
+    Vigil.dropped("a line logged", .appExtension(installID: "x"))
+      == "vigil dropped a line logged in an app extension: lines and operations are recorded in the app alone"
+  )
+  #expect(Vigil.dropped("a line logged", nil) == "vigil dropped a line logged before Vigil.start")
+  #expect(
+    Vigil.dropped("an operation begun", nil)
+      == "vigil dropped an operation begun before Vigil.start")
 }

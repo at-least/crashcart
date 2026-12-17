@@ -210,9 +210,6 @@ public object Vigil {
     }
 
     /**
-     * Internal until the Swift SDK offers it too (the gate holds both SDKs to the same public
-     * names); then public, with [Outcome] and [Operation].
-     *
      * Begins the operation [name] (a purchase, a sign-in, a sync: the app's own words, at most 128
      * bytes; an attribute's key at most 128, its value 1,024, each cut past it) and answers it. The
      * app puts its [Operation.traceparent] and [Operation.tracestate] on each request the operation
@@ -222,7 +219,8 @@ public object Vigil {
      * Before [start], and in a process other than the main one, the operation is dropped, said once
      * on System.err as a line is, and its headers name a trace no launch records.
      */
-    internal fun operation(name: String, attributes: Map<String, String> = emptyMap()): Operation {
+    @JvmOverloads
+    public fun operation(name: String, attributes: Map<String, String> = emptyMap()): Operation {
         val r = recording("an operation begun") ?: return Operation.unrecorded()
         return r.begin(name, attributes)
     }
@@ -250,10 +248,10 @@ public object Vigil {
     }
 
     /** How an operation ended: [Ok], or [Failed] with why, which the brief shows. */
-    internal sealed interface Outcome {
-        data object Ok : Outcome
+    public sealed interface Outcome {
+        public data object Ok : Outcome
 
-        data class Failed(val reason: String) : Outcome
+        public data class Failed(public val reason: String) : Outcome
     }
 
     /**
@@ -263,17 +261,18 @@ public object Vigil {
      * launch samples by no settings, whose rate is no rate vigil set (a server then samples the
      * trace by its own).
      */
-    internal class Operation
+    public class Operation
     internal constructor(
-        val traceparent: String,
-        val tracestate: String?,
+        public val traceparent: String,
+        public val tracestate: String?,
         private val ended: (Outcome) -> Unit,
     ) {
         /**
          * Records the operation with [outcome] and its duration; a second call records nothing, as
          * the recorder keeps the operation until its first.
          */
-        fun end(outcome: Outcome = Outcome.Ok) {
+        @JvmOverloads
+        public fun end(outcome: Outcome = Outcome.Ok) {
             ended(outcome)
         }
 

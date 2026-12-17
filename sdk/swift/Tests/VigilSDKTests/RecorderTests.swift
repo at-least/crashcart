@@ -15,16 +15,27 @@ private struct Recording {
   ) throws -> Recorder {
     let clock = clock
     let said = said
+    // a sampled launch at the rate 1 that has no settings kept: it asks for them first
     return Recorder(
       dir: try dir ?? temporaryDirectory(), launch: launch(version), sender: sender,
-      now: { clock.now },
-      say: { said.append($0) }, cap: cap, tickInterval: tickInterval)
+      now: { clock.now }, elapsedMs: { milliseconds(clock.now) },
+      say: { said.append($0) }, kept: nil, budgets: nil, cap: cap, tickInterval: tickInterval)
   }
 
+  /// A launch as `Vigil.start` opens it, sampled by the settings the launches before it kept.
   func open(_ dir: URL, version: String) -> Recorder {
     let said = said
+    let clock = clock
     return Vigil.open(
-      dir: dir, launch: { launch(version, install: $0) }, sender: sender, say: { said.append($0) })
+      dir: dir,
+      launch: { id, sampling in
+        var opened = launch(version, install: id)
+        opened.sampled = sampling.sampled
+        opened.rate = sampling.rate
+        opened.threshold = sampling.threshold
+        return opened
+      }, sender: sender, now: { clock.now }, elapsedMs: { milliseconds(clock.now) },
+      say: { said.append($0) })
   }
 }
 
@@ -63,7 +74,8 @@ private struct Recording {
 }
 
 /// An error or a fatal is also a logged error, sent once a launch for each site (file, function and line) in a batch
-/// of its own; an info or a warn is a line alone.
+/// of its own, at the tick after it with the times the site came until then; an info or a warn is a line alone, and
+/// every call is a line too.
 @Test func aSiteLoggedManyTimesInOneLaunchIsOneEvent() throws {
   let recording = Recording()
   let recorder = try recording.recorder()
@@ -82,9 +94,37 @@ private struct Recording {
   #expect(reports.map(\.message) == ["order 0 failed", "no profile"])
   #expect(reports.map(\.severity) == [.error, .fatal])
   #expect(reports.map(\.site) == [.swift(pay), .swift(load)])
+  #expect(reports.map(\.count) == [3, 1])
   #expect(
-    reports.map(\.count) == [1, 1], "sent at the site's first line, before a later one is counted")
-  #expect(recording.sender.sent.flatMap(\.messages).count == 5, "every call is a line too")
+    recording.sender.sent.filter { !$0.loggedErrors.isEmpty }.map(\.records.count) == [1, 1],
+    "a batch of its own")
+  #expect(recording.sender.sent.flatMap(\.messages).count == 5)
+  recorder.log(.error, "order 3 failed", site: pay)
+  recorder.tickNow()
+  #expect(recording.sender.sent.flatMap(\.loggedErrors).count == 2, "sent once a launch")
+}
+
+/// A launch killed before its tick leaves its logged errors held: the next launch sends them as they were written.
+@Test func aHeldLoggedErrorIsSentWhenTheProcessIsKilled() throws {
+  let dir = try temporaryDirectory()
+  let recording = Recording()
+  recording.sender.answer = .later("offline")
+  let killed = try recording.recorder(dir: dir)
+  killed.start()
+  let load = API.SwiftSite(fileID: "Shop/Checkout.swift", function: "load()", line: 30)
+  killed.log(.error, "no profile", site: load)
+  killed.log(.error, "no profile again", site: load)
+  // no tick: the process is killed once its queue wrote what it was given
+  killed.stop(CocoaError(.userCancelled))
+  killed.settle()
+  recording.sender.answer = storedAtOne
+  let next = try recording.recorder(dir: dir)
+  next.start()
+  next.tickNow()
+  #expect(
+    recording.sender.sent.flatMap(\.loggedErrors).map { "\($0.message) \($0.count)" } == [
+      "no profile 1"
+    ])
 }
 
 /// A payload past the limit is never queued; a line says how large it was.
@@ -149,7 +189,7 @@ private struct Recording {
     recorder.tickNow()
   }
   #expect(recording.sender.sent.count == 1, "only the first tick is outside the backoff")
-  recording.sender.answer = .stored
+  recording.sender.answer = storedAtOne
   recording.clock.now += 30
   recorder.tickNow()
   // the first send, the start's, was answered later: it is sent again first, ahead of the lines kept
@@ -189,7 +229,7 @@ private struct Recording {
   recorder.tickNow()
   recorder.tickNow()
   #expect(recording.sender.sent.count == 1, "no send inside the backoff")
-  recording.sender.answer = .stored
+  recording.sender.answer = storedAtOne
   recording.clock.now += 31
   recorder.tickNow()
   let sent = recording.sender.sent
@@ -210,7 +250,7 @@ private struct Recording {
     recording.said.lines == [
       "vigil could not send, will retry: http 503: UNAVAILABLE: ingest is behind"
     ])
-  recording.sender.answer = .stored
+  recording.sender.answer = storedAtOne
   recording.clock.now += 61
   recorder.tickNow()
   #expect(recording.said.lines.count == 1)
@@ -231,7 +271,7 @@ private struct Recording {
   recording.sender.answer = .refused(
     "records[0].line.at is past what a timestamp holds")
   recorder.tickNow()
-  recording.sender.answer = .stored
+  recording.sender.answer = storedAtOne
   recorder.tickNow()
   let sent = recording.sender.sent
   #expect(sent.map(\.messages) == [[], ["nav login"], [sent.last?.messages.first ?? ""]])
@@ -305,7 +345,10 @@ private struct Recording {
     Set(recording.sender.sent.map(\.launch.installID)) == [
       first.installID
     ])
-  #expect(recording.sender.sent.map(\.launchStart) == [true, false, true])
+  // the first launch has no settings yet and sends no line of itself; the second samples by vigil's answer
+  #expect(recording.sender.sent.map(\.launchStart) == [true])
+  // each release asks once
+  #expect(recording.sender.asked.map(\.version) == ["2.1", "2.2"])
   #expect(recording.said.lines == [])
 }
 
@@ -334,10 +377,12 @@ private struct Recording {
     let recording = Recording()
     let started = recording.open(dir, version: "2.2")
     #expect(UUID(uuidString: started.installID) != nil, "\(written)")
+    // a new install has no settings: its line goes as the context of its first problem
+    started.log(.error, "cart.load_fail", site: site)
     started.tickNow()
     #expect(
       recording.sender.sent.map(\.messages) == [
-        [], ["vigil.install status=unreadable_id action=new_install"],
+        ["vigil.install status=unreadable_id action=new_install", "cart.load_fail"]
       ],
       "\(written)")
     #expect(recording.said.lines == [], "\(written)")

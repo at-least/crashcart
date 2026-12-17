@@ -47,6 +47,18 @@ extension API.SendRecords.Input {
     }
   }
   var messages: [String] { logs.map(\.message) }
+  /// The operations the batch holds.
+  var operations: [API.Operation] {
+    records.compactMap {
+      if case .operation(let operation) = $0 { operation } else { nil }
+    }
+  }
+  /// The errors the app logged that the batch holds.
+  var loggedErrors: [API.LoggedError] {
+    records.compactMap {
+      if case .loggedError(let logged) = $0 { logged } else { nil }
+    }
+  }
   /// Its reports, each as a test names it.
   var payloads: [String] {
     records.compactMap {
@@ -73,22 +85,60 @@ func cutLineAtTheEnd(of dir: URL, _ bytes: [UInt8]) throws {
   try handle.close()
 }
 
+/// Settings as `vigil service set` writes them, no budget unless named.
+func settings(
+  rate: Double, threshold: API.LogSeverity = .error, budgets: [API.OperationBudget] = []
+) -> API.Settings {
+  API.Settings(rate: rate, threshold: threshold, budgets: budgets)
+}
+
+/// vigil's answer of a stored batch or a settings call, at the rate 1.
+let storedAtOne = Sent.stored(settings(rate: 1))
+
 final class FakeSender: Sender {
+  /// What the sender was asked, in order: a batch sent, or a settings call.
+  enum Call: Equatable {
+    case send(API.SendRecords.Input)
+    case ask(API.GetSettings.Input)
+  }
+
   /// Signalled by each send, for a test that waits for one the recorder makes by itself.
   let arrived = DispatchSemaphore(value: 0)
-  private let keptSent = Mutex<[API.SendRecords.Input]>([])
-  private let keptAnswer = Mutex(Sent.stored)
+  private let keptCalls = Mutex<[Call]>([])
+  private let keptAnswer = Mutex(storedAtOne)
+  private let keptAskAnswer = Mutex(storedAtOne)
 
-  var sent: [API.SendRecords.Input] { keptSent.withLock { $0 } }
+  var calls: [Call] { keptCalls.withLock { $0 } }
+  var sent: [API.SendRecords.Input] {
+    calls.compactMap {
+      if case .send(let batch) = $0 { batch } else { nil }
+    }
+  }
+  var asked: [API.GetSettings.Input] {
+    calls.compactMap {
+      if case .ask(let call) = $0 { call } else { nil }
+    }
+  }
+  /// What a batch sent is answered.
   var answer: Sent {
     get { keptAnswer.withLock { $0 } }
     set { keptAnswer.withLock { $0 = newValue } }
   }
+  /// What a settings call is answered.
+  var askAnswer: Sent {
+    get { keptAskAnswer.withLock { $0 } }
+    set { keptAskAnswer.withLock { $0 = newValue } }
+  }
 
   func send(_ batch: API.SendRecords.Input) -> Sent {
-    keptSent.withLock { $0.append(batch) }
+    keptCalls.withLock { $0.append(.send(batch)) }
     defer { arrived.signal() }
     return answer
+  }
+
+  func ask(_ call: API.GetSettings.Input) -> Sent {
+    keptCalls.withLock { $0.append(.ask(call)) }
+    return askAnswer
   }
 }
 
