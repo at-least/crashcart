@@ -631,15 +631,22 @@ class SamplingTest {
         val cut = sentNow().flatMap { it.operations }.single()
         assertEquals(128, cut.name.length)
         assertEquals(32, cut.attributes.size)
+        // keys apart within their first bytes, given last first: the 32 kept are the first by key
+        val apart = (40 downTo 1).associate { "k" + it.toString().padStart(2, '0') to "v" }
         assertEquals(
             "the first 32 by key",
-            many.keys.sorted().take(32).map { it.take(128) },
-            cut.attributes.map { it.key },
+            (1..32).map { "k" + it.toString().padStart(2, '0') },
+            attributesOf(apart).map { it.key },
         )
         assertEquals(
             "by code point, as Swift orders: U+1F600 after U+FFFD, where UTF-16 puts it first",
             listOf("\uFFFD", "\uD83D\uDE00"),
             attributesOf(mapOf("\uD83D\uDE00" to "a", "\uFFFD" to "b")).map { it.key },
+        )
+        assertEquals(
+            "unnormalized: e and a combining acute before f, as their scalars are, where é is after",
+            listOf("e\u0301", "f"),
+            attributesOf(mapOf("f" to "a", "e\u0301" to "b")).map { it.key },
         )
         assertEquals(
             setOf(128 to 1_024),
