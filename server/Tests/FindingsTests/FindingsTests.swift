@@ -65,7 +65,7 @@ func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> Findin
   let again = Regression(
     subject: .group(id: group, rule: .newError), before: 0, after: 1, expected: 0)
   #expect(afterDismissal(of: new, regression: again, sessions: 100) == .note)
-  let crashes = evidence(.crashRate, after: 20, expected: 5)
+  let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
   #expect(afterDismissal(of: crashes, regression: regression(1), sessions: 100) == .openAnew)
 }
 
@@ -79,7 +79,7 @@ func judgeFix(_ found: FindingEvidence, after: Exposure, groupEvents: Int) -> Fi
   let clean = Exposure(sessions: 100, crashed: 1)
   #expect(judgeFix(new, after: clean, groupEvents: 0, unsymbolicated: 1) == .waiting)
   #expect(judgeFix(new, after: clean, groupEvents: 1, unsymbolicated: 1) == .recurred)
-  let crashes = evidence(.crashRate, after: 20, expected: 5)
+  let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
   #expect(judgeFix(crashes, after: clean, groupEvents: 0, unsymbolicated: 1) == .waiting)
 }
 
@@ -91,7 +91,7 @@ func judgeFix(_ found: FindingEvidence, after: Exposure, groupEvents: Int) -> Fi
   let rate = evidence(.group(id: group, rule: .errorRate), after: 10, expected: 2)
   #expect(judgeFix(rate, after: Exposure(sessions: 100, crashed: 3), groupEvents: 3) == .verified)
   #expect(judgeFix(rate, after: Exposure(sessions: 100, crashed: 9), groupEvents: 9) == .recurred)
-  let crashes = evidence(.crashRate, after: 20, expected: 5)
+  let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
   #expect(
     judgeFix(crashes, after: Exposure(sessions: 100, crashed: 6), groupEvents: 0) == .verified)
   #expect(

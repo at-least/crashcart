@@ -37,6 +37,7 @@ struct DeploysAnswer: Decodable {
       var unsymbolicated: Unsymbolicated?
     }
     var id: Int64
+    var service: String
     var version: String
     var range: Range
     var verification: Verification
@@ -44,6 +45,7 @@ struct DeploysAnswer: Decodable {
 
     enum CodingKeys: String, CodingKey {
       case id, range, verification, findings
+      case service = "untrusted_service"
       case version = "untrusted_version"
     }
   }
@@ -66,11 +68,11 @@ func deploys(_ server: Server, token: String, _ project: String = "shop") async 
 func sendRelease(
   _ server: Server, key: String, version: String, start: Bool = false, logs: [API.Log] = [],
   exits: [API.AndroidExit] = [], diagnostics: [String] = [], logged: [API.LoggedError] = [],
-  install: UUID
+  install: UUID, platform: API.Platform = .android(r8MapID: nil)
 ) async throws {
   let batch = try makeBatch(
     start: start, logs: logs, exits: exits, diagnostics: diagnostics, logged: logged,
-    install: install, version: version, build: version)
+    install: install, platform: platform, version: version, build: version)
   var response = try await sendBatch(server, key: key, batch)
   if response.status == 429 {
     try server.clock.advance(seconds: 1)
@@ -87,7 +89,8 @@ func sendRelease(
 /// sessions count in the deploy's window only in its minute, which the server's clock, standing still, stays in.
 func launches(
   _ server: Server, key: String, version: String, count: Int, exits: [API.AndroidExit] = [],
-  diagnostics: [String] = [], logged: [API.LoggedError] = []
+  diagnostics: [String] = [], logged: [API.LoggedError] = [],
+  platform: API.Platform = .android(r8MapID: nil)
 ) async throws {
   let installs = (0..<4).map { _ in UUID() }
   typealias Ride = (exits: [API.AndroidExit], diagnostics: [String], logged: [API.LoggedError])
@@ -101,7 +104,7 @@ func launches(
     try await sendRelease(
       server, key: key, version: version, start: true, exits: report.exits,
       diagnostics: report.diagnostics, logged: report.logged,
-      install: installs[index % installs.count])
+      install: installs[index % installs.count], platform: platform)
   }
   try await waitForTheWorker(server)
 }
@@ -334,7 +337,7 @@ func deployAndWaitPastTheDeadline(start: Bool) async throws -> [DeploysAnswer.Ro
     let token = try await createToken(server, "daily-agent")
     func register(_ version: String, _ commits: [String]) async throws -> Int {
       try await server.send(
-        .post, "/api/v1/releases?project=shop&version=\(version)&build=\(version)",
+        .post, "/api/v1/releases?project=shop&service=android&version=\(version)&build=\(version)",
         headers: [(name: "Authorization", value: "Bearer \(ci)")],
         body: Data(commits.joined(separator: "\r\n").utf8)
       ).status

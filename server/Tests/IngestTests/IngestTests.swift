@@ -72,7 +72,7 @@ extension API.SendBatch.Input {
 @Test func anIOSBatchPlansItsSessionLineAndDiagnosticWithItsIdsLowercase() throws {
   let planned = try plan(iosBatch())
   #expect(planned.batchID == "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b")
-  #expect(planned.installID == "5d1c9e0a-3b2f-4c8d-9e7a-1f2b3c4d5e6f")
+  #expect(planned.instance == "5d1c9e0a-3b2f-4c8d-9e7a-1f2b3c4d5e6f")
   #expect(planned.release == ReleaseName(version: "1.4.0", build: "212"))
   #expect(planned.counts)
   #expect(planned.startsSession)

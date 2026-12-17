@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # An iOS app's release step with bash and curl alone: each DWARF file of the build's dSYM, then the release with the
-# commits, its version and build read from the built app's Info.plist, as the SDK reads them.
+# commits, its version and build read from the built app's Info.plist, as the SDK reads them, under the service every
+# iOS app's SDK sends as, ios.
 #   VIGIL_URL=… VIGIL_TOKEN=<ci token> release.sh <App.app> <App.app.dSYM> <project>
 set -euo pipefail
 app=${1:?usage: release.sh <App.app> <App.app.dSYM> <project>}
@@ -15,4 +16,4 @@ for dwarf in "$dsym"/Contents/Resources/DWARF/*; do
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$url/api/v1/releases?project=$project&version=$version&build=$build"
+    "$url/api/v1/releases?project=$project&service=ios&version=$version&build=$build"

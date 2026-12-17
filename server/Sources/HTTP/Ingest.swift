@@ -63,11 +63,21 @@ extension Routes {
         status: .unauthorized, code: .notAuthorized,
         detail: "send the project's ingest key as Authorization: Bearer <key>")
     }
-    guard let project = try await service.project(ingestKey: key) else {
+    guard let (project, kind) = try await service.project(ingestKey: key) else {
       throw APIError(
         status: .unauthorized, code: .notAuthorized,
         detail:
           "the ingest key is no project's: vigil key list <project> names a project's keys")
+    }
+    // only a project's servers' environments hold a server key, and every app binary holds an app key
+    guard kind == .app else {
+      var refusal = APIError(
+        status: .forbidden, code: .forbidden,
+        detail:
+          "the ingest key is \(project.slug)'s server key, which an app's batch is refused with: start the app's "
+          + "SDK with the app key vigil key list \(project.slug) names")
+      refusal.project = project.slug
+      throw refusal
     }
     let time = clock()
     switch await limiter.admit(project.id, at: time.rawValue / 1_000_000) {

@@ -16,7 +16,9 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
   #expect(
     try json(FindingSubject.group(id: GroupID(rawValue: 7), rule: .newError))
       == #"{"group":{"id":7,"rule":"newError"}}"#)
-  #expect(try json(FindingSubject.crashRate) == #"{"crashRate":{}}"#)
+  #expect(
+    try json(FindingSubject.crashRate(service: ServiceID(rawValue: 2)))
+      == #"{"crashRate":{"service":2}}"#)
   #expect(try json(FindingState.open) == #"{"open":{}}"#)
   #expect(
     try json(FindingState.fixed(commit: sha, declaredAt: at, by: token))
@@ -63,4 +65,23 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
 
 @Test func aSessionEndsCrashedByACrashAHangOrAVisibleKill() {
   #expect(Outcome.allCases.filter(\.crashesItsSession) == [.crash, .hang, .visibleKill])
+}
+
+@Test func aRateSetAgainKeepsTheOneBeforeWithWhenItChanged() throws {
+  let half = try #require(SamplingRate(rawValue: 0.5))
+  let changedAt = Timestamp(rawValue: 1_000_000_000)
+  let settings = ServiceSettings.initial.settingRate(half, at: changedAt)
+  #expect(settings.rate == half)
+  #expect(settings.previousRate == PreviousRate(rate: .whole, changedAt: changedAt))
+  // the same rate set again changes nothing, so the one before keeps its time
+  #expect(settings.settingRate(half, at: changedAt.adding(1)) == settings)
+  #expect([0, -0.5, 1.5, Double.nan].allSatisfy { SamplingRate(rawValue: $0) == nil })
+}
+
+@Test func aServicesKindIsToldByItsName() {
+  #expect(ServiceKind(named: "ios") == .app)
+  #expect(ServiceKind(named: "android") == .app)
+  // a server's SDK is configured with any other name, letter case included
+  #expect(ServiceKind(named: "iOS") == .server)
+  #expect(ServiceKind(named: "api") == .server)
 }

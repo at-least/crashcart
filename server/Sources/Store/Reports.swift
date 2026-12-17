@@ -6,8 +6,9 @@ import OneSQLite
 public struct WaitingReport: Equatable, Sendable {
   public var id: ReportID
   public var projectID: ProjectID
+  public var serviceID: ServiceID
   public var releaseID: ReleaseID
-  public var installID: String
+  public var instance: String
   public var receivedAt: Timestamp
   public var kind: ReportKind
   public var blobKey: String
@@ -20,8 +21,8 @@ extension WaitingReport {
   init(row: SQLiteRow) throws {
     self.init(
       id: try row.raw("id"), projectID: try row.raw("project_id"),
-      releaseID: try row.raw("release_id"),
-      installID: try row["install_id"], receivedAt: try row.raw("received_at"),
+      serviceID: try row.raw("service_id"), releaseID: try row.raw("release_id"),
+      instance: try row["instance"], receivedAt: try row.raw("received_at"),
       kind: try row.raw("kind"),
       blobKey: try row["blob_key"], launch: try row.json("launch"), attempts: try row["attempts"])
   }
@@ -33,7 +34,8 @@ public struct StoredSymbolFile: Equatable, Sendable {
 }
 
 private let waitingReportColumns: SQL = """
-  id, project_id, release_id, install_id, received_at, kind, blob_key, launch,
+  id, (SELECT project_id FROM services WHERE services.id = reports.service_id) AS project_id, service_id,
+  release_id, instance, received_at, kind, blob_key, launch,
   COALESCE(\(sql: failedAttempts), 0) AS attempts
   """
 
@@ -78,16 +80,16 @@ extension ReadTx {
     guard
       let row = try db.row(
         """
-        SELECT reports.id, projects.slug, releases.version, releases.build, reports.install_id,
+        SELECT reports.id, projects.slug, releases.version, releases.build, reports.instance,
         reports.received_at, reports.kind, reports.blob_key, reports.symbolication FROM reports
-        JOIN projects ON projects.id = reports.project_id
+        JOIN services ON services.id = reports.service_id JOIN projects ON projects.id = services.project_id
         JOIN releases ON releases.id = reports.release_id WHERE reports.id = \(id.rawValue)
         """)
     else { return nil }
     return StoredReport(
       id: try row.raw("id"), project: try row["slug"], version: try row["version"],
       build: try row["build"],
-      installID: try row["install_id"], receivedAt: try row.raw("received_at"),
+      instance: try row["instance"], receivedAt: try row.raw("received_at"),
       kind: try row.raw("kind"),
       blobKey: try row["blob_key"],
       symbolication: try row.json("symbolication"))
@@ -100,7 +102,8 @@ extension ReadTx {
   )] {
     try db.rows(
       """
-      SELECT id, symbolication FROM reports WHERE project_id = \(project.rawValue) AND group_id IS NULL
+      SELECT id, symbolication FROM reports
+      WHERE service_id IN (\(sql: servicesOf(project))) AND group_id IS NULL
       AND blob_key IS NOT NULL AND json_type(symbolication, '$.done') IS NOT NULL
       ORDER BY id DESC LIMIT \(limit)
       """

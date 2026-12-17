@@ -1,8 +1,8 @@
 /// What a recurrence must match.
 public enum FindingSubject: Hashable, Sendable, Codable {
   case group(id: GroupID, rule: GroupRule)
-  /// The project's sessions.
-  case crashRate
+  /// An app service's sessions.
+  case crashRate(service: ServiceID)
 }
 
 public enum GroupRule: String, Hashable, Sendable, Codable, CaseIterable {

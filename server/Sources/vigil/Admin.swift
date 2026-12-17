@@ -272,6 +272,16 @@ func words(_ refusal: AdminRefusal) -> Mistake {
       words:
         "\(name) is not declared symbol-less in \(project): vigil binary list \(project) names "
         + "those that are")
+  case .noService(let project, let name):
+    Mistake(
+      words:
+        "\(project) has no service named \(name): a service is made by its first record or registration, "
+        + "and vigil service list \(project) names those it has")
+  case .nothingToSet(let project, let service):
+    Mistake(
+      words:
+        "nothing to set: give --rate <fraction>, --threshold <severity> or --budget <operation>=<ms>, as in "
+        + "vigil service set \(project) \(service) --rate 0.1")
   case .storage(let error):
     Mistake(words: "the database or the blob directory failed: \(error)")
   }
@@ -395,6 +405,7 @@ func runPasses(
   var nextDaily = now()
   var isCaughtUp = false
   var declared: [DeclaredBinary]?
+  var settings: [ProjectServiceSettings]?
   while !Task.isCancelled {
     if now() >= nextDaily {
       // a pass the database or the disk stopped is run again within the hour, not a day on
@@ -403,6 +414,7 @@ func runPasses(
     }
     await watched(.verify, { await verify(service) })
     declared = await journalDeclarations(service, since: declared)
+    settings = await journalSettings(service, since: settings)
     wake.yield()
     if notifier?.send("WATCHDOG=1") == false {
       journal(NotifyFailed(state: "WATCHDOG=1"))
@@ -441,6 +453,39 @@ func journalDeclarations(_ service: Service, since known: [DeclaredBinary]?) asy
         msg: "binary: undeclared", project: binary.project, binary: binary.name, reason: nil))
   }
   return now
+}
+
+/// Journals each service whose settings changed since `known`, those of the tick before (nil at start), with the old
+/// and the new, and answers those standing now: `service set` is another process, whose output no journal keeps.
+func journalSettings(_ service: Service, since known: [ProjectServiceSettings]?) async
+  -> [ProjectServiceSettings]?
+{
+  let now: [ProjectServiceSettings]
+  do {
+    now = try await service.serviceSettings()
+  } catch {
+    return known
+  }
+  guard let known else { return now }
+  for set in now {
+    // a service made since the tick before was made with the initial settings, and may be set already
+    let before =
+      known.first { $0.project == set.project && $0.service == set.service }?.settings ?? .initial
+    guard before != set.settings else { continue }
+    journal(
+      SettingsSet(project: set.project, service: set.service, old: before, new: set.settings))
+  }
+  return now
+}
+
+/// `service set` changed a service's settings.
+struct SettingsSet: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "service: set"
+  var project: String
+  var service: String
+  var old: ServiceSettings
+  var new: ServiceSettings
 }
 
 /// A project's binary was declared symbol-less, or the declaration taken back.
@@ -542,7 +587,7 @@ struct ProjectCommand: AsyncParsableCommand {
             "\(url)/api/v1/symbols?project=\(project.slug)"
           git log --format=%H -n 1000 | curl --fail-with-body \\
             -H "Authorization: Bearer $VIGIL_TOKEN" --data-binary @- \\
-            "\(url)/api/v1/releases?project=\(project.slug)&version=<version>&build=<build>"
+            "\(url)/api/v1/releases?project=\(project.slug)&service=<ios|android>&version=<version>&build=<build>"
         """)
     }
   }
@@ -573,17 +618,26 @@ struct KeyCommand: AsyncParsableCommand {
     @Argument(help: "The project's name.")
     var project: String
 
+    @Option(
+      help: """
+        app for the apps' SDKs, which every app binary holds; server for the servers' SDK, which only their \
+        environments hold.
+        """)
+    var kind: IngestKeyKind = .app
+
     func run() async throws {
       let key = try await admin { service throws(AdminRefusal) in
-        try await service.createKey(slug: project, now: now())
+        try await service.createKey(slug: project, kind: kind, now: now())
       }
-      print("ingest key \(key) for \(project)")
+      print("\(kind.rawValue) ingest key \(key) for \(project)")
     }
   }
 
   struct List: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-      abstract: "List a project's ingest keys, oldest first, and how an app sends with the newest.")
+      abstract:
+        "List a project's ingest keys, oldest first, and how an app sends with the newest of each kind."
+    )
 
     @Argument(help: "The project's name.")
     var project: String
@@ -593,12 +647,15 @@ struct KeyCommand: AsyncParsableCommand {
         try await service.keys(slug: project)
       }
       for key in keys {
-        print("\(key.key)  created \(iso8601(key.createdAt))")
+        print("\(key.key)  \(key.kind.rawValue)  created \(iso8601(key.createdAt))")
       }
-      if let newest = keys.last {
-        print("\nAn app sends with the newest: Vigil.start(url, key: \"\(newest.key)\")")
+      if let newest = keys.last(where: { $0.kind == .app }) {
+        print("\nAn app sends with the newest app key: Vigil.start(url, key: \"\(newest.key)\")")
       } else {
-        print("\(project) has no key: vigil key create \(project) adds one")
+        print("\(project) has no app key: vigil key create \(project) adds one")
+      }
+      if let newest = keys.last(where: { $0.kind == .server }) {
+        print("A server's SDK sends with the newest server key: \(newest.key)")
       }
     }
   }
@@ -699,6 +756,102 @@ struct BinaryCommand: AsyncParsableCommand {
 }
 
 extension TokenScope: ExpressibleByArgument {}
+extension ServiceKind: ExpressibleByArgument {}
+extension Severity: ExpressibleByArgument {}
+
+extension SamplingRate: ExpressibleByArgument {
+  init?(argument: String) {
+    guard let value = Double(argument) else { return nil }
+    self.init(rawValue: value)
+  }
+}
+
+extension OperationBudget: ExpressibleByArgument {
+  /// `<operation>=<ms>`, split at the last `=`, as an operation's name is the app's own words.
+  init?(argument: String) {
+    guard let equals = argument.lastIndex(of: "="),
+      let milliseconds = Int64(argument[argument.index(after: equals)...]), milliseconds > 0
+    else { return nil }
+    let operation = String(argument[..<equals])
+    guard !operation.isEmpty else { return nil }
+    self.init(operation: operation, milliseconds: milliseconds)
+  }
+}
+
+struct ServiceCommand: AsyncParsableCommand {
+  static let configuration = CommandConfiguration(
+    commandName: "service",
+    abstract: "List a project's services, or set what one is sampled and judged by.",
+    discussion: """
+      A service is one of the project's programs: an app's, named by its platform (ios, android), or a \
+      server's. Its first record or registration makes it, sampled at 1, every install or trace.
+      """,
+    subcommands: [List.self, SetSettings.self])
+
+  struct List: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+      abstract: "List the project's services with their settings, by name.")
+
+    @Argument(help: "The project's name.")
+    var project: String
+
+    func run() async throws {
+      let services = try await admin { service throws(AdminRefusal) in
+        try await service.services(slug: project)
+      }
+      if services.isEmpty {
+        print("\(project) has no service yet: its first record or registration makes one")
+      }
+      for service in services {
+        print("\(service.name)  \(service.kind.rawValue)  \(settingsWords(service.settings))")
+      }
+    }
+  }
+
+  struct SetSettings: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+      commandName: "set",
+      abstract: "Set a service's sampling rate, log threshold or operations' time budgets.",
+      discussion: "What each later record of the service is sampled and judged by.")
+
+    @Argument(help: "The project's name.")
+    var project: String
+
+    @Argument(help: "The service's name, as vigil service list names it.")
+    var service: String
+
+    @Option(help: "The share of installs or traces that send what is no problem, in (0, 1].")
+    var rate: SamplingRate?
+
+    @Option(help: "The severity a line is a logged error at: info, warn, error or fatal.")
+    var threshold: Severity?
+
+    @Option(
+      help: "An operation's time budget, <operation>=<ms>: one that runs longer is a problem.")
+    var budget: [OperationBudget] = []
+
+    func run() async throws {
+      let change = SettingsChange(rate: rate, threshold: threshold, budgets: budget)
+      let settings = try await admin { admin throws(AdminRefusal) in
+        try await admin.setService(service, of: project, changing: change, now: now())
+      }
+      print("\(project) \(service): \(settingsWords(settings))")
+    }
+  }
+}
+
+/// A service's settings as `service list` and `service set` print them.
+func settingsWords(_ settings: ServiceSettings) -> String {
+  var words = "rate \(settings.rate.rawValue)"
+  if let previous = settings.previousRate {
+    words += " (\(previous.rate.rawValue) before \(iso8601(previous.changedAt)))"
+  }
+  words += "  threshold \(settings.threshold.rawValue)"
+  for budget in settings.budgets {
+    words += "  budget \(budget.operation)=\(budget.milliseconds)ms"
+  }
+  return words
+}
 
 struct TokenCommand: AsyncParsableCommand {
   static let configuration = CommandConfiguration(

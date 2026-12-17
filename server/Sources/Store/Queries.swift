@@ -3,7 +3,7 @@ import OneSQLite
 
 /// A lines row: one batch's lines of one install, their body under `blobKey`.
 public struct StoredLines: Equatable, Sendable {
-  public var installID: String
+  public var instance: String
   public var version: String
   public var build: String
   public var from: Timestamp
@@ -14,7 +14,7 @@ public struct StoredLines: Equatable, Sendable {
 extension StoredLines {
   init(row: SQLiteRow) throws {
     self.init(
-      installID: try row["install_id"], version: try row["version"], build: try row["build"],
+      instance: try row["instance"], version: try row["version"], build: try row["build"],
       from: try row.raw("from"), to: try row.raw("to"), blobKey: try row["blob_key"])
   }
 }
@@ -38,12 +38,12 @@ extension ReadTx {
   {
     try db.rows(
       """
-      SELECT lines.install_id, releases.version, releases.build, lines."from", lines."to",
+      SELECT lines.instance, releases.version, releases.build, lines."from", lines."to",
       lines.blob_key FROM lines JOIN releases ON releases.id = lines.release_id
-      WHERE lines.project_id = \(project.rawValue) AND lines."to" >= \(from.rawValue)
+      WHERE lines.service_id IN (\(sql: servicesOf(project))) AND lines."to" >= \(from.rawValue)
       AND lines."from" <= \(to.rawValue)
-      AND (\(install) IS NULL OR lines.install_id = \(install))
-      ORDER BY lines."from", lines.install_id, lines.blob_key
+      AND (\(install) IS NULL OR lines.instance = \(install))
+      ORDER BY lines."from", lines.instance, lines.blob_key
       """
     ).map(StoredLines.init(row:))
   }

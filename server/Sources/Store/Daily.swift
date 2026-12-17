@@ -33,9 +33,8 @@ extension ReadTx {
       EXISTS (SELECT 1 FROM error_minutes JOIN deploys ON deploys.release_id = error_minutes.release_id
       WHERE error_minutes.group_id = groups.id AND deploys.previous_id IS NOT NULL
       AND json_extract(deploys.verification, '$.watching') IS NOT NULL) AS judged
-      FROM groups WHERE groups.project_id = \(project.rawValue) AND NOT EXISTS (SELECT 1 FROM findings
-      WHERE findings.project_id = groups.project_id
-      AND json_extract(findings.subject, '$.group.id') = groups.id)
+      FROM groups WHERE groups.service_id IN (\(sql: servicesOf(project))) AND NOT EXISTS (SELECT 1 FROM findings
+      WHERE json_extract(findings.subject, '$.group.id') = groups.id)
       AND EXISTS (SELECT 1 FROM error_minutes WHERE group_id = groups.id
       AND minute BETWEEN \(fromMinute) AND \(toMinute))
       ORDER BY groups.id

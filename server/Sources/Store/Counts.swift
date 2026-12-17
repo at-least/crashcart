@@ -35,18 +35,18 @@ public struct CountedError: Sendable {
 extension WriteTx {
   /// The group of the fingerprint, adding it with `release` as the release of its first production report.
   public func group(
-    project: ProjectID, fingerprint: String, title: String, outcome: Outcome, release: ReleaseID
+    service: ServiceID, fingerprint: String, title: String, outcome: Outcome, release: ReleaseID
   ) throws -> GroupID {
     try db.execute(
       """
-      INSERT INTO groups (project_id, fingerprint, title, outcome, first_release_id)
-      VALUES (\(project.rawValue), \(fingerprint), \(title), \(outcome.rawValue), \(release.rawValue))
+      INSERT INTO groups (service_id, fingerprint, title, outcome, first_release_id)
+      VALUES (\(service.rawValue), \(fingerprint), \(title), \(outcome.rawValue), \(release.rawValue))
       ON CONFLICT DO NOTHING
       """)
     guard
       let id: GroupID = try db.row(
         """
-        SELECT id FROM groups WHERE project_id = \(project.rawValue) AND fingerprint = \(fingerprint)
+        SELECT id FROM groups WHERE service_id = \(service.rawValue) AND fingerprint = \(fingerprint)
         """)?.raw("id")
     else { preconditionFailure("the group was inserted or held in this transaction") }
     return id
@@ -72,7 +72,7 @@ extension WriteTx {
     let hour = report.receivedAt.hour
     try db.execute(
       """
-      INSERT INTO group_installs (group_id, hour, install_id) SELECT \(group.rawValue), \(hour), \(report.installID)
+      INSERT INTO group_installs (group_id, hour, instance) SELECT \(group.rawValue), \(hour), \(report.instance)
       WHERE (SELECT COUNT(*) FROM group_installs WHERE group_id = \(group.rawValue)
       AND hour = \(hour)) < \(installsPerHour)
       ON CONFLICT DO NOTHING
@@ -115,8 +115,8 @@ extension WriteTx {
   public func countCrashedSession(_ report: WaitingReport) throws {
     try db.execute(
       """
-      INSERT INTO session_minutes (project_id, release_id, minute, sessions, crashed)
-      VALUES (\(report.projectID.rawValue), \(report.releaseID.rawValue), \(report.receivedAt.minute), 0, 1)
+      INSERT INTO session_minutes (service_id, release_id, minute, sessions, crashed)
+      VALUES (\(report.serviceID.rawValue), \(report.releaseID.rawValue), \(report.receivedAt.minute), 0, 1)
       ON CONFLICT DO UPDATE SET crashed = crashed + 1
       """)
   }
@@ -197,7 +197,7 @@ extension ReadTx {
       """
       SELECT missing, SUM(count) AS errors FROM unsymbolicated_minutes
       JOIN releases ON releases.id = unsymbolicated_minutes.release_id
-      WHERE releases.project_id = \(project.rawValue)
+      WHERE releases.service_id IN (\(sql: servicesOf(project)))
       AND minute BETWEEN \(minutes.lowerBound) AND \(minutes.upperBound) GROUP BY missing ORDER BY missing
       """)
     // lookup: stored sorted below

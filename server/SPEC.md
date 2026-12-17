@@ -91,7 +91,7 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | Name | Meaning |
 |---|---|
 | project | one codebase; it has ingest keys, and its apps and servers are its services |
-| service | one of a project's programs: an app's, named by its platform (`ios`, `android`), or a server's, by the name its server SDK is configured with; its kind is `app` or `server` |
+| service | one of a project's programs: an app's, named by its platform (`ios`, `android`), or a server's, by the name its server SDK is configured with, never `ios` or `android`; its kind is `app` or `server`, told by its name |
 | release | (service, version, build): what an app's SDK reads from the build and its release step registers; a server's version, the commit its SDK is configured with, with no build |
 | registration | CI's or a deploy step's record of a release's commits; never a deploy |
 | instance | one running copy of a service: an app's **install** (one copy on one device, a random UUID the SDK keeps; never an account) or a server's process (a random UUID its SDK makes at the process's start) |
@@ -168,9 +168,11 @@ window's rows, never the table's.
 
 - `projects(id, slug UNIQUE)`, `ingest_keys(key, project_id, kind, created_at)` (`kind` `app` or `server`; `key list` names the newest of each),
   `api_tokens(name, hash, scope, created_at)`
-- `services(id, project_id, name, kind, settings JSON, UNIQUE(project_id, name))`: made by the first record that
-  names it; `settings` is what `service set` wrote (6.3): the sampling rate, the log threshold, each operation's time
-  budget, and what an app's SDK is answered with.
+- `services(id, project_id, name, kind, settings JSON, UNIQUE(project_id, name))`: made by the first record or
+  registration that names it, sampled at 1; `settings` is what `service set` wrote (6.3): the sampling rate, the log
+  threshold, each operation's time budget, and what an app's SDK is answered with; beside the rate, the one before
+  its last change with when it changed, which ingest still takes for two days (`rateHeldFor`: an install asks for
+  its settings once a day, and a batch sealed before may wait a day on its device).
 - `releases(id, service_id, version, build NULL, registered_at NULL, commits JSON NULL, debug_ids JSON, app_binaries JSON NULL)`,
   `UNIQUE(service_id, version, build)`; a server's release has no build. `debug_ids` holds every debug id of the
   app's own the release named, with its kind and, when a report's frame said it, its binary's file name (`binaryName`,
@@ -434,7 +436,8 @@ such a file.
   of the same service, which must be among them. An app's
   release step sends it last, so a release whose symbol files were refused is not registered; a server's deploy step
   sends it before the new release starts, so the deploy its first record makes has its range. It never makes a
-  deploy, and CI never waits for a verdict.
+  deploy, and CI never waits for a verdict. `service=` is `ios` or `android` until stage 25 takes a server's
+  registration: any other name is refused, as a typo would register nothing the apps send.
 - `project create` prints the curl calls, the apps' SDKs' start call and the server SDK's configuration.
 
 ### 5.3 The agents
@@ -941,9 +944,10 @@ installs.
 
 - `open` → `fixed` → `verified`, plus `dismissed`; `reopen` undoes a dismissal that was wrong. No state is a dead end.
   An agent saying "fixed" moves a finding to `fixed`, no further.
-- A fix is verified by a deploy whose build holds the commit, followed by a verification with no recurrence; a
-  recurrence in that window reopens it. A fixed finding is judged at each decided verification of a deploy whose
-  release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
+- A fix is verified by a deploy of its subject's service whose build holds the commit, followed by a verification with
+  no recurrence; a recurrence in that window reopens it. A project's services register the same commits, and one
+  service's sessions say nothing of another's errors. A fixed finding is judged at each decided verification of a
+  deploy of its subject's service whose release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
   one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after:
   - A crash or hang group's event at all is a recurrence, and `MinSessions` sessions without one verify it.
   - A rate-like subject (a logged error's group, `error_rate`, `crash_rate`, `failure_rate`) is verified when its rate
@@ -1530,7 +1534,9 @@ What the server or an SDK needs is taken in this order:
     `anInstallWithNoSettingsYetSendsItsProblemsAlone`, `theSettingsReachAnInstallInEveryAnswer`,
     `aSessionCountsByItsInstallsRate`, `aContextLineCountsNothing`, `anOperationsLinesAreInItsTrace`,
     `anOperationNotEndedIsAFailureAtTheNextStart`, `aBatchWhoseRateIsNoFractionIsRefused`,
-    `theTwoSDKsSampleTheSameInstalls`; the two end-to-end tests of section 8, each also sending an operation.
+    `theTwoSDKsSampleTheSameInstalls`, `aServiceIsMadeByItsFirstRecordAndSetByTheAdminAlone`,
+    `anAppsBatchWithAServerKeyIsRefused`, `aServicesDeploysAreItsOwn`, `aServicesWindowsAndFixesAreItsOwn`,
+    `aServicesKindIsToldByItsName`; the two end-to-end tests of section 8, each also sending an operation.
 24. **Operations judged.** `operation_minutes` and `durationBuckets`, `fell`, the rules `failure_rate`, `duration` and
     `volume`, the operation subject, `untracked` operations, and a rate-like subject's fix verified under a fifth of its
     opened rate. Depends on 23. Tests: `aRisenFailureRateOpensFailureRate`, `aSlowerP95OpensDuration`,

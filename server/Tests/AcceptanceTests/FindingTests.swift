@@ -84,11 +84,12 @@ actor Credentials {
   }
 }
 
-func registerRelease(_ server: Server, ci: String, _ version: String, _ commits: [String])
-  async throws
-{
+/// Registers the release `version` (build the same) of the service, the fixtures' batches' `android` unless named.
+func registerRelease(
+  _ server: Server, ci: String, _ version: String, _ commits: [String], service: String = "android"
+) async throws {
   let response = try await server.send(
-    .post, "/api/v1/releases?project=shop&version=\(version)&build=\(version)",
+    .post, "/api/v1/releases?project=shop&service=\(service)&version=\(version)&build=\(version)",
     headers: [(name: "Authorization", value: "Bearer \(ci)")],
     body: Data(commits.joined(separator: "\n").utf8))
   guard response.status == 200 else {

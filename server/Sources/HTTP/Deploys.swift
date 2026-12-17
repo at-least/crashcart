@@ -17,12 +17,22 @@ extension Routes {
       else {
         throw .parameter(
           .required, name,
-          "\(name) is required: POST /api/v1/releases?project=<slug>&version=<version>&build=<build> "
+          "\(name) is required: POST "
+            + "/api/v1/releases?project=<slug>&service=<service>&version=<version>&build=<build> "
             + "with the release's commits, newest first, one a line")
       }
       return value
     }
     let slug = try required("project")
+    let serviceName = try required("service")
+    // a server's release is registered with its SDK, which is not built yet: any other name is a mistake
+    guard AppPlatform(rawValue: serviceName) != nil else {
+      throw APIError.parameter(
+        .invalid, "service",
+        "service is \(serviceName), and an app's release is registered as "
+          + AppPlatform.allCases.map(\.rawValue).joined(separator: " or ")
+          + ", the platform its SDK sends as")
+    }
     let version = try required("version")
     let build = try required("build")
     let body: String
@@ -38,13 +48,15 @@ extension Routes {
     let commits: [CommitSHA]
     do {
       commits = try await service.register(
-        slug: slug, version: version, build: build, commits: body,
+        slug: slug, service: serviceName, version: version, build: build, commits: body,
         now: clock())
     } catch {
       throw words(error)
     }
     journal(
-      Registered(project: slug, version: version, build: build, commits: commits.count))
+      Registered(
+        project: slug, service: serviceName, version: version, build: build, commits: commits.count)
+    )
     return jsonResponse(.ok, encoded(RegistrationAnswer(commits: commits.count)))
   }
 
@@ -90,6 +102,7 @@ struct Registered: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "releases: registered"
   var project: String
+  var service: String
   var version: String
   var build: String
   var commits: Int
@@ -161,6 +174,8 @@ struct DeployJSON: Encodable {
   }
 
   var id: Int64
+  /// A server's service is named by its SDK's configuration, client text as a version is.
+  var service: String
   var version: String
   var build: String
   var atMs: Int64
@@ -170,6 +185,7 @@ struct DeployJSON: Encodable {
 
   enum CodingKeys: String, CodingKey {
     case id, range, verification, findings
+    case service = "untrusted_service"
     case version = "untrusted_version"
     case build = "untrusted_build"
     case atMs = "at_ms"
@@ -177,6 +193,7 @@ struct DeployJSON: Encodable {
 
   init(_ row: DeployRow) {
     id = row.id.rawValue
+    service = row.service
     version = row.version
     build = row.build
     atMs = row.at.rawValue / 1_000

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # An Android app's release step with bash and curl alone: the build's R8 mapping and each native library, then the
 # release with the commits, its version and build read from the built APK (versionName and versionCode), as the SDK
-# reads them. aapt2 is the Android SDK's newest build-tools'.
+# reads them, under the service every Android app's SDK sends as, android. aapt2 is the Android SDK's newest build-tools'.
 #   VIGIL_URL=… VIGIL_TOKEN=<ci token> release.sh <app.apk> <mapping.txt> <native libs dir> <project>
 set -euo pipefail
 usage="usage: release.sh <app.apk> <mapping.txt> <native libs dir> <project>"
@@ -22,4 +22,4 @@ find "$libs" -name '*.so' -print0 | while IFS= read -r -d '' lib; do
 done
 git rev-list --max-count=1000 HEAD |
   curl --fail-with-body -sS -H "$auth" --data-binary @- \
-    "$url/api/v1/releases?project=$project&version=$version&build=$build"
+    "$url/api/v1/releases?project=$project&service=android&version=$version&build=$build"

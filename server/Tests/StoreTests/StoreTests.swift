@@ -52,23 +52,27 @@ let textColumns: [String: String] = [
   "api_tokens.scope": "TokenScope's raw value",
   "batches.batch_id": "the SDK's id of the batch",
   "finding_log.author": "the token name of who wrote the entry",
-  "group_installs.install_id": "the SDK's install id",
+  "group_installs.instance": "the SDK's install id",
   "group_shares.dimension": "a share's dimension, a raw value",
   "group_shares.value": "what the client sent for that dimension (an OS version, a device model)",
   "groups.fingerprint": "a hash of the client's frames",
   "groups.outcome": "Outcome's raw value",
   "groups.title": "the client's exception and frame, as it wrote them",
   "ingest_keys.key": "a key the server made, which apps send",
+  "ingest_keys.kind": "IngestKeyKind's raw value",
   "kept_installs.install_id": "the SDK's install id",
   "lines.blob_key": "a body's key",
-  "lines.install_id": "the SDK's install id",
+  "lines.instance": "the SDK's install id",
   "projects.slug": "the name a person gave the project",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
   "reports.blob_key": "a body's key",
   "reports.dedupe_key": "a report's identity",
-  "reports.install_id": "the SDK's install id",
+  "reports.instance": "the SDK's install id",
   "reports.kind": "ReportKind's raw value",
+  "services.kind": "ServiceKind's raw value",
+  "services.name":
+    "a service's name: an app's platform, or the name a server's SDK is configured with",
   "symbol_files.blob_key": "a body's key",
   "symbol_files.debug_id": "the id read from the file",
   "symbol_files.kind": "SymbolFileKind's raw value",
@@ -88,6 +92,8 @@ let textColumns: [String: String] = [
 }
 
 let project = ProjectID(rawValue: 1)
+/// The project's first service, which each test that stores a release makes after the project.
+let service = ServiceID(rawValue: 1)
 let now = Timestamp(rawValue: 1_796_939_940_123_456)
 let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8", appBinaries: [])
 
@@ -109,9 +115,10 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let elf = DebugID(kind: .elf, id: "0a1b")
   let ids = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
     return [
-      try tx.release(project: project, version: "1.4.0", build: "212", debugIDs: [r8]),
-      try tx.release(project: project, version: "1.4.0", build: "212", debugIDs: [elf, r8]),
+      try tx.release(service: service, version: "1.4.0", build: "212", debugIDs: [r8]),
+      try tx.release(service: service, version: "1.4.0", build: "212", debugIDs: [elf, r8]),
     ]
   }
   #expect(ids == [ReleaseID(rawValue: 1), ReleaseID(rawValue: 1)])
@@ -163,24 +170,26 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let (store, _) = try await makeStore()
   let counts = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     return try [1, 2, 1, 3, 4].map { try tx.addInstall($0, to: release) }
   }
   // the fourth is not kept: three deploy the release, and a fourth row would only grow with users
   #expect(counts == [1, 2, nil, 3, nil])
 }
 
-@Test func aDeployFollowsTheProjectsLatestAndStoresItsJSON() async throws {
+@Test func aDeployFollowsItsServicesLatestAndStoresItsJSON() async throws {
   let (store, _) = try await makeStore()
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let first = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    let second = try tx.release(project: project, version: "2", build: "2", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let first = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let second = try tx.release(service: service, version: "2", build: "2", debugIDs: [])
     _ = try tx.insertDeploy(
-      of: first, project: project, at: now, range: .unknown(reason: .baseline),
+      of: first, at: now, range: .unknown(reason: .baseline),
       verification: .watching(nextLookAt: now))
     _ = try tx.insertDeploy(
-      of: second, project: project, at: now, range: .known(commits: [CommitSHA(rawValue: "4c17")]),
+      of: second, at: now, range: .known(commits: [CommitSHA(rawValue: "4c17")]),
       verification: .watching(nextLookAt: now))
   }
   let rows = try await store.storedValues(
@@ -205,9 +214,10 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let (store, _) = try await makeStore()
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    try tx.countSession(project: project, release: release, at: now)
-    try tx.countSession(project: project, release: release, at: now)
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    try tx.countSession(service: service, release: release, at: now)
+    try tx.countSession(service: service, release: release, at: now)
   }
   let rows = try await store.storedValues(
     ["minute", "sessions", "crashed"], "SELECT minute, sessions, crashed FROM session_minutes")
@@ -218,10 +228,11 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let (store, _) = try await makeStore()
   let stored = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     return try ["k1", "k1", "k2"].map {
       try tx.insertReport(
-        project: project, release: release, install: "i1", at: now, kind: .androidExit,
+        service: service, release: release, instance: "i1", at: now, kind: .androidExit,
         dedupeKey: $0, loggedAt: nil, blobKey: "reports/\($0)", launch: launch)
     }
   }
@@ -250,9 +261,10 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let (store, _) = try await makeStore()
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    try tx.insertIngestKey("k", project: project, at: now)
+    _ = try tx.ensureService(project: project, name: "ios")
+    try tx.insertIngestKey("k", project: project, kind: .app, at: now)
     _ = try tx.insertBatch(project: project, batchID: "b", at: now)
-    _ = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     try tx.deleteProject(project)
   }
   let left = try await store.storedValues(
@@ -269,10 +281,11 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   #expect(try "'\(storedJSON(Symbolication.waiting))'" == waitingLiteral.text)
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     for key in ["k1", "k2"] {
       _ = try tx.insertReport(
-        project: project, release: release, install: "i1", at: now, kind: .androidExit,
+        service: service, release: release, instance: "i1", at: now, kind: .androidExit,
         dedupeKey: key, loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
   }
@@ -308,16 +321,18 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let (store, _) = try await makeStore()
   let counted = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     let group = try tx.group(
-      project: project, fingerprint: "f", title: "t", outcome: .crash, release: release)
+      service: service, fingerprint: "f", title: "t", outcome: .crash, release: release)
     #expect(
       try tx.group(
-        project: project, fingerprint: "f", title: "t", outcome: .crash, release: release) == group)
+        service: service, fingerprint: "f", title: "t", outcome: .crash, release: release) == group)
     return try (0...installsPerHour).map { index in
       let report = WaitingReport(
-        id: ReportID(rawValue: Int64(index + 1)), projectID: project, releaseID: release,
-        installID: "i\(index)", receivedAt: now, kind: .androidExit, blobKey: "r\(index)",
+        id: ReportID(rawValue: Int64(index + 1)), projectID: project, serviceID: service,
+        releaseID: release,
+        instance: "i\(index)", receivedAt: now, kind: .androidExit, blobKey: "r\(index)",
         launch: launch, attempts: 0)
       return try tx.countError(report, in: group).inRelease
     }
@@ -344,10 +359,12 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let minute: Int64 = 60_000_000
   let counted = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     func report(_ id: Int64, minutesLater: Int64) -> WaitingReport {
       WaitingReport(
-        id: ReportID(rawValue: id), projectID: project, releaseID: release, installID: "i1",
+        id: ReportID(rawValue: id), projectID: project, serviceID: service, releaseID: release,
+        instance: "i1",
         receivedAt: now.adding(minutesLater * minute), kind: .androidExit, blobKey: "r\(id)",
         launch: launch, attempts: 0)
     }
@@ -388,11 +405,12 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
   let read = Symbolication.done(Resolved(outcome: .crash, unreadTrace: nil, exceptions: []))
   let kept = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    let other = try tx.release(project: project, version: "2", build: "2", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let other = try tx.release(service: service, version: "2", build: "2", debugIDs: [])
     for (key, of) in [("k1", release), ("k2", release), ("k3", release), ("k4", other)] {
       _ = try tx.insertReport(
-        project: project, release: of, install: "i1", at: now, kind: .androidExit, dedupeKey: key,
+        service: service, release: of, instance: "i1", at: now, kind: .androidExit, dedupeKey: key,
         loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
     // k1 and k4 are read and keep their bodies; k2 is a kill, read and its body gone; k3 still waits
@@ -411,10 +429,11 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     file: .symbolFile(DebugID(kind: .elf, id: "ab")), earlierAttempts: 2, now: now)
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     for key in ["k1", "k2"] {
       _ = try tx.insertReport(
-        project: project, release: release, install: "i1", at: now, kind: .androidExit,
+        service: service, release: release, instance: "i1", at: now, kind: .androidExit,
         dedupeKey: key, loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
     }
     try tx.setSymbolication(.failed(failed), of: ReportID(rawValue: 1))
@@ -583,17 +602,18 @@ final class QueryEnd: Sendable {
         try tx.move(finding, to: state, by: "vigil", at: now)
       }
       return try tx.read.groupWindowCounts(
-        project: project, deploy: DeployID(rawValue: 2), release: ReleaseID(rawValue: 2),
+        deploy: DeployID(rawValue: 2), release: ReleaseID(rawValue: 2),
         before: 0...10, after: 11...20
       ).first?.wasVerified ?? false
     }
   }
   try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let first = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
-    let second = try tx.release(project: project, version: "2", build: "2", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let first = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let second = try tx.release(service: service, version: "2", build: "2", debugIDs: [])
     let group = try tx.group(
-      project: project, fingerprint: "f", title: "t", outcome: .crash, release: first)
+      service: service, fingerprint: "f", title: "t", outcome: .crash, release: first)
     try tx.db.execute(
       """
       INSERT INTO error_minutes (group_id, release_id, minute, count)
@@ -614,11 +634,15 @@ final class QueryEnd: Sendable {
   let commit = try #require(CommitSHA(sha: String(repeating: "c9", count: 20)))
   let read = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let group = try tx.group(
+      service: service, fingerprint: "f", title: "t", outcome: .crash, release: release)
     let ids = try (0..<3).map { _ in
       try tx.openUntracked(
         project: project,
         Untracked(
-          group: GroupID(rawValue: 1), events: 10,
+          group: group, events: 10,
           installs: GroupInstalls(installs: 3, isAtLeast: false), from: now, to: now),
         by: "vigil", at: now)
     }
@@ -635,21 +659,83 @@ final class QueryEnd: Sendable {
   #expect(read.fixed.allSatisfy { $0.deploys.isEmpty })
 }
 
+/// A project's apps are one codebase and register the same commits, so a deploy reads its own service's sessions and
+/// fixes, never another service's.
+@Test func aServicesWindowsAndFixesAreItsOwn() async throws {
+  let (store, _) = try await makeStore()
+  let agent = TokenName(rawValue: "a")
+  let commit = try #require(CommitSHA(sha: String(repeating: "c9", count: 20)))
+  let evidence = Evidence(
+    lookedAt: now, before: Exposure(sessions: 0, crashed: 0),
+    after: Exposure(sessions: 0, crashed: 0),
+    sessionsToDecide: 100, regressions: [], unsymbolicated: .none)
+  let read = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    let ios = try tx.ensureService(project: project, name: "ios")
+    let android = try tx.ensureService(project: project, name: "android")
+    #expect(try tx.ensureService(project: project, name: "ios") == ios)
+    var fixed: [ServiceID: [FindingID]] = [:]
+    for service in [ios, android] {
+      let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+      try tx.countSession(service: service, release: release, at: now)
+      let group = try tx.group(
+        service: service, fingerprint: "f", title: "t", outcome: .crash, release: release)
+      let report = WaitingReport(
+        id: ReportID(rawValue: service.rawValue), projectID: project, serviceID: service,
+        releaseID: release, instance: "i", receivedAt: now, kind: .androidExit,
+        blobKey: "r\(service.rawValue)", launch: launch, attempts: 0)
+      _ = try tx.countError(report, in: group)
+      let byGroup = try tx.openUntracked(
+        project: project,
+        Untracked(
+          group: group, events: 1, installs: GroupInstalls(installs: 1, isAtLeast: false),
+          from: now,
+          to: now),
+        by: "vigil", at: now)
+      let byRate = try tx.openFinding(
+        project: project,
+        evidence: .regression(
+          Regression(subject: .crashRate(service: service), before: 0, after: 1, expected: 0),
+          deploy: DeployID(rawValue: 1), sessions: 4),
+        verdict: evidence, by: "vigil", at: now)
+      for finding in [byGroup, byRate] {
+        try tx.move(
+          finding, to: .fixed(commit: commit, declaredAt: now, by: agent), by: "a", at: now)
+      }
+      fixed[service] = [byGroup, byRate]
+    }
+    let minute = now.rawValue / 60_000_000
+    let window = minute...minute
+    return (
+      fixed: try [ios, android].map { try tx.read.fixedFindings(service: $0).map(\.id) },
+      expected: [fixed[ios] ?? [], fixed[android] ?? []],
+      // another release of the same service would count before the deploy; the other service's does not
+      before: try tx.read.exposures(
+        service: ios, release: ReleaseID(rawValue: 99), before: window, after: window
+      ).before.sessions
+    )
+  }
+  #expect(read.fixed == read.expected)
+  #expect(read.before == 1)
+}
+
 /// A crash rate's brief lists the release's crash and hang groups: a logged error ends no session, and an app that
 /// logs many would push the crashes out of the list.
 @Test func aCrashRateBriefListsCrashesAlone() async throws {
   let (store, _) = try await makeStore()
   let listed = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let release = try tx.release(project: project, version: "1", build: "1", debugIDs: [])
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
     let outcomes: [Outcome] = [.loggedError, .crash, .hang]
     for (index, outcome) in outcomes.enumerated() {
       let group = try tx.group(
-        project: project, fingerprint: "f\(index)", title: outcome.rawValue, outcome: outcome,
+        service: service, fingerprint: "f\(index)", title: outcome.rawValue, outcome: outcome,
         release: release)
       let report = WaitingReport(
-        id: ReportID(rawValue: Int64(index + 1)), projectID: project, releaseID: release,
-        installID: "i", receivedAt: now, kind: .androidExit, blobKey: "r\(index)", launch: launch,
+        id: ReportID(rawValue: Int64(index + 1)), projectID: project, serviceID: service,
+        releaseID: release,
+        instance: "i", receivedAt: now, kind: .androidExit, blobKey: "r\(index)", launch: launch,
         attempts: 0)
       _ = try tx.countError(report, in: group)
     }

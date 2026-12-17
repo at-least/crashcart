@@ -26,7 +26,9 @@ public struct ReleaseName: Hashable, Sendable {
 /// What storing a batch writes, decided from the batch alone.
 public struct IngestPlan: Equatable, Sendable {
   public var batchID: String
-  public var installID: String
+  public var instance: String
+  /// The app's service, named by the launch's platform.
+  public var service: AppPlatform
   public var release: ReleaseName
   /// Only `production` counts toward deploys, sessions and rules.
   public var counts: Bool
@@ -81,19 +83,22 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
     throw .empty(parameter: parameter)
   }
   let release = ReleaseName(version: launch.version, build: launch.build)
-  let installID = try lowercaseUUID(launch.installID, parameter: "launch.installID")
+  let instance = try lowercaseUUID(launch.installID, parameter: "launch.installID")
   let counts = launch.environment == .production
   let debugIDs: [DebugID]
   let appBinaries: [String]
+  let service: AppPlatform
   switch launch.platform {
   case .ios(let build):
     let executable = try lowercaseUUID(
       build.executableUUID, parameter: "launch.platform.ios.executableUUID")
     debugIDs = [DebugID(kind: .machO, id: executable)]
     appBinaries = build.appBinaries
+    service = .ios
   case .android(let build):
     debugIDs = build.r8MapID.map { [DebugID(kind: .r8Mapping, id: $0)] } ?? []
     appBinaries = []
+    service = .android
   }
   var lines: [Line] = []
   var unreadable = 0
@@ -110,7 +115,7 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
     switch report {
     case .androidExit(let exit):
       let stored = try stored(exit, parameter: "reports[\(index)].androidExit")
-      reports.append(planExit(kept(stored), installID: installID, launchRelease: release))
+      reports.append(planExit(kept(stored), instance: instance, launchRelease: release))
     case .metricKitDiagnostic(let diagnostic):
       reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
     case .loggedError(let logged):
@@ -119,7 +124,7 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
       reports.append(
         PlannedReport(
           kind: .loggedError, release: release,
-          dedupeKey: "logged:\(installID):\(batch.batchID.lowercased()):\(index)",
+          dedupeKey: "logged:\(instance):\(batch.batchID.lowercased()):\(index)",
           body: encoded(kept), loggedAt: Timestamp(clampingMilliseconds: kept.atMilliseconds)))
     }
   }
@@ -134,8 +139,8 @@ public func plan(_ batch: API.SendBatch.Input) throws(IngestRefusal) -> IngestPl
     lineTimes = first...last
   }
   return IngestPlan(
-    batchID: try lowercaseUUID(batch.batchID, parameter: "batchID"), installID: installID,
-    release: release, counts: counts, startsSession: counts && batch.launchStart,
+    batchID: try lowercaseUUID(batch.batchID, parameter: "batchID"), instance: instance,
+    service: service, release: release, counts: counts, startsSession: counts && batch.launchStart,
     debugIDs: debugIDs, lines: ordered, lineTimes: lineTimes, reports: reports,
     unreadable: unreadable,
     launch: ReportLaunch(
@@ -226,7 +231,7 @@ private func encoded(_ value: some Encodable) -> Data {
   }
 }
 
-private func planExit(_ exit: AndroidExit, installID: String, launchRelease: ReleaseName)
+private func planExit(_ exit: AndroidExit, instance: String, launchRelease: ReleaseName)
   -> PlannedReport
 {
   var release = launchRelease
@@ -241,7 +246,7 @@ private func planExit(_ exit: AndroidExit, installID: String, launchRelease: Rel
   }
   return PlannedReport(
     kind: .androidExit, release: release,
-    dedupeKey: "exit:\(installID):\(exit.pid):\(exit.atMilliseconds)", body: body, loggedAt: nil)
+    dedupeKey: "exit:\(instance):\(exit.pid):\(exit.atMilliseconds)", body: body, loggedAt: nil)
 }
 
 /// The fields of a MetricKit payload ingest reads: the app version and build its first diagnostic names.

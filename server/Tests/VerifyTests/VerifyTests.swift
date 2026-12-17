@@ -11,11 +11,14 @@ func at(hours: Int64) -> Timestamp {
   Timestamp(rawValue: deployedAt.rawValue + hours * hour)
 }
 
+/// The deployed release's service.
+let service = ServiceID(rawValue: 1)
+
 func windows(
   before: (Int, Int), after: (Int, Int), groups: [GroupCount] = []
 ) -> Windows {
   Windows(
-    before: Exposure(sessions: before.0, crashed: before.1),
+    service: service, before: Exposure(sessions: before.0, crashed: before.1),
     after: Exposure(sessions: after.0, crashed: after.1), groups: groups)
 }
 
@@ -74,7 +77,8 @@ func regressions(_ look: Look) -> [Regression] {
     let look = look(
       isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
       windows: windows(before: (before, 0), after: (after, 30)))
-    #expect(regressions(look).map(\.subject) == [.crashRate], "\(before) → \(after)")
+    #expect(
+      regressions(look).map(\.subject) == [.crashRate(service: service)], "\(before) → \(after)")
   }
   let few = look(
     isBaseline: false, deployedAt: deployedAt, now: at(hours: 24 * 15),
@@ -210,7 +214,8 @@ func regressions(_ look: Look) -> [Regression] {
 
 @Test func aVerdictWaitsWhileItsWindowHasUnreadReports() {
   let unread = Windows(
-    before: Exposure(sessions: 1_000, crashed: 10), after: Exposure(sessions: 1_000, crashed: 0),
+    service: service, before: Exposure(sessions: 1_000, crashed: 10),
+    after: Exposure(sessions: 1_000, crashed: 0),
     groups: [], unread: 1)
   let early = look(isBaseline: false, deployedAt: deployedAt, now: at(hours: 2), windows: unread)
   #expect(verdict(early) == nil)

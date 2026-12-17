@@ -70,7 +70,7 @@ extension Service {
     async throws(VerbRefusal) -> FindingState
   {
     try await verb(id, tool: "fix", by: token, now: now) { finding, tx in
-      if let deploy = try tx.read.deployOf(commit: commit, project: finding.projectID) {
+      if let deploy = try tx.read.deployOf(commit: commit, service: finding.serviceID) {
         throw VerbRefusal.refused(.commitAlreadyDeployed(commit, by: deploy))
       }
       return try move(finding, .fix(commit: commit, by: token), by: token, now: now, tx: tx)
@@ -150,7 +150,7 @@ func setupGaps(of project: ProjectID, _ tx: ReadTx) throws -> [Gap] {
   gaps(
     try tx.productionReleases(project: project).map {
       ReleaseFacts(
-        version: $0.version, build: $0.build, isDeployed: $0.isDeployed,
+        service: $0.service, version: $0.version, build: $0.build, isDeployed: $0.isDeployed,
         isRegistered: $0.isRegistered, debugIDs: $0.debugIDs, uploaded: $0.uploaded)
     }, symbolless: try tx.symbollessBinaries(project: project).map(\.name))
 }

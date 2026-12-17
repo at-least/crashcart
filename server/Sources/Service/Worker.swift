@@ -139,16 +139,16 @@ extension Service {
     case .unsymbolicated(let missing):
       keeps = keepsBody(
         reportsInRelease: try tx.countUnsymbolicated(report, missing: missing),
-        installKept: kept.contains(report.installID),
+        installKept: kept.contains(report.instance),
         keptThisHour: try tx.read.keptUnsymbolicatedBodies(
           of: report.releaseID, inHourOf: report.receivedAt) - 1)
     case .group(let key):
       let group = try tx.group(
-        project: report.projectID, fingerprint: key.fingerprint, title: key.title,
+        service: report.serviceID, fingerprint: key.fingerprint, title: key.title,
         outcome: key.outcome, release: report.releaseID)
       let counted = try tx.countError(report, in: group)
       keeps = keepsBody(
-        reportsInRelease: counted.inRelease, installKept: kept.contains(report.installID),
+        reportsInRelease: counted.inRelease, installKept: kept.contains(report.instance),
         keptThisHour: try tx.read.keptBodies(of: group, inHourOf: report.receivedAt) - 1)
     }
     if !keeps {

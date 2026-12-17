@@ -6,6 +6,8 @@ import OneSQLite
 public struct StoredFinding: Equatable, Sendable {
   public var id: FindingID
   public var projectID: ProjectID
+  /// Its subject's service: a group's, or the crash rate's.
+  public var serviceID: ServiceID
   public var subject: FindingSubject
   public var state: FindingState
   public var evidence: FindingEvidence
@@ -16,13 +18,23 @@ extension StoredFinding {
   init(row: SQLiteRow) throws {
     self.init(
       id: try row.raw("id"), projectID: try row.raw("project_id"),
-      subject: try row.json("subject"),
+      serviceID: try row.raw("service_id"), subject: try row.json("subject"),
       state: try row.json("state"),
       evidence: try row.json("evidence"), openedAt: try row.raw("opened_at"))
   }
 }
 
-let findingColumns: SQL = "id, project_id, subject, state, evidence, opened_at"
+/// A finding's columns, its subject's service among them, for a query that reads `findings` (joined or not).
+let findingColumns: SQL = """
+  findings.id, findings.project_id, \(sql: subjectService) AS service_id, findings.subject, findings.state,
+  findings.evidence, findings.opened_at
+  """
+
+/// The service of a finding's subject: the crash rate's own, or its group's.
+let subjectService: SQL = """
+  COALESCE(json_extract(findings.subject, '$.crashRate.service'),
+  (SELECT service_id FROM groups WHERE groups.id = json_extract(findings.subject, '$.group.id')))
+  """
 
 extension ReadTx {
   public func finding(_ id: FindingID) throws -> StoredFinding? {
@@ -64,11 +76,12 @@ extension ReadTx {
       ?? false
   }
 
-  /// The project's fixed findings, by id.
-  public func fixedFindings(project: ProjectID) throws -> [StoredFinding] {
+  /// The fixed findings of the service's subjects, by id: a deploy judges its own service's fixes alone, as a
+  /// project's apps register the same commits.
+  public func fixedFindings(service: ServiceID) throws -> [StoredFinding] {
     try db.rows(
       """
-      SELECT \(sql: findingColumns) FROM findings WHERE project_id = \(project.rawValue)
+      SELECT \(sql: findingColumns) FROM findings WHERE \(sql: subjectService) = \(service.rawValue)
       AND json_extract(state, '$.fixed') IS NOT NULL ORDER BY id
       """
     ).map(StoredFinding.init(row:))
@@ -80,23 +93,24 @@ extension ReadTx {
       .map { try decoded([CommitSHA].self, $0) }
   }
 
-  /// The deploy whose release registered `commit`, if any did.
-  public func deployOf(commit: CommitSHA, project: ProjectID) throws -> DeployID? {
+  /// The service's deploy whose release registered `commit`, if any did.
+  public func deployOf(commit: CommitSHA, service: ServiceID) throws -> DeployID? {
     try db.row(
       """
       SELECT deploys.id FROM deploys JOIN releases ON releases.id = deploys.release_id,
-      json_each(releases.commits) AS registered WHERE releases.project_id = \(project.rawValue)
+      json_each(releases.commits) AS registered WHERE releases.service_id = \(service.rawValue)
       AND registered.value = \(commit.rawValue) ORDER BY deploys.id LIMIT 1
       """)?.raw("id")
   }
 
-  /// The deploys whose releases registered `commit`, by id.
-  public func deploys(holding commit: CommitSHA, project: ProjectID) throws -> [FixDeploy] {
+  /// The service's deploys whose releases registered `commit`, by id.
+  public func deploys(holding commit: CommitSHA, service: ServiceID) throws -> [FixDeploy] {
     try db.rows(
       """
       SELECT deploys.id, releases.registered_at, deploys.verification FROM deploys
       JOIN releases ON releases.id = deploys.release_id, json_each(releases.commits) AS registered
-      WHERE releases.project_id = \(project.rawValue) AND registered.value = \(commit.rawValue) ORDER BY deploys.id
+      WHERE releases.service_id = \(service.rawValue) AND registered.value = \(commit.rawValue)
+      ORDER BY deploys.id
       """
     ).map { row in
       FixDeploy(
@@ -113,8 +127,7 @@ extension ReadTx {
       all ? "" : "AND json_extract(state, '$.open') IS NOT NULL"
     return try db.rows(
       """
-      SELECT findings.id, findings.project_id, findings.subject, findings.state,
-      findings.evidence, findings.opened_at, projects.slug FROM findings
+      SELECT \(sql: findingColumns), projects.slug FROM findings
       JOIN projects ON projects.id = findings.project_id
       WHERE findings.id > \(after?.rawValue ?? 0) \(sql: started)
       ORDER BY findings.id LIMIT \(limit)
@@ -162,6 +175,8 @@ extension WriteTx {
 
 /// A production release, as its setup gaps are computed from.
 public struct ProductionRelease: Equatable, Sendable {
+  /// Its service's name.
+  public var service: String
   public var version: String
   public var build: String
   public var isDeployed: Bool
@@ -181,17 +196,19 @@ extension ReadTx {
     ).map { DebugID(kind: try $0.raw("kind"), id: try $0["debug_id"]) }
     return try db.rows(
       """
-      SELECT releases.version, releases.build, releases.debug_ids,
+      SELECT services.name AS service, releases.version, releases.build, releases.debug_ids,
       releases.registered_at IS NOT NULL AS is_registered,
       EXISTS (SELECT 1 FROM deploys WHERE deploys.release_id = releases.id) AS is_deployed
-      FROM releases WHERE releases.project_id = \(project.rawValue) AND EXISTS
+      FROM releases JOIN services ON services.id = releases.service_id
+      WHERE services.project_id = \(project.rawValue) AND EXISTS
       (SELECT 1 FROM release_installs WHERE release_installs.release_id = releases.id)
       ORDER BY releases.id
       """
     ).map { row in
       let ids: [NamedDebugID] = try row.json("debug_ids")
       return ProductionRelease(
-        version: try row["version"], build: try row["build"], isDeployed: try row["is_deployed"],
+        service: try row["service"], version: try row["version"], build: try row["build"],
+        isDeployed: try row["is_deployed"],
         isRegistered: try row["is_registered"], debugIDs: ids,
         uploaded: ids.map(\.debugID).filter(uploaded.contains))
     }

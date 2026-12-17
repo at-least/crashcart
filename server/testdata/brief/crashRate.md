@@ -50,11 +50,11 @@ None.
 
 ## Missing
 
-- No symbol file: an unstripped ELF library is missing; its debug id, release and binary:
+- No symbol file: an unstripped ELF library is missing; its debug id, service, release and binary:
 
 ```untrusted
 ebd996d6
-2.0 (212)
+android 2.0 (212)
 libcrasher.so
 ```
 

@@ -23,7 +23,8 @@ An agent configuring an app follows this; `vigil-admin project create` prints th
   `sdk/swift`, a Swift package which the root Package.swift exposes as a remote package.
 - The release step runs in the job that builds a release, from the checkout it was built from: each symbol file, then
   the release (`e2e/android/release.sh` is a whole one). `version` and `build` are what the SDK reads from the build; a
-  second spelling is a release nothing reports.
+  second spelling is a release nothing reports. Its `service` is the platform's, `ios` or `android`, as each app's
+  SDK sends under its platform's name.
 - The release step registers the release with the commits the build holds, its own first: the commit is what reported
   data cannot carry, and fixes are matched by it. A shallow checkout leaves the range unknown.
 - An error the app caught and cannot recover from is logged at `error` (or `fatal`): a request that failed for good,

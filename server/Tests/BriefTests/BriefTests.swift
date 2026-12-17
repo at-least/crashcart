@@ -48,7 +48,7 @@ func crash(_ message: String) -> Resolved {
 func sample(_ id: Int64, _ minutes: Int64) -> Sample {
   Sample(
     report: ReportID(rawValue: id), receivedAt: time(minutes), loggedAt: nil, release: release,
-    installID: "0f8e2c1a-1111-4222-8333-944455556666", resolved: crash("cart \(id) is gone"),
+    instance: "0f8e2c1a-1111-4222-8333-944455556666", resolved: crash("cart \(id) is gone"),
     lines: [
       SampleLine(
         atMilliseconds: time(minutes - 2).rawValue / 1_000, severity: "info", message: "cart opened"
@@ -99,7 +99,8 @@ func groupBrief(
     samples: [sample(41, 30), sample(57, 55)],
     gaps: [
       .noSymbolFile(
-        version: "2.0", build: "212", DebugID(kind: .elf, id: "ebd996d6"), binary: "libcrasher.so")
+        service: "android", version: "2.0", build: "212", DebugID(kind: .elf, id: "ebd996d6"),
+        binary: "libcrasher.so")
     ],
     log: [
       LoggedEntry(
@@ -119,12 +120,13 @@ let briefs: [(name: String, markdown: String)] = {
     subject: .group(id: group, rule: .errorReturned), before: 1, after: 12, expected: 0)
   let rate = Regression(
     subject: .group(id: group, rule: .errorRate), before: 20, after: 40, expected: 8.36)
-  let crashes = Regression(subject: .crashRate, before: 5, after: 30, expected: 2.39)
+  let crashes = Regression(
+    subject: .crashRate(service: ServiceID(rawValue: 1)), before: 5, after: 30, expected: 2.39)
   let week = Untracked(
     group: group, events: 14, installs: GroupInstalls(installs: 10, isAtLeast: true),
     from: time(-7 * 1_440), to: at)
   var crashRate = groupBrief(.newError, opening: .look(deploy, evidence(crashes), crashes))
-  crashRate.subject = .crashRate
+  crashRate.subject = .crashRate(service: ServiceID(rawValue: 1))
   crashRate.group = nil
   crashRate.related = []
   crashRate.ranOn = []
@@ -184,9 +186,10 @@ let briefs: [(name: String, markdown: String)] = {
         SetupBrief(
           project: "shop",
           gaps: [
-            .notRegistered(version: "2.0", build: "212"),
+            .notRegistered(service: "ios", version: "2.0", build: "212"),
             .noSymbolFile(
-              version: "2.0", build: "212", DebugID(kind: .machO, id: "3aa44474"), binary: nil),
+              service: "ios", version: "2.0", build: "212", DebugID(kind: .machO, id: "3aa44474"),
+              binary: nil),
           ],
           lacking: [
             Lacking(
@@ -281,7 +284,7 @@ let briefs: [(name: String, markdown: String)] = {
     samples: (0..<3).map { index in
       Sample(
         report: ReportID(rawValue: Int64(index)), receivedAt: at, loggedAt: nil, release: name,
-        installID: "0f8e2c1a-1111-4222-8333-944455556666",
+        instance: "0f8e2c1a-1111-4222-8333-944455556666",
         resolved: Resolved(
           outcome: .crash, unreadTrace: nil,
           exceptions: Array(
@@ -291,7 +294,8 @@ let briefs: [(name: String, markdown: String)] = {
         lines: (0..<15).map { _ in SampleLine(atMilliseconds: 0, severity: "info", message: long) })
     },
     gaps: (0..<1_000).map { _ in
-      Gap.noSymbolFile(version: long, build: long, DebugID(kind: .machO, id: long), binary: nil)
+      Gap.noSymbolFile(
+        service: "ios", version: long, build: long, DebugID(kind: .machO, id: long), binary: nil)
     },
     log: (0..<1_000).map {
       LoggedEntry(at: time(Int64($0)), author: long, entry: .note(long))

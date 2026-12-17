@@ -38,7 +38,7 @@ extension GroupEvent {
     self.init(
       id: try row.raw("id"), receivedAt: try row.raw("received_at"), version: try row["version"],
       build: try row["build"],
-      installID: try row["install_id"], bodyKept: try row["body_kept"],
+      instance: try row["instance"], bodyKept: try row["body_kept"],
       outcome: try row.raw("outcome"))
   }
 }
@@ -53,7 +53,7 @@ extension ReadTx {
       SELECT groups.id, groups.title, groups.outcome, SUM(error_minutes.count) AS events,
       MIN(error_minutes.minute) AS first_minute, MAX(error_minutes.minute) AS last_minute
       FROM error_minutes JOIN groups ON groups.id = error_minutes.group_id
-      WHERE groups.project_id = \(project.rawValue) AND error_minutes.minute BETWEEN \(fromMinute) AND \(toMinute)
+      WHERE groups.service_id IN (\(sql: servicesOf(project))) AND error_minutes.minute BETWEEN \(fromMinute) AND \(toMinute)
       GROUP BY groups.id ORDER BY events DESC, groups.id
       """
     ).map(GroupCount.init(row:))
@@ -71,7 +71,7 @@ extension ReadTx {
     let distinct =
       try db.value(
         """
-        SELECT COUNT(DISTINCT install_id) FROM group_installs WHERE group_id = \(group.rawValue)
+        SELECT COUNT(DISTINCT instance) FROM group_installs WHERE group_id = \(group.rawValue)
         AND hour BETWEEN \(fromHour) AND \(toHour)
         """) ?? 0
     return GroupInstalls(installs: distinct, isAtLeast: perHour.contains(installsPerHour))
@@ -80,7 +80,8 @@ extension ReadTx {
   public func hasGroup(_ group: GroupID, project: ProjectID) throws -> Bool {
     try db.value(
       """
-      SELECT EXISTS (SELECT 1 FROM groups WHERE id = \(group.rawValue) AND project_id = \(project.rawValue))
+      SELECT EXISTS (SELECT 1 FROM groups JOIN services ON services.id = groups.service_id
+      WHERE groups.id = \(group.rawValue) AND services.project_id = \(project.rawValue))
       """) ?? false
   }
 
@@ -102,7 +103,8 @@ extension ReadTx {
     try db.rows(
       """
       SELECT minute / 60 AS hour, SUM(sessions) AS sessions, SUM(crashed) AS crashed
-      FROM session_minutes WHERE project_id = \(project.rawValue) AND minute BETWEEN \(fromMinute) AND \(toMinute)
+      FROM session_minutes
+      WHERE service_id IN (\(sql: servicesOf(project))) AND minute BETWEEN \(fromMinute) AND \(toMinute)
       GROUP BY hour ORDER BY hour
       """
     ).map(SessionHour.init(row:))
@@ -115,7 +117,7 @@ extension ReadTx {
     try db.rows(
       """
       SELECT reports.id, reports.received_at, releases.version, releases.build,
-      reports.install_id, reports.blob_key IS NOT NULL AS body_kept, groups.outcome FROM reports
+      reports.instance, reports.blob_key IS NOT NULL AS body_kept, groups.outcome FROM reports
       JOIN releases ON releases.id = reports.release_id JOIN groups ON groups.id = reports.group_id
       WHERE reports.group_id = \(group.rawValue)
       AND reports.received_at BETWEEN \(from.rawValue) AND \(to.rawValue)
@@ -134,9 +136,9 @@ extension ReadTx {
     try db.rows(
       """
       SELECT reports.id, reports.received_at, releases.version, releases.build,
-      reports.install_id, reports.blob_key IS NOT NULL AS body_kept, reports.symbolication,
+      reports.instance, reports.blob_key IS NOT NULL AS body_kept, reports.symbolication,
       json_extract(reports.symbolication, '$.done._0.outcome') AS outcome, reports.launch FROM reports JOIN releases ON releases.id = reports.release_id
-      WHERE reports.project_id = \(project.rawValue) AND reports.group_id IS NULL
+      WHERE reports.service_id IN (\(sql: servicesOf(project))) AND reports.group_id IS NULL
       AND json_extract(reports.symbolication, '$.done._0.outcome') IN ('crash', 'hang', 'loggedError')
       AND json_extract(reports.launch, '$.counts')
       AND reports.received_at BETWEEN \(from.rawValue) AND \(to.rawValue)

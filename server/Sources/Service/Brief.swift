@@ -32,7 +32,7 @@ extension Service {
         Sample(
           report: report.id, receivedAt: report.receivedAt, loggedAt: report.loggedAt,
           release: ReleaseName(version: report.version, build: report.build),
-          installID: report.installID, resolved: report.resolved,
+          instance: report.instance, resolved: report.resolved,
           lines: try linesBefore(report.linesUntil, in: rows)))
     }
     return render(brief)
@@ -119,7 +119,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
         (
           report,
           try tx.lines(
-            project: finding.projectID, install: report.installID,
+            project: finding.projectID, install: report.instance,
             from: report.linesUntil.adding(-sampleLinesWindow), to: report.linesUntil)
         ))
     }
@@ -137,7 +137,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
       byRelease: facts.byRelease.map {
         (ReleaseName(version: $0.version, build: $0.build), $0.events)
       },
-      unreadBefore: try tx.unsymbolicatedBefore(facts.firstRelease, project: finding.projectID)
+      unreadBefore: try tx.unsymbolicatedBefore(facts.firstRelease)
         .compactMap { unread in
           let hid = mayHaveHidden(groupNamedBy: namedBy, lacked: unread.lacked)
           return hid.isEmpty
@@ -156,16 +156,18 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
   let earlier = try tx.earlierFindings(
     project: finding.projectID, subject: finding.subject, before: id, limit: briefListLimit
   ).map { EarlierFinding(id: $0.id, subject: $0.subject, state: $0.state) }
+  let service = try tx.serviceName(finding.serviceID)
   let gaps = try setupGaps(of: finding.projectID, tx).filter { gap in
     switch gap {
-    case .notRegistered(let version, let build), .noSymbolFile(let version, let build, _, _):
-      named.contains(ReleaseName(version: version, build: build))
+    case .notRegistered(let gapService, let version, let build),
+      .noSymbolFile(let gapService, let version, let build, _, _):
+      gapService == service && named.contains(ReleaseName(version: version, build: build))
     }
   }
   var unsettled: [UnsettledFix] = []
   if case .fixed(let commit, let declaredAt, _) = finding.state {
     unsettled = unsettledFix(
-      try tx.deploys(holding: commit, project: finding.projectID), declaredAt: declaredAt)
+      try tx.deploys(holding: commit, service: finding.serviceID), declaredAt: declaredAt)
   }
   return BriefFacts(
     brief: Brief(
@@ -187,7 +189,7 @@ func lacking(_ gaps: [Gap], among kept: [(id: ReportID, symbolication: Symbolica
 {
   var files: [DebugID] = []
   for gap in gaps {
-    if case .noSymbolFile(_, _, let file, _) = gap, !files.contains(file) {
+    if case .noSymbolFile(_, _, _, let file, _) = gap, !files.contains(file) {
       files.append(file)
     }
   }

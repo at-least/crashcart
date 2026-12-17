@@ -36,7 +36,7 @@ public struct BriefReport: Equatable, Sendable {
   public var loggedAt: Timestamp?
   public var version: String
   public var build: String
-  public var installID: String
+  public var instance: String
   public var resolved: Resolved
 }
 
@@ -51,8 +51,7 @@ extension ReadTx {
   public func findingOfProject(_ id: FindingID) throws -> (StoredFinding, project: String)? {
     try db.row(
       """
-      SELECT findings.id, findings.project_id, findings.subject, findings.state, findings.evidence,
-      findings.opened_at, projects.slug FROM findings
+      SELECT \(sql: findingColumns), projects.slug FROM findings
       JOIN projects ON projects.id = findings.project_id WHERE findings.id = \(id.rawValue)
       """
     ).map { (try StoredFinding(row: $0), try $0["slug"]) }
@@ -110,9 +109,9 @@ extension ReadTx {
       firstBuild: try row["build"], byRelease: byRelease)
   }
 
-  /// The unsymbolicated errors still counted of the project's releases before `release`, by release and the files
+  /// The unsymbolicated errors still counted of its service's releases before `release`, by release and the files
   /// they lacked.
-  public func unsymbolicatedBefore(_ release: ReleaseID, project: ProjectID) throws
+  public func unsymbolicatedBefore(_ release: ReleaseID) throws
     -> [(version: String, build: String, lacked: [DebugID], errors: Int)]
   {
     try db.rows(
@@ -120,7 +119,8 @@ extension ReadTx {
       SELECT releases.version, releases.build, unsymbolicated_minutes.missing,
       SUM(unsymbolicated_minutes.count) AS errors FROM unsymbolicated_minutes
       JOIN releases ON releases.id = unsymbolicated_minutes.release_id
-      WHERE releases.project_id = \(project.rawValue) AND releases.id < \(release.rawValue)
+      WHERE releases.service_id = (SELECT service_id FROM releases WHERE id = \(release.rawValue))
+      AND releases.id < \(release.rawValue)
       GROUP BY releases.id, unsymbolicated_minutes.missing
       ORDER BY releases.id, unsymbolicated_minutes.missing
       """
@@ -170,7 +170,7 @@ extension ReadTx {
     let match: SQL =
       switch subject {
       case .group(let group, _): "json_extract(subject, '$.group.id') = \(group.rawValue)"
-      case .crashRate: "subject = \(try storedJSON(FindingSubject.crashRate))"
+      case .crashRate: "subject = \(try storedJSON(subject))"
       }
     return try db.rows(
       """
@@ -197,7 +197,7 @@ extension ReadTx {
   public func sampleReports(of group: GroupID, newest: Int) throws -> [BriefReport] {
     let read: SQL = """
       SELECT reports.id, reports.received_at, reports.logged_at, releases.version, releases.build,
-      reports.install_id, reports.symbolication FROM reports JOIN releases ON releases.id = reports.release_id
+      reports.instance, reports.symbolication FROM reports JOIN releases ON releases.id = reports.release_id
       WHERE reports.group_id = \(group.rawValue) AND json_extract(reports.symbolication, '$.done') IS NOT NULL
       """
     let rows =
@@ -216,7 +216,7 @@ extension ReadTx {
           id: id, receivedAt: try row.raw("received_at"), loggedAt: try row.rawIfAny("logged_at"),
           version: try row["version"],
           build: try row["build"],
-          installID: try row["install_id"], resolved: resolved))
+          instance: try row["instance"], resolved: resolved))
     }
     return reports
   }

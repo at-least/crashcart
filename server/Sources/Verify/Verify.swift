@@ -31,6 +31,8 @@ public struct GroupCount: Equatable, Sendable {
 
 /// What the windows of one look held.
 public struct Windows: Equatable, Sendable {
+  /// The deployed release's service, whose other releases the window before reads.
+  public var service: ServiceID
   public var before: Exposure
   public var after: Exposure
   /// The groups with events in the deployed release in the window after.
@@ -42,9 +44,10 @@ public struct Windows: Equatable, Sendable {
   public var unsymbolicated: Unsymbolicated
 
   public init(
-    before: Exposure, after: Exposure, groups: [GroupCount], unread: Int = 0,
+    service: ServiceID, before: Exposure, after: Exposure, groups: [GroupCount], unread: Int = 0,
     unsymbolicated: Unsymbolicated = .none
   ) {
+    self.service = service
     self.before = before
     self.after = after
     self.groups = groups
@@ -168,7 +171,8 @@ func crashRate(_ windows: Windows) -> [Regression] {
   guard rose(windows.after.crashed, expected: expected) else { return [] }
   return [
     Regression(
-      subject: .crashRate, before: windows.before.crashed, after: windows.after.crashed,
+      subject: .crashRate(service: windows.service), before: windows.before.crashed,
+      after: windows.after.crashed,
       expected: expected)
   ]
 }

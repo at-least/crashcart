@@ -172,20 +172,20 @@ public struct Sample: Equatable, Sendable {
   /// lines end at its arrival.
   public var loggedAt: Timestamp?
   public var release: ReleaseName
-  public var installID: String
+  public var instance: String
   public var resolved: Resolved
   /// Oldest first.
   public var lines: [SampleLine]
 
   public init(
     report: ReportID, receivedAt: Timestamp, loggedAt: Timestamp?, release: ReleaseName,
-    installID: String, resolved: Resolved, lines: [SampleLine]
+    instance: String, resolved: Resolved, lines: [SampleLine]
   ) {
     self.report = report
     self.receivedAt = receivedAt
     self.loggedAt = loggedAt
     self.release = release
-    self.installID = installID
+    self.instance = instance
     self.resolved = resolved
     self.lines = lines
   }

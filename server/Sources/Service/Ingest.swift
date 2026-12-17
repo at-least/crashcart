@@ -24,7 +24,8 @@ public struct StoredBatch: Equatable, Sendable {
 }
 
 extension Service {
-  public func project(ingestKey: String) async throws -> Project? {
+  /// The project the key is of, and the key's kind.
+  public func project(ingestKey: String) async throws -> (Project, kind: IngestKeyKind)? {
     try await store.read { tx in try tx.project(ingestKey: ingestKey) }
   }
 
@@ -43,9 +44,10 @@ extension Service {
       guard try tx.insertBatch(project: project, batchID: plan.batchID, at: now) else {
         return .alreadyStored
       }
+      let service = try tx.ensureService(project: project, name: plan.service.rawValue)
       // a debug build of the same version has binaries of its own no release step uploads
       let release = try tx.release(
-        project: project, version: plan.release.version, build: plan.release.build,
+        service: service, version: plan.release.version, build: plan.release.build,
         debugIDs: plan.counts ? plan.debugIDs : [])
       if plan.counts, !plan.launch.appBinaries.isEmpty {
         try tx.setAppBinaries(plan.launch.appBinaries, of: release)
@@ -54,27 +56,27 @@ extension Service {
         lines: plan.lines.count, reports: 0, duplicateReports: 0, session: plan.startsSession,
         deploy: nil)
       if plan.startsSession {
-        try tx.countSession(project: project, release: release, at: now)
+        try tx.countSession(service: service, release: release, at: now)
       }
       if plan.counts,
-        let installs = try tx.addInstall(installDigest(plan.installID, of: release), to: release),
+        let installs = try tx.addInstall(installDigest(plan.instance, of: release), to: release),
         installs == liveInstalls
       {
         let deploy = try tx.insertDeploy(
-          of: release, project: project, at: now, range: .unknown(reason: .notRegistered),
+          of: release, at: now, range: .unknown(reason: .notRegistered),
           verification: .watching(nextLookAt: firstLook(deployedAt: now)))
         try tx.setRange(range(try tx.read.rangeInputs(of: deploy)), of: deploy)
         stored.deploy = deploy
       }
       let today = now.day
       let kept = try tx.read.keptInstalls(project: project, day: today)
-      if keepsInstall(alreadyKept: kept.contains(plan.installID), keptToday: kept.count) {
-        try tx.keepInstall(plan.installID, project: project, day: today)
+      if keepsInstall(alreadyKept: kept.contains(plan.instance), keptToday: kept.count) {
+        try tx.keepInstall(plan.instance, project: project, day: today)
         if let times = plan.lineTimes {
           let key = BlobKey.dated(.lines, project: project, at: now, name: plan.batchID)
           try blobs.write(try OneRPCWire.encoder.encode(plan.lines), to: key)
           try tx.insertLines(
-            project: project, release: release, install: plan.installID,
+            service: service, release: release, instance: plan.instance,
             from: times.lowerBound, to: times.upperBound, receivedAt: now, blobKey: key.rawValue)
         }
       } else {
@@ -85,7 +87,7 @@ extension Service {
           report.release == plan.release
           ? release
           : try tx.release(
-            project: project, version: report.release.version, build: report.release.build,
+            service: service, version: report.release.version, build: report.release.build,
             debugIDs: [])
         // a diagnostic of an earlier build, sent by this one's launch: its frames are in that build's binaries
         var launch = plan.launch
@@ -96,7 +98,7 @@ extension Service {
           .reports, project: project, at: now, name: UUID().uuidString.lowercased())
         guard
           try tx.insertReport(
-            project: project, release: reportRelease, install: plan.installID, at: now,
+            service: service, release: reportRelease, instance: plan.instance, at: now,
             kind: report.kind, dedupeKey: report.dedupeKey, loggedAt: report.loggedAt,
             blobKey: key.rawValue, launch: launch)
         else {

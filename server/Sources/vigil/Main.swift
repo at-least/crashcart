@@ -152,7 +152,7 @@ struct Vigil: AsyncParsableCommand {
       """,
     subcommands: [
       Init.self, Serve.self, ProjectCommand.self, KeyCommand.self, TokenCommand.self,
-      BinaryCommand.self,
+      BinaryCommand.self, ServiceCommand.self,
       ToolCalls.self,
       VersionCommand.self,
     ])

@@ -196,7 +196,7 @@ extension Routes {
         about: about,
         rows: answer.lines.map {
           .init(
-            atMs: $0.atMilliseconds, installID: $0.installID, version: $0.version, build: $0.build,
+            atMs: $0.atMilliseconds, installID: $0.instance, version: $0.version, build: $0.build,
             severity: $0.severity.rawValue, untrustedMessage: $0.message)
         }))
   }

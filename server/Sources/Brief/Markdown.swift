@@ -201,7 +201,7 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
     let logged = sample.loggedAt.map { "logged \(iso($0)) by its install's clock, " } ?? ""
     out +=
       "### Report \(sample.report.rawValue), \(logged)arrived \(iso(sample.receivedAt)), install "
-      + "\(sample.installID.prefix(36))\n\n"
+      + "\(sample.instance.prefix(36))\n\n"
     out += "Its release, then each exception, innermost frame first:\n\n"
     out += fenced(sampleText(sample, frames: trim.frames))
     let lines = sample.lines.suffix(trim.lines)
@@ -356,16 +356,18 @@ func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
   var out = ""
   for gap in gaps.prefix(maxGaps) {
     switch gap {
-    case .notRegistered(let version, let build):
-      out += "- A deploy never registered; its release:\n\n"
-      out += fenced(releaseText(ReleaseName(version: version, build: build)))
+    case .notRegistered(let service, let version, let build):
+      out += "- A deploy never registered; its service and release:\n\n"
+      out += fenced(
+        cut(service, to: maxNameBytes) + " "
+          + releaseText(ReleaseName(version: version, build: build)))
       out += "\n  Step: \(gap.step(project: project))\n"
-    case .noSymbolFile(let version, let build, let id, let binary):
+    case .noSymbolFile(let service, let version, let build, let id, let binary):
       out +=
-        "- No symbol file: \(id.kind.words) is missing; its debug id"
+        "- No symbol file: \(id.kind.words) is missing; its debug id, service"
         + (binary == nil ? " and release" : ", release and binary") + ":\n\n"
       out += fenced(
-        cut(id.id, to: maxNameBytes) + "\n"
+        cut(id.id, to: maxNameBytes) + "\n" + cut(service, to: maxNameBytes) + " "
           + releaseText(ReleaseName(version: version, build: build))
           + (binary.map { "\n" + cut($0, to: maxNameBytes) } ?? ""))
       out += "\n  Step: \(gap.step(project: project))\n"

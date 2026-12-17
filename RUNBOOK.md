@@ -137,14 +137,14 @@ lists the commands. A project's and a token's name is a lower-case letter, then 
 hyphens, 64 at most.
 
 ```
-vigil-admin project create ios                    # each prints its ingest key, the SDK's start call and CI's two curl calls
-vigil-admin project create android
-vigil-admin token create ios-ci --scope ci        # the iOS release step
-vigil-admin token create android-ci --scope ci    # the Android release step
+vigil-admin project create shop                   # prints its app key, the SDK's start call and CI's two curl calls
+vigil-admin token create shop-ci --scope ci       # the apps' release steps, each registering with service=ios or android
 vigil-admin token create claude                   # agents: VIGIL_TOKEN, and MCP
 ```
 
-Each token is shown once: keep it where the CI and the agents read theirs. Revoking a shipped app's ingest key stops every installed
+A project is one codebase: its iOS and Android apps are its services `ios` and `android`, made by the first batch or
+registration of each, and `vigil-admin service list shop` shows them with their settings. Each token is shown once: keep
+it where the CI and the agents read theirs. Revoking a shipped app's ingest key stops every installed
 build that carries it.
 
 A binary the app ships that has no symbol file and never will (a vendor's library shipped stripped) is declared
@@ -165,8 +165,8 @@ service's user, while serve runs; ingest answers the key at once and `vigil-admi
 it as the newest:
 
 ```sql
-INSERT INTO ingest_keys (key, project_id, created_at)
-SELECT '<key>', id, CAST(strftime('%s','now') AS INTEGER) * 1000000 FROM projects WHERE slug = 'android';
+INSERT INTO ingest_keys (key, project_id, kind, created_at)
+SELECT '<key>', id, 'app', CAST(strftime('%s','now') AS INTEGER) * 1000000 FROM projects WHERE slug = 'android';
 ```
 
 (`sudo -u vigil sqlite3 -cmd '.timeout 30000' /var/lib/vigil/vigil.db`.)
@@ -190,7 +190,7 @@ It answers 200 and `{"batchID":"<the batch's>"}`; a 200 without it is Caddy's, n
 written `T?` there. Then:
 
 ```sql
-SELECT id, kind, symbolication, launch FROM reports WHERE install_id = 'dec0de00-0000-4000-8000-000000000001';
+SELECT id, kind, symbolication, launch FROM reports WHERE instance = 'dec0de00-0000-4000-8000-000000000001';
 ```
 
 ```
@@ -315,8 +315,9 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
-- `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`: serve saw `vigil-admin binary`
-  change the declarations (within a second; one made while serve is stopped has systemd-run's line alone).
+- `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`, `service: set` (`project`, `service`,
+  `old`, `new`): serve saw `vigil-admin binary` or `vigil-admin service set` change the declarations or a service's
+  settings (within a second; one made while serve is stopped has systemd-run's line alone).
 - `serve: listening`, `serve: caught up`, `serve: interrupted uploads deleted`.
 
 An admin command leaves no line of vigil's: `journalctl -g 'Started \[systemd-run\] /opt/vigil/bin/vigil '`
@@ -329,37 +330,40 @@ names each run, outside `-u vigil`, for as long as the journal is kept.
 
 `sqlite3 -readonly /var/lib/vigil/vigil.db`. A time is unix microseconds
 (`datetime(col/1000000,'unixepoch')`), a count's `minute` is minutes (`datetime(minute*60,'unixepoch')`),
-`tool_days.day` is days. A `?` is the project's id (query 1). Every query below is run against a database a test
+`tool_days.day` is days. A `?` is the project's id, or its service's where the query says so (query 1). Every query below is run against a database a test
 makes through the server's entry points (AcceptanceTests' `theRunbooksQueriesRunOnADatabaseTheServerMade`), so each
 names tables and columns as they are; *unchecked on the box*.
 
-1. A project shows nothing, and the ids:
+1. A project shows nothing, and the ids; its services with what they are sampled and judged by (`vigil-admin
+   service list <project>` says the same):
 
 ```sql
 SELECT p.id, p.slug, datetime(max(b.received_at)/1000000,'unixepoch') AS last_batch
 FROM projects p LEFT JOIN batches b ON b.project_id = p.id GROUP BY p.id;
+SELECT s.id, p.slug, s.name, s.kind, s.settings FROM services s JOIN projects p ON p.id = s.project_id;
 ```
 
 2. Keys and tokens:
 
 ```sql
-SELECT p.slug, k.key, datetime(k.created_at/1000000,'unixepoch') FROM ingest_keys k
+SELECT p.slug, k.key, k.kind, datetime(k.created_at/1000000,'unixepoch') FROM ingest_keys k
 JOIN projects p ON p.id = k.project_id ORDER BY k.created_at;
 SELECT name, scope, datetime(created_at/1000000,'unixepoch') FROM api_tokens;
 ```
 
-3. What was counted, by release:
+3. What was counted, by release of one service (`?` the service's id):
 
 ```sql
 SELECT r.version, r.build, sum(s.sessions), sum(s.crashed), datetime(min(s.minute)*60,'unixepoch'),
   datetime(max(s.minute)*60,'unixepoch')
-FROM session_minutes s JOIN releases r ON r.id = s.release_id WHERE s.project_id = ? GROUP BY r.id;
+FROM session_minutes s JOIN releases r ON r.id = s.release_id WHERE s.service_id = ? GROUP BY r.id;
 ```
 
 4. Why a release is no deploy yet (it needs three production installs):
 
 ```sql
-SELECT r.version, r.build, count(*) FROM release_installs i JOIN releases r ON r.id = i.release_id GROUP BY r.id;
+SELECT r.version, r.build, count(*) FROM release_installs i JOIN releases r ON r.id = i.release_id
+WHERE r.service_id = ? GROUP BY r.id;
 ```
 
 5. Why a deploy got its verdict, or when its next look is, and its commit range (`verification` holds
@@ -369,15 +373,16 @@ SELECT r.version, r.build, count(*) FROM release_installs i JOIN releases r ON r
 ```sql
 SELECT d.id, r.version, r.build, datetime(d.at/1000000,'unixepoch'), d.previous_id, d.range,
   datetime(json_extract(d.verification,'$.watching.nextLookAt')/1000000,'unixepoch') AS next_look, d.verification
-FROM deploys d JOIN releases r ON r.id = d.release_id WHERE r.project_id = ? ORDER BY d.id;
+FROM deploys d JOIN releases r ON r.id = d.release_id
+WHERE r.service_id IN (SELECT id FROM services WHERE project_id = ?) ORDER BY d.id;
 ```
 
 6. What CI registered:
 
 ```sql
-SELECT version, build, datetime(registered_at/1000000,'unixepoch'), json_array_length(commits),
+SELECT service_id, version, build, datetime(registered_at/1000000,'unixepoch'), json_array_length(commits),
   json_extract(commits,'$[0]') AS newest, debug_ids
-FROM releases WHERE project_id = ?;
+FROM releases WHERE service_id IN (SELECT id FROM services WHERE project_id = ?);
 ```
 
 7. Who moved a finding, with which words (`author` is a token's name, or `vigil`):
@@ -390,7 +395,7 @@ SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_
 8. Reports waiting or failed:
 
 ```sql
-SELECT id, project_id, kind, datetime(received_at/1000000,'unixepoch'), datetime(next_try_at/1000000,'unixepoch'),
+SELECT id, service_id, kind, datetime(received_at/1000000,'unixepoch'), datetime(next_try_at/1000000,'unixepoch'),
   substr(symbolication,1,120)
 FROM reports WHERE symbolication = '{"waiting":{}}' OR next_try_at IS NOT NULL;
 ```
@@ -419,7 +424,7 @@ SELECT g.id, substr(g.title,1,50), r.version, gr.events,
   (SELECT count(*) FROM reports e
    WHERE e.group_id = gr.group_id AND e.release_id = gr.release_id AND e.blob_key IS NOT NULL)
 FROM group_releases gr JOIN groups g ON g.id = gr.group_id JOIN releases r ON r.id = gr.release_id
-WHERE g.project_id = ?;
+WHERE g.service_id IN (SELECT id FROM services WHERE project_id = ?);
 ```
 
 12. Tool calls (also `vigil-admin tool-calls`):

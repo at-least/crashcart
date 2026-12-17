@@ -16,6 +16,10 @@ public enum AdminRefusal: Error, Equatable, Sendable {
   case notABinaryName(String)
   case binaryDeclared(project: String, name: String)
   case binaryNotDeclared(project: String, name: String)
+  /// No record or registration named a service of the name in the project yet.
+  case noService(project: String, name: String)
+  /// `service set` was given nothing to set.
+  case nothingToSet(project: String, service: String)
   /// The database or a file failed: the server's fault, its error said.
   case storage(String)
 }
@@ -29,6 +33,28 @@ private func admin<T>(_ body: () async throws -> T) async throws(AdminRefusal) -
   } catch {
     throw .storage(String(describing: error))
   }
+}
+
+/// A service's settings with its project's slug: what serve journals the changes of.
+public struct ProjectServiceSettings: Equatable, Sendable {
+  public var project: String
+  public var service: String
+  public var settings: ServiceSettings
+}
+
+/// What `service set` changes: the rate and the threshold where not nil, and each budget given.
+public struct SettingsChange: Equatable, Sendable {
+  public var rate: SamplingRate?
+  public var threshold: Severity?
+  public var budgets: [OperationBudget]
+
+  public init(rate: SamplingRate?, threshold: Severity?, budgets: [OperationBudget]) {
+    self.rate = rate
+    self.threshold = threshold
+    self.budgets = budgets
+  }
+
+  var isEmpty: Bool { rate == nil && threshold == nil && budgets.isEmpty }
 }
 
 /// A declared symbol-less binary with its project's slug.
@@ -48,7 +74,7 @@ extension Service {
       let key = makeSecret()
       let created = try await store.write { tx -> Project? in
         guard let id = try tx.insertProject(slug: slug) else { return nil }
-        try tx.insertIngestKey(key, project: id, at: now)
+        try tx.insertIngestKey(key, project: id, kind: .app, at: now)
         return Project(id: id, slug: slug)
       }
       guard let created else { throw AdminRefusal.projectExists(slug: slug) }
@@ -113,12 +139,66 @@ extension Service {
     }
   }
 
-  public func createKey(slug: String, now: Timestamp) async throws(AdminRefusal) -> String {
+  public func createKey(slug: String, kind: IngestKeyKind, now: Timestamp)
+    async throws(AdminRefusal) -> String
+  {
     try await admin {
       let project = try await existing(slug)
       let key = makeSecret()
-      try await store.write { tx in try tx.insertIngestKey(key, project: project.id, at: now) }
+      try await store.write { tx in
+        try tx.insertIngestKey(key, project: project.id, kind: kind, at: now)
+      }
       return key
+    }
+  }
+
+  /// The project's services, by name.
+  public func services(slug: String) async throws(AdminRefusal) -> [StoredService] {
+    try await admin {
+      let project = try await existing(slug)
+      return try await store.read { tx in try tx.services(project: project.id) }
+    }
+  }
+
+  /// Sets what `change` names of the service's settings, a rate changed at `now`; answers the settings it then has.
+  public func setService(
+    _ name: String, of slug: String, changing change: SettingsChange, now: Timestamp
+  ) async throws(AdminRefusal) -> ServiceSettings {
+    try await admin {
+      guard !change.isEmpty else {
+        throw AdminRefusal.nothingToSet(project: slug, service: name)
+      }
+      let project = try await existing(slug)
+      let set = try await store.write { tx -> ServiceSettings? in
+        guard let service = try tx.read.service(project: project.id, name: name) else {
+          return nil
+        }
+        var settings = service.settings
+        if let rate = change.rate {
+          settings = settings.settingRate(rate, at: now)
+        }
+        if let threshold = change.threshold {
+          settings.threshold = threshold
+        }
+        for budget in change.budgets {
+          settings = settings.settingBudget(budget)
+        }
+        try tx.setSettings(settings, of: service.id)
+        return settings
+      }
+      guard let set else { throw AdminRefusal.noService(project: slug, name: name) }
+      return set
+    }
+  }
+
+  /// Every project's services' settings, by project and name: what serve journals the changes of.
+  public func serviceSettings() async throws -> [ProjectServiceSettings] {
+    try await store.read { tx in
+      try tx.projects().flatMap { project in
+        try tx.services(project: project.id).map {
+          ProjectServiceSettings(project: project.slug, service: $0.name, settings: $0.settings)
+        }
+      }
     }
   }
 

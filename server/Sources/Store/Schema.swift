@@ -23,6 +23,7 @@ let schema: [SQL] = [
   CREATE TABLE "ingest_keys" (
     "key" TEXT PRIMARY KEY NOT NULL,
     "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "kind" TEXT NOT NULL,
     "created_at" INTEGER NOT NULL
   )
   """,
@@ -35,16 +36,26 @@ let schema: [SQL] = [
   )
   """,
   """
-  CREATE TABLE "releases" (
+  CREATE TABLE "services" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
     "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "name" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "settings" JSONTEXT NOT NULL,
+    UNIQUE ("project_id", "name")
+  )
+  """,
+  """
+  CREATE TABLE "releases" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "version" TEXT NOT NULL,
     "build" TEXT NOT NULL,
     "registered_at" INTEGER,
     "commits" JSONTEXT,
     "debug_ids" JSONTEXT NOT NULL,
     "app_binaries" JSONTEXT,
-    UNIQUE ("project_id", "version", "build")
+    UNIQUE ("service_id", "version", "build")
   )
   """,
   """
@@ -75,20 +86,20 @@ let schema: [SQL] = [
   """
   CREATE TABLE "groups" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
-    "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "fingerprint" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "outcome" TEXT NOT NULL,
     "first_release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
-    UNIQUE ("project_id", "fingerprint")
+    UNIQUE ("service_id", "fingerprint")
   )
   """,
   """
   CREATE TABLE "reports" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
-    "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
-    "install_id" TEXT NOT NULL,
+    "instance" TEXT NOT NULL,
     "received_at" INTEGER NOT NULL,
     "kind" TEXT NOT NULL,
     "dedupe_key" TEXT NOT NULL UNIQUE,
@@ -115,12 +126,12 @@ let schema: [SQL] = [
   """,
   """
   CREATE TABLE "session_minutes" (
-    "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
     "minute" INTEGER NOT NULL,
     "sessions" INTEGER NOT NULL,
     "crashed" INTEGER NOT NULL,
-    PRIMARY KEY ("project_id", "release_id", "minute")
+    PRIMARY KEY ("service_id", "release_id", "minute")
   )
   """,
   """
@@ -153,8 +164,8 @@ let schema: [SQL] = [
   CREATE TABLE "group_installs" (
     "group_id" INTEGER NOT NULL REFERENCES "groups"("id") ON DELETE CASCADE,
     "hour" INTEGER NOT NULL,
-    "install_id" TEXT NOT NULL,
-    PRIMARY KEY ("group_id", "hour", "install_id")
+    "instance" TEXT NOT NULL,
+    PRIMARY KEY ("group_id", "hour", "instance")
   )
   """,
   """
@@ -168,9 +179,9 @@ let schema: [SQL] = [
   """,
   """
   CREATE TABLE "lines" (
-    "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
-    "install_id" TEXT NOT NULL,
+    "instance" TEXT NOT NULL,
     "from" INTEGER NOT NULL,
     "to" INTEGER NOT NULL,
     "received_at" INTEGER NOT NULL,
@@ -178,7 +189,7 @@ let schema: [SQL] = [
   )
   """,
   """
-  CREATE INDEX "lines_by_time" ON "lines"("project_id", "to")
+  CREATE INDEX "lines_by_time" ON "lines"("service_id", "to")
   """,
   """
   CREATE TABLE "findings" (

@@ -12,11 +12,13 @@ public struct Project: Equatable, Sendable {
 public struct IngestKey: Equatable, Sendable {
   public var key: String
   public var projectID: ProjectID
+  public var kind: IngestKeyKind
   public var createdAt: Timestamp
 
-  public init(key: String, projectID: ProjectID, createdAt: Timestamp) {
+  public init(key: String, projectID: ProjectID, kind: IngestKeyKind, createdAt: Timestamp) {
     self.key = key
     self.projectID = projectID
+    self.kind = kind
     self.createdAt = createdAt
   }
 }
@@ -94,20 +96,20 @@ public struct GroupEvent: Equatable, Sendable {
   public var receivedAt: Timestamp
   public var version: String
   public var build: String
-  public var installID: String
+  public var instance: String
   public var bodyKept: Bool
   /// Its group's outcome, or what the worker read of an error that joined no group: crash, hang or loggedError.
   public var outcome: Outcome
 
   public init(
-    id: ReportID, receivedAt: Timestamp, version: String, build: String, installID: String,
+    id: ReportID, receivedAt: Timestamp, version: String, build: String, instance: String,
     bodyKept: Bool, outcome: Outcome
   ) {
     self.id = id
     self.receivedAt = receivedAt
     self.version = version
     self.build = build
-    self.installID = installID
+    self.instance = instance
     self.bodyKept = bodyKept
     self.outcome = outcome
   }
@@ -119,7 +121,7 @@ public struct StoredReport: Equatable, Sendable {
   public var project: String
   public var version: String
   public var build: String
-  public var installID: String
+  public var instance: String
   public var receivedAt: Timestamp
   public var kind: ReportKind
   /// Nil once the body is deleted.
@@ -127,14 +129,14 @@ public struct StoredReport: Equatable, Sendable {
   public var symbolication: Symbolication
 
   public init(
-    id: ReportID, project: String, version: String, build: String, installID: String,
+    id: ReportID, project: String, version: String, build: String, instance: String,
     receivedAt: Timestamp, kind: ReportKind, blobKey: String?, symbolication: Symbolication
   ) {
     self.id = id
     self.project = project
     self.version = version
     self.build = build
-    self.installID = installID
+    self.instance = instance
     self.receivedAt = receivedAt
     self.kind = kind
     self.blobKey = blobKey
@@ -145,6 +147,8 @@ public struct StoredReport: Equatable, Sendable {
 /// A deploy as the deploys tool reads it.
 public struct DeployRow: Equatable, Sendable {
   public var id: DeployID
+  /// Its release's service's name.
+  public var service: String
   public var version: String
   public var build: String
   public var at: Timestamp
@@ -154,10 +158,11 @@ public struct DeployRow: Equatable, Sendable {
   public var findings: [FindingID]
 
   public init(
-    id: DeployID, version: String, build: String, at: Timestamp, range: CommitRange,
-    verification: Verification, findings: [FindingID]
+    id: DeployID, service: String, version: String, build: String, at: Timestamp,
+    range: CommitRange, verification: Verification, findings: [FindingID]
   ) {
     self.id = id
+    self.service = service
     self.version = version
     self.build = build
     self.at = at

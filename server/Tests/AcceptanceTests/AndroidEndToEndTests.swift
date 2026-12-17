@@ -99,7 +99,7 @@
           // the baseline: 0.9, registered with the commits before this one, deployed by four installs
           let earlier = try command(["git", "rev-list", "--max-count=1000", "HEAD~1"])
           let registered = try await server.send(
-            .post, "/api/v1/releases?project=android&version=0.9&build=0.9",
+            .post, "/api/v1/releases?project=android&service=android&version=0.9&build=0.9",
             headers: [(name: "Authorization", value: "Bearer \(ci)")], body: Data(earlier.utf8))
           #expect(registered.status == 200)
           try await launches(server, key: key, version: "0.9", count: 4)

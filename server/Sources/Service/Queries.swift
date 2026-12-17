@@ -57,7 +57,7 @@ public func window(fromMilliseconds: Int64?, toMilliseconds: Int64?, keptDays: I
 
 public struct LogLine: Equatable, Sendable {
   public var atMilliseconds: Int64
-  public var installID: String
+  public var instance: String
   public var version: String
   public var build: String
   public var severity: Severity
@@ -143,7 +143,7 @@ extension Service {
       where (window.fromMilliseconds...window.toMilliseconds).contains(line.atMilliseconds) {
         lines.append(
           LogLine(
-            atMilliseconds: line.atMilliseconds, installID: row.installID, version: row.version,
+            atMilliseconds: line.atMilliseconds, instance: row.instance, version: row.version,
             build: row.build, severity: line.severity, message: line.message))
       }
     }
@@ -177,7 +177,7 @@ extension Window {
 /// By time, then install, then the order they were read in.
 private func ordered(_ lines: [LogLine]) -> [LogLine] {
   lines.enumerated().sorted {
-    ($0.element.atMilliseconds, $0.element.installID, $0.offset)
-      < ($1.element.atMilliseconds, $1.element.installID, $1.offset)
+    ($0.element.atMilliseconds, $0.element.instance, $0.offset)
+      < ($1.element.atMilliseconds, $1.element.instance, $1.offset)
   }.map(\.element)
 }

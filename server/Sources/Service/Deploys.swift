@@ -60,7 +60,8 @@ extension Service {
 
   /// Registers a release's commits, newest first, and fills the ranges of its deploy and the one after it.
   public func register(
-    slug: String, version: String, build: String, commits text: String, now: Timestamp
+    slug: String, service name: String, version: String, build: String, commits text: String,
+    now: Timestamp
   ) async throws(RegistrationRefusal) -> [CommitSHA] {
     let commits = try parseCommits(text)
     do {
@@ -68,8 +69,9 @@ extension Service {
         guard let project = try tx.read.project(slug: slug) else {
           throw RegistrationRefusal.noProject(slug: slug)
         }
+        let service = try tx.ensureService(project: project.id, name: name)
         let release = try tx.register(
-          project: project.id, version: version, build: build, commits: commits, at: now)
+          service: service, version: version, build: build, commits: commits, at: now)
         for deploy in try tx.read.deploysRangedBy(release: release) {
           try tx.setRange(range(try tx.read.rangeInputs(of: deploy)), of: deploy)
         }
@@ -99,15 +101,15 @@ extension Service {
 private func lookAt(_ deploy: DueDeploy, now: Timestamp, tx: WriteTx) throws -> LookedAt {
   let minutes = windowMinutes(deployedAt: deploy.at, now: now)
   let exposures = try tx.read.exposures(
-    project: deploy.projectID, release: deploy.releaseID, before: minutes.before,
+    service: deploy.serviceID, release: deploy.releaseID, before: minutes.before,
     after: minutes.after)
   let groups = try tx.read.groupWindowCounts(
-    project: deploy.projectID, deploy: deploy.id, release: deploy.releaseID, before: minutes.before,
+    deploy: deploy.id, release: deploy.releaseID, before: minutes.before,
     after: minutes.after)
   let look = look(
     isBaseline: deploy.isBaseline, deployedAt: deploy.at, now: now,
     windows: Windows(
-      before: exposures.before, after: exposures.after,
+      service: deploy.serviceID, before: exposures.before, after: exposures.after,
       groups: groups.map {
         GroupCount(
           group: $0.group, isNew: $0.isNew, wasVerified: $0.wasVerified, before: $0.before,
@@ -183,7 +185,7 @@ private func judgeFixes(
   // deploy, and an old build deployed after a newer one holds none of the newer one's commits
   let held = try tx.read.registeredCommits(of: deploy.releaseID) ?? []
   var moved: [(FindingID, FindingState)] = []
-  for finding in try tx.read.fixedFindings(project: deploy.projectID) {
+  for finding in try tx.read.fixedFindings(service: deploy.serviceID) {
     guard case .fixed(let commit, _, _) = finding.state, held.contains(commit) else { continue }
     var groupEvents = 0
     if case .group(let group, _) = finding.subject {

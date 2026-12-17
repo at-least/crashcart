@@ -191,6 +191,8 @@ struct StateJSON: Encodable {
 struct GapJSON: Encodable {
   /// notRegistered or noSymbolFile.
   var gap: String
+  /// A server's service is named by its SDK's configuration, client text as a version is.
+  var untrustedService: String
   var untrustedVersion: String
   var untrustedBuild: String
   var debugID: String?
@@ -202,6 +204,7 @@ struct GapJSON: Encodable {
   enum CodingKeys: String, CodingKey {
     case gap, kind, step
     case untrustedBinary = "untrusted_binary"
+    case untrustedService = "untrusted_service"
     case untrustedVersion = "untrusted_version"
     case untrustedBuild = "untrusted_build"
     case debugID = "debug_id"
@@ -210,12 +213,14 @@ struct GapJSON: Encodable {
   init(_ gap: Gap, project: String) {
     step = gap.step(project: project)
     switch gap {
-    case .notRegistered(let version, let build):
+    case .notRegistered(let service, let version, let build):
       self.gap = "notRegistered"
+      untrustedService = service
       untrustedVersion = version
       untrustedBuild = build
-    case .noSymbolFile(let version, let build, let id, let binary):
+    case .noSymbolFile(let service, let version, let build, let id, let binary):
       untrustedBinary = binary
+      untrustedService = service
       self.gap = "noSymbolFile"
       untrustedVersion = version
       untrustedBuild = build

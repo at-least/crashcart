@@ -22,7 +22,7 @@ extension Routes {
     var event = EventJSON(
       id: report.id.rawValue, project: report.project, kind: report.kind.rawValue,
       receivedAtMs: report.receivedAt.rawValue / 1_000, version: report.version,
-      build: report.build, installID: report.installID,
+      build: report.build, installID: report.instance,
       untrustedBody: body.map { String(decoding: $0.prefix(maxEventBodyBytes), as: UTF8.self) },
       truncated: (body?.count ?? 0) > maxEventBodyBytes)
     switch report.symbolication {

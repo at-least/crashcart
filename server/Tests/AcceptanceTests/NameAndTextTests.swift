@@ -81,7 +81,7 @@ import VigilHarness
       headers: [(name: "Authorization", value: "Bearer \(ci)")], body: Data("no symbol file".utf8))
     #expect(upload.status == 400)
     let wrongScope = try await server.send(
-      .post, "/api/v1/releases?project=shop&version=1&build=1",
+      .post, "/api/v1/releases?project=shop&service=android&version=1&build=1",
       headers: [(name: "Authorization", value: "Bearer \(agent)")], body: Data())
     #expect(wrongScope.status == 403)
     let journal = try server.journal()

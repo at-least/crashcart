@@ -35,7 +35,7 @@ extension ReadTx {
       }
       return FixedFinding(
         id: finding.id, projectID: finding.projectID, commit: commit, declaredAt: declaredAt,
-        deploys: try deploys(holding: commit, project: finding.projectID))
+        deploys: try deploys(holding: commit, service: finding.serviceID))
     }
   }
 }

@@ -5,7 +5,7 @@ import OneSQLite
 extension IngestKey {
   init(row: SQLiteRow) throws {
     self.init(
-      key: try row["key"], projectID: try row.raw("project_id"),
+      key: try row["key"], projectID: try row.raw("project_id"), kind: try row.raw("kind"),
       createdAt: try row.raw("created_at"))
   }
 }
@@ -18,10 +18,13 @@ extension APIToken {
 }
 
 extension WriteTx {
-  public func insertIngestKey(_ key: String, project: ProjectID, at now: Timestamp) throws {
+  public func insertIngestKey(
+    _ key: String, project: ProjectID, kind: IngestKeyKind, at now: Timestamp
+  ) throws {
     try db.execute(
       """
-      INSERT INTO ingest_keys (key, project_id, created_at) VALUES (\(key), \(project.rawValue), \(now.rawValue))
+      INSERT INTO ingest_keys (key, project_id, kind, created_at)
+      VALUES (\(key), \(project.rawValue), \(kind.rawValue), \(now.rawValue))
       """)
   }
 
@@ -85,21 +88,22 @@ extension ReadTx {
     }
   }
 
-  public func project(ingestKey: String) throws -> Project? {
+  /// The project the key is of, and the key's kind.
+  public func project(ingestKey: String) throws -> (Project, kind: IngestKeyKind)? {
     try db.row(
       """
-      SELECT projects.id, projects.slug FROM projects JOIN ingest_keys ON ingest_keys.project_id = projects.id
-      WHERE ingest_keys.key = \(ingestKey)
+      SELECT projects.id, projects.slug, ingest_keys.kind FROM projects
+      JOIN ingest_keys ON ingest_keys.project_id = projects.id WHERE ingest_keys.key = \(ingestKey)
       """
-    ).map(Project.init(row:))
+    ).map { (try Project(row: $0), try $0.raw("kind")) }
   }
 
   /// A project's keys, oldest first.
   public func ingestKeys(of project: ProjectID) throws -> [IngestKey] {
     try db.rows(
       """
-      SELECT key, project_id, created_at FROM ingest_keys WHERE project_id = \(project.rawValue)
-      ORDER BY created_at, key
+      SELECT key, project_id, kind, created_at FROM ingest_keys WHERE project_id = \(project.rawValue)
+      ORDER BY created_at, rowid
       """
     ).map(IngestKey.init(row:))
   }
