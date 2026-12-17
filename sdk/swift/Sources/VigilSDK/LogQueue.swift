@@ -19,8 +19,6 @@ import VigilWire
 ///
 /// Not Sendable: Recorder holds it in its Mutex.
 final class LogQueue {
-  /// Lines are sealed before their batch passes half the limit, leaving the launch and the envelope room to spare.
-  static let maxPendingBytes = batchLimitBytes / 2
   static let maxLinesPerBatch = 500
   /// The lines a problem outside the sample is sent with: a guess, measured on no app.
   static let contextLines = 50
@@ -35,6 +33,8 @@ final class LogQueue {
 
   private let dir: URL
   private let cap: Int
+  /// Lines are sealed before their batch passes half the cap, leaving the launch and the envelope room to spare.
+  private var maxPendingBytes: Int { cap / 2 }
   private let current: URL
   private let currentLaunch: URL
   private let currentOperations: URL
@@ -62,15 +62,16 @@ final class LogQueue {
   }
 
   /// Opens the queue for `launch`, which every batch of this launch names, and answers how many lines a previous
-  /// launch left that could not be read: a partial last line (the process died writing it), or every line when the
-  /// launch they were written under cannot be read. A killed launch's held problems are released as they were
+  /// launch left that could not be read (a partial last line, the process died writing it, or every line when the
+  /// launch they were written under cannot be read) and how many it left past the cap, never written. A killed launch's held problems are released as they were
   /// written, its lines sealed under it, and the operations it never ended recorded.
-  func open(launch: API.Launch) throws -> Int {
+  func open(launch: API.Launch) throws -> (unreadable: Int, tooLarge: Int) {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     for held in try heldFiles() {
       try release(held, count: 1)
     }
     var unreadable = 0
+    var tooLarge = 0
     var before: API.Launch?
     if FileManager.default.fileExists(atPath: currentLaunch.path) {
       let left = try readLines(current)
@@ -79,7 +80,8 @@ final class LogQueue {
       if let written = try? JSONDecoder().decode(API.Launch.self, from: written) {
         before = written
         unreadable = left.unreadable + leftOperations.unreadable
-        _ = try seal(lines: left.lines, operations: leftOperations.operations, under: written)
+        tooLarge = try seal(
+          lines: left.lines, operations: leftOperations.operations, under: written)
       } else {
         unreadable =
           left.lines.count + left.unreadable + leftOperations.operations.count
@@ -95,7 +97,7 @@ final class LogQueue {
     // again under the same launch before, and vigil keeps the first of one span it is sent
     try recordNotEnded(under: Self.underTheLaunchBefore(before, running: launch))
     try encoder.encode(launch).write(to: currentLaunch, options: .atomic)
-    return unreadable
+    return (unreadable, tooLarge)
   }
 
   /// Appends `line` to `current.items`, sealing the records before it first when they would pass a batch's share; the
@@ -121,7 +123,7 @@ final class LogQueue {
   }
 
   private func sealBeforePassing(_ bytes: Int) throws -> Int {
-    pendingRecords > 0 && pendingBytes + bytes > Self.maxPendingBytes ? try seal() : 0
+    pendingRecords > 0 && pendingBytes + bytes > maxPendingBytes ? try seal() : 0
   }
 
   private func counted(_ bytes: Int) throws -> Int {

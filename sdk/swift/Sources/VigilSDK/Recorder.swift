@@ -61,8 +61,9 @@ final class Recorder: Sendable {
         timer.setEventHandler { self.run { try $0.tick() } }
         timer.resume()
         $0.timer = timer
-        let unreadable = try $0.items.open(launch: $0.launch)
+        let (unreadable, tooLarge) = try $0.items.open(launch: $0.launch)
         $0.opened = true
+        try $0.sayTooLarge(tooLarge)
         if $0.launch.sampled {
           try $0.items.sealStart()
         }
@@ -265,6 +266,10 @@ private struct Recording {
       if opened {
         try? items.forgetRunning()
       }
+      // nothing runs after a stop: left, the timer would wake the queue every tick for the life of the process, and
+      // its handler keep the recorder
+      timer?.cancel()
+      timer = nil
     }
   }
 

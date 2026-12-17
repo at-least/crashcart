@@ -15,7 +15,7 @@ import VigilWire
   try cutLineAtTheEnd(of: dir, Array(#"{"at_ms"#.utf8))
 
   let second = LogQueue(dir: dir)
-  #expect(try second.open(launch: launch("2.2")) == 1)
+  #expect(try second.open(launch: launch("2.2")).unreadable == 1)
   _ = try second.append(line("c"))
   _ = try second.seal()
 
@@ -34,7 +34,7 @@ import VigilWire
   try cutLineAtTheEnd(of: dir, Array(#"{"message":"\#u{FC}"#.utf8).dropLast())
 
   let second = LogQueue(dir: dir)
-  #expect(try second.open(launch: launch("2.2")) == 1)
+  #expect(try second.open(launch: launch("2.2")).unreadable == 1)
   #expect(try sealed(second).map(\.messages) == [["a"]])
 }
 
@@ -47,7 +47,7 @@ import VigilWire
   let left = try ["a", "b"].map { try OneRPCWire.encoder.encode(line($0)) + Data("\n".utf8) }
   try Data(left.joined()).write(to: dir.appending(path: "current.items"))
   let queue = LogQueue(dir: dir)
-  #expect(try queue.open(launch: launch("2.2")) == 2)
+  #expect(try queue.open(launch: launch("2.2")).unreadable == 2)
   #expect(try queue.batches() == [])
   _ = try queue.append(line("c"))
   _ = try queue.seal()
@@ -58,7 +58,7 @@ import VigilWire
   let dir = try temporaryDirectory()
   _ = try LogQueue(dir: dir).open(launch: launch("2.1"))
   let second = LogQueue(dir: dir)
-  #expect(try second.open(launch: launch("2.2")) == 0)
+  #expect(try second.open(launch: launch("2.2")).unreadable == 0)
   #expect(try second.batches() == [])
 }
 
@@ -67,7 +67,7 @@ import VigilWire
   let dir = try temporaryDirectory()
   try OneRPCWire.encoder.encode(launch("2.1")).write(to: dir.appending(path: "current.launch"))
   let queue = LogQueue(dir: dir)
-  #expect(try queue.open(launch: launch("2.2")) == 0)
+  #expect(try queue.open(launch: launch("2.2")).unreadable == 0)
   _ = try queue.append(line("a"))
   _ = try queue.seal()
   #expect(try sealed(queue).map(\.version) == ["2.2"])
@@ -162,6 +162,20 @@ import VigilWire
   let batches = try sealed(queue)
   #expect(batches.map(\.logs.count) == [1, 1, 1, 1, 1])
   #expect(try queue.batches().allSatisfy { try Data(contentsOf: $0).count <= batchLimitBytes })
+}
+
+/// Lines are sealed before they pass half the queue's own cap, not the limit's: under a smaller cap, three lines of
+/// half of it go in three batches, none past the cap.
+@Test func linesPastHalfTheQueuesCapAreSealedBeforeTheyPassIt() throws {
+  let queue = LogQueue(dir: try temporaryDirectory(), cap: 4_096)
+  _ = try queue.open(launch: launch("2.1"))
+  var tooLarge = 0
+  for _ in 0..<3 {
+    tooLarge += try queue.append(line(String(repeating: "z", count: 2_000)))
+  }
+  tooLarge += try queue.seal()
+  #expect(tooLarge == 0)
+  #expect(try sealed(queue).map(\.logs.count) == [1, 1, 1])
 }
 
 /// A launch outside the sample: its batches send no line of itself.

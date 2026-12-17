@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 import VigilWire
 
@@ -69,4 +70,32 @@ import VigilWire
   #expect(
     Vigil.dropped("an operation begun", nil)
       == "vigil dropped an operation begun before Vigil.start")
+}
+
+/// An Info.plist's version or build that is empty is none, as vigil refuses a launch that names an empty one with 400:
+/// `start` ends the app at once, as it does for one with none.
+@Test func anEmptyVersionOrBuildIsNone() {
+  #expect(Vigil.release("CFBundleVersion", in: ["CFBundleVersion": "219"]) == "219")
+  #expect(Vigil.release("CFBundleVersion", in: ["CFBundleVersion": ""]) == nil)
+  #expect(Vigil.release("CFBundleShortVersionString", in: ["CFBundleVersion": "219"]) == nil)
+  #expect(Vigil.release("CFBundleVersion", in: nil) == nil)
+}
+
+/// A second `start` traps before it opens anything: a second recorder on the queue would seal the first's lines and
+/// count a second session.
+@Test func aSecondStartTrapsBeforeItOpensTheQueue() async {
+  await #expect(processExitsWith: .failure) {
+    let slot = Mutex<Vigil.Started?>(nil)
+    Vigil.begin(in: slot, firstStart)
+    Vigil.begin(in: slot, secondStart)
+  }
+}
+
+private func firstStart() -> Vigil.Started {
+  .appExtension(installID: installA)
+}
+
+/// Ends the process as a success: a second `start` that runs it opened before it trapped.
+private func secondStart() -> Vigil.Started {
+  exit(0)
 }

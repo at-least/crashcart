@@ -75,10 +75,7 @@ public enum Vigil: Sendable {
   /// (`https://vigil.example.com`), key the project's ingest key.
   public static func start(url: URL, key: String) {
     guard records(bundle: Bundle.main.bundleURL) else {
-      started.withLock {
-        precondition($0 == nil, "Vigil.start was called twice")
-        $0 = .appExtension(installID: UUID().uuidString.lowercased())
-      }
+      begin(in: started) { .appExtension(installID: UUID().uuidString.lowercased()) }
       systemLog(
         "vigil records nothing in the app extension \(Bundle.main.bundleURL.lastPathComponent): the app records"
       )
@@ -91,33 +88,33 @@ public enum Vigil: Sendable {
     }
     let binaries = appBinaries(
       executable: Bundle.main.executableURL, frameworks: Bundle.main.privateFrameworksURL)
-    let opened = open(
-      dir: URL.applicationSupportDirectory.appendingPathComponent("vigil"),
-      launch: { installID, sampling in
-        API.Launch(
-          installID: installID, version: info("CFBundleShortVersionString"),
-          build: info("CFBundleVersion"),
-          environment: environment,
-          osVersion:
-            "\(osVersion.majorVersion).\(osVersion.minorVersion).\(osVersion.patchVersion)",
-          deviceModel: deviceModel(),
-          platform: .ios(
-            API.IOSBuild(
-              executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)),
-          sampled: sampling.sampled, rate: sampling.rate, threshold: sampling.threshold)
-      },
-      sender: HTTPSender(url: url, key: key, session: URLSession(configuration: .ephemeral)),
-      now: { Date() },
-      // since boot, sleep included: an operation the user waited on through it took that long
-      elapsedMs: { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }, say: systemLog
-    )
-    started.withLock {
-      precondition($0 == nil, "Vigil.start was called twice")
-      $0 = .recording(opened)
+    let version = info("CFBundleShortVersionString")
+    let build = info("CFBundleVersion")
+    begin(in: started) {
+      let opened = open(
+        dir: URL.applicationSupportDirectory.appendingPathComponent("vigil"),
+        launch: { installID, sampling in
+          API.Launch(
+            installID: installID, version: version, build: build,
+            environment: environment,
+            osVersion:
+              "\(osVersion.majorVersion).\(osVersion.minorVersion).\(osVersion.patchVersion)",
+            deviceModel: deviceModel(),
+            platform: .ios(
+              API.IOSBuild(
+                executableUUID: executableUUID.uuidString.lowercased(), appBinaries: binaries)),
+            sampled: sampling.sampled, rate: sampling.rate, threshold: sampling.threshold)
+        },
+        sender: HTTPSender(url: url, key: key, session: URLSession(configuration: .ephemeral)),
+        now: { Date() },
+        // since boot, sleep included: an operation the user waited on through it took that long
+        elapsedMs: { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1_000_000) }, say: systemLog
+      )
+      let subscriber = MetricKitSubscriber(recorder: opened)
+      MXMetricManager.shared.add(subscriber)
+      metricKit.withLock { $0 = subscriber }
+      return .recording(opened)
     }
-    let subscriber = MetricKitSubscriber(recorder: opened)
-    MXMetricManager.shared.add(subscriber)
-    metricKit.withLock { $0 = subscriber }
   }
 
   // .public: os.Logger writes an interpolated String as <private> outside a debugger
@@ -312,10 +309,25 @@ public enum Vigil: Sendable {
 
   private static let droppedSaid = Mutex(false)
 
-  private static func info(_ key: String) -> String {
-    guard let value = Bundle.main.object(forInfoDictionaryKey: key) as? String else {
-      preconditionFailure("Info.plist has no \(key)")
+  /// Claims `slot` for what `make` begins, run only once the slot is found empty: a second `start` traps before it
+  /// opens the queue or starts a second recorder on it.
+  static func begin(in slot: borrowing Mutex<Started?>, _ make: () -> Started) {
+    slot.withLock {
+      precondition($0 == nil, "Vigil.start was called twice")
+      $0 = make()
     }
+  }
+
+  private static func info(_ key: String) -> String {
+    guard let value = release(key, in: Bundle.main.infoDictionary) else {
+      preconditionFailure("Info.plist has no \(key), or an empty one, which vigil refuses")
+    }
+    return value
+  }
+
+  /// `key`'s value in the Info.plist `info`: nil where it has none, or an empty one, which vigil refuses with 400.
+  static func release(_ key: String, in info: [String: Any]?) -> String? {
+    guard let value = info?[key] as? String, !value.isEmpty else { return nil }
     return value
   }
 

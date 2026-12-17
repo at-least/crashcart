@@ -291,6 +291,39 @@ private struct Recording {
     ])
 }
 
+/// The lines a killed launch left that would make a batch past the cap are dropped and said, as a seal's are.
+@Test func linesAKilledLaunchLeftPastTheCapAreSaid() throws {
+  let dir = try temporaryDirectory()
+  let killed = LogQueue(dir: dir)
+  _ = try killed.open(launch: launch("2.1"))
+  for _ in 0..<3 {
+    _ = try killed.append(line(String(repeating: "x", count: 2_000)))
+  }
+  let recording = Recording()
+  let recorder = try recording.recorder(dir: dir, cap: 4_000)
+  recorder.start()
+  recorder.tickNow()
+  #expect(
+    recording.sender.sent.flatMap(\.messages) == ["vigil.queue status=too_large dropped_lines=3"])
+}
+
+/// A stopped recorder cancels its timer: left, it would wake the queue every tick for the life of the process, its
+/// handler holding the recorder.
+@Test func aStoppedRecorderCancelsItsTimer() throws {
+  let recording = Recording()
+  weak var gone: Recorder?
+  do {
+    let recorder = try recording.recorder()
+    recorder.start()
+    recorder.settle()
+    recorder.stop(CocoaError(.fileWriteOutOfSpace))
+    recorder.settle()
+    recorder.settle()
+    gone = recorder
+  }
+  #expect(gone == nil, "the stopped recorder's timer still holds it")
+}
+
 /// A launch vigil refuses every batch of sends its refusal's line once: said at every refusal, the line's own batch
 /// would be refused in turn, and sent again at every tick.
 @Test func aLaunchVigilRefusesStopsSending() throws {
