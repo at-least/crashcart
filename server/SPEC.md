@@ -19,8 +19,8 @@ A project is one codebase: its iOS and Android apps and its servers are its **se
 (an install of an app, a process of a server, however many machines a cluster runs) reports to the one crashcart.
 Apps send through crashcart's own SDKs: their platform's crash, hang and exit reports, their log lines, an error they
 log with where it was logged, and **operations**, a named piece of work (a purchase, a sign-in, a sync) with its
-outcome and duration. Servers send OpenTelemetry's logs and traces over OTLP: their log lines, and each span is an
-operation too. An app's request carries a W3C `traceparent`, so a failure the app saw and the server's lines of that
+outcome and duration. Servers send through crashcart's server SDK, on the same wire: their log lines, and each
+span their framework or libraries make is an operation too. An app's request carries a W3C `traceparent`, so a failure the app saw and the server's lines of that
 request are one trace.
 
 The aim is enough to judge, never every record. Normal traffic is sampled at its source, by install for an app and by
@@ -68,16 +68,15 @@ None of these can be redesigned; the design takes them as they are.
   testdata by the scripts beside it.
 - **The tombstone schema**: Android's `tombstone.proto` (platform/system/core/debuggerd/proto), at Android 14's
   release tag, under Apache 2.0 (THIRD_PARTY_NOTICES.md names it).
-- **OpenTelemetry**: OTLP over HTTP with protobuf bodies (`/v1/logs`, `/v1/traces`), its messages those of
-  opentelemetry-proto at a release tag, under Apache 2.0, which THIRD_PARTY_NOTICES.md names from the stage that
-  commits their generated Swift. A resource names its `service.name`, `service.version` and `service.instance.id`
-  and its `deployment.environment.name`; a log record its time, severity number, body, attributes, trace id and span
-  id; a span its trace id, span id, parent span id, name, start and end, status and attributes. The W3C Trace
-  Context's `traceparent` is a version, a 16-byte trace id, an 8-byte parent span id and flags whose lowest bit says
-  sampled. A Swift server exports through swift-otel (the Swift Server Workgroup's, on swift-log and
-  swift-distributed-tracing, its OTLP/HTTP exporter on AsyncHTTPClient); its log handler is read to put a record's
-  call site in `code.file.path`, `code.function.name` and `code.line.number`, which no record on the wire has yet
-  shown (stage 23's first check).
+- **The Swift server ecosystem's APIs**: swift-log's `LogHandler`, which every logger call reaches with its level,
+  message, metadata and its call's `file` (`#fileID` form), `function` and `line`; and swift-distributed-tracing's
+  `Tracer` and `Instrument` (`InstrumentationSystem.bootstrap`), whose spans Hummingbird's `TracingMiddleware` and
+  other libraries on that API start with no code of the server's: a route's span is named by its route's template
+  (`/items/{id}`, seen with Hummingbird 2.29.0), carries `http.response.status_code`, and is set to an error status
+  when the handler throws, not when it returns a 5xx answer. Its `Instrument` sees a request's headers, so the
+  incoming `traceparent` and `tracestate` are read there. The W3C Trace Context's `traceparent` is a version, a
+  16-byte trace id, an 8-byte parent span id and flags whose lowest bit says sampled; its `tracestate` is a list of
+  `key=value` entries, each vendor's under a key of its own.
 - **The reader**: an agent in a Claude Code session, through MCP or the CLI. Every tool's description is in every
   session's context, and every byte of an answer is tokens it reads: a tool and an answer each cost every session that
   meets them.
@@ -92,16 +91,16 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | Name | Meaning |
 |---|---|
 | project | one codebase; it has ingest keys, and its apps and servers are its services |
-| service | one of a project's programs: an app's, named by its platform (`ios`, `android`), or a server's, by its OTLP `service.name`; its kind is `app` or `server` |
-| release | (service, version, build): what an app's SDK reads from the build and its release step registers; a server's `service.version`, a commit, with no build |
+| service | one of a project's programs: an app's, named by its platform (`ios`, `android`), or a server's, by the name its server SDK is configured with; its kind is `app` or `server` |
+| release | (service, version, build): what an app's SDK reads from the build and its release step registers; a server's version, the commit its SDK is configured with, with no build |
 | registration | CI's or a deploy step's record of a release's commits; never a deploy |
-| instance | one running copy of a service: an app's **install** (one copy on one device, a random UUID the SDK keeps; never an account) or a server's process (its `service.instance.id`) |
+| instance | one running copy of a service: an app's **install** (one copy on one device, a random UUID the SDK keeps; never an account) or a server's process (a random UUID its SDK makes at the process's start) |
 | session | one start of an instance: an app's launch with the SDK started in it, a server's process start |
 | line | one log line an instance wrote: time, severity, message, attributes, and the trace and span it was written in |
-| operation | one named piece of work with its outcome (`ok` or `failed`, with a reason), its duration and attributes, in a trace: an app's `Crashcart.operation` and a server's span are both one; a **root** operation is one that began in its own process: every operation of an app, and a server's span with no parent or a remote one (its parent in another process, as its span context says), which the processor marks `crashcart.root` (without the processor, a span of kind `SERVER` or `CONSUMER`); a server's span is a root whether or not an app's operation is its parent |
+| operation | one named piece of work with its outcome (`ok` or `failed`, with a reason), its duration and attributes, in a trace: an app's `Crashcart.operation` and a server's span are both one; a **root** operation is one that began in its own process: every operation of an app, and a server's span with no parent or a remote one (its parent in another process, as its context says), which the server SDK marks `root` on the wire; a server's span is a root whether or not an app's operation is its parent |
 | trace | the operations and lines of one trace id, across an app and the servers its requests reached |
 | report | one platform report (an Android exit record or a MetricKit diagnostic, stored as the platform wrote it), or a logged error |
-| logged error | a line at or above its service's threshold (`error` unless set), sent as a report of its own with its **site**, where it was logged: Swift's `#fileID`, `#function` and `#line`, the JVM's stack past the SDK, or a server record's `code.*` attributes; an app sends a site's first one a launch |
+| logged error | a line at or above its service's threshold (`error` unless set), sent as a report of its own with its **site**, where it was logged: Swift's `#fileID`, `#function` and `#line`, the JVM's stack past the SDK, or a server's logger call's `file`, `function` and `line`; an SDK sends a site's first one a launch |
 | error | a report that is a crash, a hang or a logged error; a kill is a report, not an error, and a crashed session when the user could see the process (6.2); a logged error crashes no session |
 | problem | what is always sent, whatever the sampling: an error, a kill the user saw, a failed operation, an operation past its time budget |
 | sampling | which instances (an app's, by its install id) or traces (a server's, by trace id) send what is not a problem; a record's **weight** is the inverse of the rate it was sampled at, and a problem's is 1; a record is **sampled** when its install or trace was, a problem's too, and only sampled records are an operation's rate rules' population (6.3) |
@@ -115,7 +114,7 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | setup gap | a release step's missing part (a registration, a symbol file); computed when read, never stored |
 | brief | a finding rendered for an agent: Markdown, bounded, deterministic |
 | symbol file | what a release step uploads so frames resolve: an R8 mapping, a dSYM's DWARF file, an unstripped ELF library; found by the debug id inside it |
-| credential | an ingest key (a project's: of kind `app`, which every app binary holds and only `SendRecords` and `GetSettings` take, or `server`, which only its servers' environments hold and only OTLP takes) or an API token (scope `ci` or `agent`) |
+| credential | an ingest key (a project's: of kind `app`, which every app binary holds, or `server`, which only its servers' environments hold; `SendRecords` and `GetSettings` take both, each for its own platforms) or an API token (scope `ci` or `agent`) |
 
 A finding's subject and state are enums, so a state that cannot occur cannot be written:
 
@@ -197,8 +196,8 @@ window's rows, never the table's.
   version and device model, the app's binaries on iOS: those the report's own release recorded, else the sending
   launch's `platform.ios.appBinaries`), which grouping and the counts read beside the body; a server's report has
   none. `kind` is `androidExit`, `metricKitDiagnostic` or `loggedError`. `dedupe_key` is (install, pid, timestamp)
-  for an exit record, the payload's hash for a diagnostic, (install, batch, its place in the batch) for an app's
-  logged error and (instance, trace, span, time) for a server's, whose body is the server's own JSON of it.
+  for an exit record, the payload's hash for a diagnostic, (instance, batch, its place in the batch) for a
+  logged error, an app's or a server's.
   `symbolication` is `waiting`, `done(Resolved)` (the worker read the report: its outcome, and its error's exceptions
   with their frames, each frame saying what its symbol file named), `raw(Unresolved)` (the body is no report the
   server reads, or its file is gone) or `failed(FailedRead)` (a file it needs could not be read: which, the attempts,
@@ -277,8 +276,8 @@ names none and stopping would stop every later launch. One process records, the 
 processes and an iOS app extension record nothing (below).
 
 **What an install sends.** An install is sampled when the first 8 bytes of the SHA-256 of its install id, read as a
-fraction, are under its service's rate; the trace ids it makes carry that as their sampled flag, so a server follows
-it. A sampled install sends everything: its launch (a session), its lines, its operations and its problems. Any other
+fraction, are under its service's rate; the trace ids it makes carry that as their sampled flag, and its rate in
+crashcart's `tracestate` entry (`crashcart=r:<rate>`), so a server follows it (5.4). A sampled install sends everything: its launch (a session), its lines, its operations and its problems. Any other
 install sends its problems alone: a platform report, a logged error, a failed operation and one past its time
 budget, each with the last `contextLines` lines the device kept before it (a ring of the launch's lines and the
 launch's before, which the SDK keeps on disk whether or not it sends them), and those lines count nothing (`weight`
@@ -323,7 +322,7 @@ a version or a build does: no dSYM could be found for its frames.
 - **The batch.** `batchID` and the launch's `installID` are lowercase UUIDs; `launch` holds `version` and `build`,
   `environment`, `osVersion`, `deviceModel`, `sampled` with the `rate` it was decided at, the `threshold` its logged
   errors were sent at, and `platform`, which is
-  `ios` or `android` with what that platform's builds alone have, and which names the service; `records` is the
+  `ios`, `android` or `server` (its service's name) with what that platform alone has, and which names the service; `records` is the
   batch's lines, operations and reports, each report an `androidExit`, a `metricKitDiagnostic` or a `loggedError`.
   Ingest (`Ingest.plan`) refuses with 400 a batch whose ids are no UUIDs, an empty `version` or `build` (no release is
   named ""), a rate outside (0, 1], an exit record's `traceBase64` that is no base64 or a number of its past Android's
@@ -428,7 +427,7 @@ such a file.
   release step sends it last, so a release whose symbol files were refused is not registered; a server's deploy step
   sends it before the new release starts, so the deploy its first record makes has its range. It never makes a
   deploy, and CI never waits for a verdict.
-- `project create` prints the curl calls, the SDKs' start call and the processor's settings.
+- `project create` prints the curl calls, the apps' SDKs' start call and the server SDK's configuration.
 
 ### 5.3 The agents
 
@@ -463,7 +462,7 @@ the fields marks which of them are a client's (`untrusted`).
   (a service's unsymbolicated errors of the last week, with the files they lacked, 6.5), `noSignal` (nothing ever
   arrived for a service), `staleSignal` (nothing for 24 hours, `signalStaleAfter`), `noDeploy` (a service sends, and no
   release of it became a deploy), `unsettledFix` (a fix no deploy settled, 6.5), `setupGap` (a release step's gaps, by
-  the setup item's id), `noSite` (a server's lines at its threshold in the last week that named no site, 5.4),
+  the setup item's id),
   `tooManyOperationNames` (a service past `maxOperationNames`, with its newest names counted as `(other)`) and
   `rowsPastBudget` (a service that stored more rows a day than `rowsPerDayBudget`, with the
   rate that would have kept it under). At most about 2 KiB (`maxStatusBytes`, a guess, measured on no app); a project past it is one line naming
@@ -551,54 +550,52 @@ the fields marks which of them are a client's (`untrusted`).
   shape); configuration is the CLI and the environment. A `HEAD` of any path is answered as its `GET` without the
   body, so an uptime probe that sends one reads the status a GET would and writes no `api: refused` line.
 
-### 5.4 The servers' OTLP
+### 5.4 The servers' SDK
 
-A server sends OpenTelemetry's logs and traces as OTLP/HTTP with protobuf bodies to `POST /v1/logs` and
-`POST /v1/traces`, with the project's `server` ingest key as `Authorization: Bearer` (OTLP exporters' headers setting; an `app`
-key, which any app binary holds, is refused 401, as one forged record would make a service or deploy a release), gzip
-or plain, under the same body limit as an app's batch. crashcart reads them with swift-protobuf's types generated from
-opentelemetry-proto at one release tag (committed and regenerated as `tombstone.proto`'s are, 11 of section 10), and
-reads only what 2 names; OTLP/JSON and gRPC are not taken. A resource's `service.name` names the service (made `server`
-on its first record), `service.version` its release (a commit, whole or short, which a registration names in full),
-`service.instance.id` its instance, and `deployment.environment.name` its environment, where only `production`
-counts, as an app's: a resource that names none counts nothing, as a developer's machine runs the same exporter. A resource without `service.name` or `service.version` is refused with 400, naming the attribute:
-a record crashcart cannot place in a release judges nothing. The answer is OTLP's: 200 with an empty
-`Export…ServiceResponse`, or `partial_success` naming how many records it dropped and why; 400 for a body it cannot
-read, which an exporter does not send again; 429 and 503 with `Retry-After`, which it does.
+A server takes `CrashcartServer`, a Swift package of this repository's (sdk/server), at the same tag as the apps' SDKs.
+It is a swift-log `LogHandler` and a swift-distributed-tracing `Tracer` and `Instrument`, bootstrapped at the
+server's entry beside whatever handler the server already logs to (`MultiplexLogHandler`), so every logger call and
+every span Hummingbird's `TracingMiddleware` and other libraries on that API make reach it with no other change to the
+server's code. It is configured with the crashcart URL, the project's `server` ingest key, its service's name, its
+version (the commit) and its environment, and makes an instance id at each start. It takes swift-log,
+swift-distributed-tracing, AsyncHTTPClient and CrashcartWire alone (the gate's dependency check holds the list):
+AsyncHTTPClient sends, as URLSession on Linux is FoundationNetworking, a separate implementation over libcurl.
 
-- **A log record** is a line: its time, its severity number read into the four severities (OTel's 1–8 none, kept as
-  `info`, 9–12 info, 13–16 warn, 17–20 error, 21–24 fatal), its body as the message, its attributes, its trace and span.
-  One at or above the threshold its processor sent it at (`crashcart.threshold`, from the
-  server's `CRASHCART_THRESHOLD`; crashcart's setting for the service where a record has none) that holds `code.file.path` and `code.function.name` is also a logged error,
-  its site those two and `code.line.number`; one without them is a line alone, and `status` says how many a service's
-  week had (`noSite`), as their exporter lacks what grouping reads.
-- **A span** is an operation: its name, its status (`ERROR` failed, with its message as the reason; else ok), its
-  duration, attributes, trace, span and parent. A span the processor marked `crashcart.root` (no parent, or a remote one), or without the processor
-  one of kind `SERVER` or `CONSUMER`, is a root, whose count is the server's exposure: a request an app's operation
-  made is a root of the server it reached, so exposure does not shrink as an app wraps more of its requests, and it is
-  decided from the record alone, as the app's side of the trace may come later or never.
-- **Sampling.** The server's processor (below) decides each trace's sampling at its local root. A trace an app began
-  comes with the app's decision: the `traceparent`'s sampled flag, and the app's rate in its `tracestate` (OTel's
-  `ot=th:` threshold, which an app's SDK writes), so a sampled install's request is sampled on every server it reaches
-  and a flag of 0 sends its problems alone there too. Any other trace is decided by the trace id's first 8 bytes, as a
-  fraction, under the server's rate (`CRASHCART_SAMPLE_RATE`), the same test on every server, so a trace is sampled on
-  all of them or none, and its `tracestate` carries that rate on to the next. Each record carries
-  `crashcart.sampled` and `crashcart.rate`, the rate that decided. Ingest then keeps a sampled record only when its
-  trace id is also under the service's rate in crashcart (1 unless `service set` lowered it), so the rate can be
-  lowered without a deploy and the dropped part is the same traces on every service: a record its own server decided
-  is weighed by the lower of the two rates, as the two tests are of one hash, and one an app decided by the product
-  of the app's rate and crashcart's, as an install's hash and a trace's are independent. A record that is a problem,
-  or a problem's context, is kept whatever the rates, and is `sampled` only when its trace passed both tests: only
-  then does a rate rule count it (6.3). A record without `crashcart.rate` (an exporter without the
-  processor) is taken as sampled at rate 1, then sampled by crashcart's rate as above.
-- **The processor** is a Swift package of this repository's, `CrashcartOTel`, that a server installs in front of
-  swift-otel's exporters: it holds a local root's spans and the lines written in them until that root ends, then
+It speaks the apps' wire: `GetSettings` at its start and daily, naming its release, environment and instance, and
+`SendRecords` batches of `platform` `server`, each with a `batchID`, so a batch sent again is stored once. Its settings
+(the rate, the threshold, each operation's time budget) are crashcart's, set by `service set` as an app's are, so a
+server's are changed without a deploy; until it has them it sends its problems alone. Its queue is in memory, sent
+every few seconds and at a graceful stop: a process that dies loses the records of its last seconds, as a server's own
+crash is not crashcart's to see (9). An `app` key is refused for a server batch, and a `server` key for an app's, as
+any app binary holds an app key and one forged record would make a service or deploy a release.
+
+- **A line** is each logger call at its handler's level or above: its time, its level read into the four severities
+  (`trace`, `debug` and `info` info, `notice` and `warning` warn, `error` error, `critical` fatal), its message, its
+  metadata as attributes, and the trace and span the call was made in. One at or above the threshold is also a
+  logged error, its site the call's `file`, `function` and `line`, sent once a process start for each site with its
+  count, as an app's is.
+- **A span** is an operation: its name, its outcome (failed when its status is an error, with its message as the
+  reason, or when its `http.response.status_code` is 500 or more, as a handler that returns a 5xx answer sets no
+  error status; else ok), its duration, attributes, trace, span and parent. A span with no parent, or whose parent
+  came from another process in a request's `traceparent`, is a root, marked so on the wire, and the roots are the
+  server's exposure: a request an app's operation made is a root of the server it reached, so exposure does not
+  shrink as an app wraps more of its requests, and it is decided where the span is made, as the app's side of the
+  trace may come later or never.
+- **Sampling** is decided at each local root. A trace an app began comes with the app's decision: the `traceparent`'s
+  sampled flag, and the app's rate in crashcart's own `tracestate` entry, `crashcart=r:<rate>` (the rate as a decimal
+  fraction, which an app's SDK writes), so a sampled install's request is sampled on every server it reaches, and a
+  flag of 0 sends its problems alone there too; the record's weight is then the app's rate times the server's, as an
+  install's hash and a trace's are independent. Any other trace is decided by its trace id's first 8 bytes, as a
+  fraction, under the server's rate, the same test on every server, so a trace is sampled on all of them or none, and
+  its outgoing `tracestate` carries that rate on. Each record goes with its `sampled` and its weight, which ingest
+  takes as sent.
+- **A held trace.** The SDK holds a local root's spans and the lines written in them until that root ends, then
   sends all of them when they hold a problem (a failed span, one past its budget, a line at or above the threshold)
-  and else by the sampling, so a problem's request comes whole and a sampled one too. A trace held past
-  `maxHeldTrace` (60 s, or 1,000 records; a guess, measured on no app) is decided on what it holds and the rest follows that decision. A line
-  written in no span is sent when it is a problem, with the service's last `contextLines` lines before it, and else by
-  the rate on its own hash. Without the processor, a problem inside a trace the exporter's own sampler dropped is
-  never sent, which `status` cannot see: the processor is what makes problems always sent.
+  and else by the sampling, so a problem's request comes whole and a sampled one too; the lines and spans sent only as
+  a problem's context have weight 0. A trace held past `maxHeldTrace` (60 s, or 1,000 records; a guess, measured on no
+  app) is decided on what it holds and the rest follows that decision. A line written in no span is sent when it is a
+  problem, with the last `contextLines` lines of the process before it (a ring in memory), and else by the rate on its
+  own hash.
 - A server's deploy step registers its release (5.2) with `service=` and `version=` its commit; no build.
 
 ### 5.5 Server admin
@@ -665,9 +662,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 
 - An app's batch is one write transaction: its `batches` row, its session, its release and installs, its lines and
   operations, its reports with their bodies. What was answered 2xx survives a crash. A batch already stored is
-  answered 200 and changes nothing. An OTLP request is one write transaction too; OTLP has no batch id, so an export
-  sent again stores its lines again, shown twice and counted nowhere, while its operations (unique by trace and span)
-  and its logged errors (by their `dedupe_key`) are stored and counted once.
+  answered 200 and changes nothing. A server's batch is the same, its records of one process.
 - 429 (`BUSY`, retry after 1 s) past 200 requests a second per project, from an actor `serve` owns; the first refusal
   of a second is logged.
 - A report's release is the one it names (an exit record's planted release, a diagnostic's own version and build),
@@ -679,8 +674,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   production record, sent with the `server` key no app holds: a deploy step replaces the release on every instance within minutes, and no tester runs it first.
 - Only `production` counts toward deploys, sessions and rules. A record of any other environment, `debug` or a word
   this server does not know, is stored and judged by nothing.
-- A record's weight is set once, at ingest: `1/rate` for a sampled record that is no problem, at the lower of the rate
-  it was sent at and the service's in crashcart (5.4); 1 for a problem; 0 for a line or an operation sent only as a
+- A record's weight is set once, by the SDK that sent it and taken as sent: `1/rate` for a sampled record that is no
+  problem, at the rate it was sampled at (an app's install's, a server's trace's, 5.4); 1 for a problem; 0 for a line or an operation sent only as a
   problem's context. Each count adds the weight to its `Estimated` and 1 to its `Sampled`, so a later change of rate
   changes no stored count. Beside its weight a record keeps whether its install or trace was sampled (`sampled`), a
   problem's too: an operation's rate rules count the sampled records alone, so the problems that an install or a
@@ -705,7 +700,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   of the database ends the pass (`worker: stopped`), and the report stays due.
 - A MetricKit payload's first crash diagnostic is read: no payload holding two, or a hang diagnostic, has been seen.
 - A logged error is read as one exception: its type is its severity, its message the instance's, its frames its site,
-  a Swift site and a server's `code.*` site one frame that needs no symbol file and a JVM site's frames retraced as a
+  a Swift site (an app's or a server's) one frame that needs no symbol file and a JVM site's frames retraced as a
   Java stack's (a missing mapping leaves it unsymbolicated, as a crash's).
 - A symbol file is parsed once for a report, with no cache between reports (measured under a second for a real 87 MB
   mapping; a synthesized 75 MB one of long members takes 3.3 s in release). An obfuscated JVM
@@ -753,8 +748,8 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   crash the next build's launch sends, whose list may differ, joins the group of those its own build sent; the
   sending launch's `platform.ios.appBinaries` for a release no launch of which was seen); an Android crash by the Java stack or
   the tombstone's crashing thread (its frames in the app's own libraries, under `/data/app/`, when it has any); an ANR
-  by its dump's main thread; a logged error by its site alone: a Swift site by `fileID` and `function`, a server's by
-  `code.file.path` and `code.function.name` (no line, so an edit above it keeps the group), a JVM site by its frames as a crash's are, past the Kotlin SDK's own (a retrace names
+  by its dump's main thread; a logged error by its site alone: a Swift site, an app's or a server's, by `fileID` and `function` (no
+  line, so an edit above it keeps the group), a JVM site by its frames as a crash's are, past the Kotlin SDK's own (a retrace names
   `crashcart.sdk` first where R8 inlined the SDK's `log` into its caller). A logged error's message is in its title,
   `<site>: <message's first line>`, never in its fingerprint: it carries ids, addresses and the device's language,
   which would make one bug many groups. A group's `outcome` (crash, hang, loggedError) is its errors'; it is in the
@@ -782,8 +777,8 @@ installs.
   its rows pass `rowsPerDayBudget` (1,000,000 rows a day, a guess, measured on no app: some hundreds of MB of
   SQLite a day), when `status` says so with the rate that would have kept it under. Nothing lowers it by itself: a rate
   that moves on its own would make the window before and the window after differ in what came, and a test's power with
-  it. An app's settings reach an install within a day (5.1); a server's rate in crashcart is applied at ingest at
-  once, and its processor's in its environment at its next deploy.
+  it. An app's settings reach an install within a day (5.1), a server's process within a day too (5.4); crashcart
+  never samples again at ingest, so a record's weight is the one it was sent with.
 - **A judgement reads estimates and is tested on what came.** Each rule names the population of its count and of its
   exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
   the estimated sessions or roots (`error_rate`, a logged error's fix): sampling adds the noise of an estimate to the
@@ -1153,9 +1148,9 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 - **The status**: the `status` tool and the head of `findings` through the CLI and MCP (AcceptanceTests), its lines
   decided from values (FindingsTests). No page is served, so no test opens a browser, and every test of the server is
   Swift.
-- **The servers' OTLP**: recorded OTLP bodies of swift-otel's, with and without the processor, through ingest's plan
-  (unit tests) and the harness server (acceptance tests); the processor's tests in its own package; and the
-  end-to-end trace of stage 25 on Linux, an app SDK's request through a server with the processor to the harness.
+- **The servers' SDK**: its holding and sampling as unit tests of its package, its batches through ingest's plan
+  (unit tests) and the harness server (acceptance tests), and the end-to-end trace of stage 25 on Linux, an app SDK's
+  request through a Hummingbird server with the SDK to the harness.
 - **Android end to end** on Linux, on an emulator (API 34, e2e/android, started by its emulator.sh), AcceptanceTests'
   `anAndroidAppsCrashesAreBriefedWithTheirFrames`, run when `ANDROID_HOME` is set, one run at a time on a machine
   (CrashcartHarness's `withMachineLock`, an flock whose file names its holder: checkouts are tested in
@@ -1222,7 +1217,8 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
   - The Android SDK takes kotlinx-serialization-json and its two plugins alone; the root Package.swift and
     sdk/swift/Package.swift name no package and the targets CrashcartWire and CrashcartSDK, the second depending on
     the first alone, and sdk/swift/Package.swift also CrashcartWireServer, depending on CrashcartWire alone;
-    Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
+    sdk/server/Package.swift takes swift-log, swift-distributed-tracing, AsyncHTTPClient and the
+    CrashcartWire target alone; Gate/Package.swift takes swift-syntax, OneRPC and OneGate alone. The packages server/Package.swift names are
     held by the manifest check against the list of section 10, by URL (its direct ones: what they bring is theirs).
   - The two SDKs offer one surface: every declaration an app can name (Swift read with swift-syntax, Kotlin by its
     declarations' keywords) has the same name on both, letter case apart, and both have the severities info, warn,
@@ -1238,13 +1234,17 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 - Every record: crashcart samples by design, and what no sampled record and no problem shows is not seen (6.3).
 - Sampling decided in crashcart after the records arrive (holding every trace in its memory until its end to keep the
-  failed ones): it would take every record over the network and lose what it held at a restart; a server's processor
+  failed ones): it would take every record over the network and lose what it held at a restart; a server's SDK
   decides at the source instead (5.4).
-- OpenTelemetry's metrics, and MetricKit's metric payload, none of which has been seen and nothing reads: an
-  operation's count, failures and durations are read from its records.
-- OpenTelemetry in the apps: it has no report a frame of which crashcart can symbolicate (a binary's id and an
-  offset), keeps less across launches than the SDKs do, and would bring a dependency the SDKs refuse (5.1). OTLP/JSON
-  and OTLP over gRPC: the processor and swift-otel send protobuf over HTTP.
+- Metrics (OpenTelemetry's, swift-metrics', MetricKit's metric payload, none of which has been seen): an operation's
+  count, failures and durations are read from its records.
+- OpenTelemetry and OTLP. In the apps it has no report a frame of which crashcart can symbolicate (a binary's id and
+  an offset), keeps less across launches than the SDKs do, and would bring a dependency the SDKs refuse (5.1). In the
+  servers, what makes a problem always sent is a step that holds a trace until its root ends, and swift-otel 1.6.1
+  keeps its processors, sampler and exporters internal (`OTelSpanProcessor`, `OTelLogRecordProcessor`, its exporter
+  protocols), so no such step can stand before its export; its public `Tracer` reports the server's own sampling,
+  not the incoming flag. Without it the servers have one wire with the apps, and their settings from crashcart. A
+  server in another language would need OTLP ingest or an SDK of its own, added when one exists.
 - A server process's own crash: Swift's backtrace goes to its journal, and no record of it reaches crashcart; its
   lines before it do, as any problem's.
 - Health checks, outages, jobs and check-ins.
@@ -1483,19 +1483,12 @@ What the server or an SDK needs is taken in this order:
     RUNBOOK.md lose the daily agent run. Depends on 21. Tests: `findingsNameTheStatusAndRepeatNoneOfIt`,
     `theStatusToolAnswersTheServersStatusToAnAgentToken`, `aFixNoDeploySettledIsAStatusLineSayingWhy`,
     `noToolAsksForAPerson`.
-23. **The apps' new wire.** First, what 2 left unconfirmed of swift-otel is seen on the wire, as this stage's
-    `tracestate` and the processor rest on it: a test server on swift-otel writes a log record and spans, and its
-    OTLP bodies and public API say whether a record holds `code.file.path`, `code.function.name` and
-    `code.line.number`; whether one processor can stand before both exporters and hold a trace's lines and spans until
-    its local root ends; whether it sees an incoming `traceparent`'s flag and `tracestate`; whether a 5xx answer sets
-    the span's status to `ERROR` (else a failure is read from `http.response.status_code`); and whether a span's name
-    is its route's template rather than its path. Where one fails, this file is changed first (the site taken by a
-    LogHandler of the processor's own, the trace held by one exporter of its own, the failure or the name read from
-    the attributes). Then the schema anew: `SendRecords` and `GetSettings`, the launch's `sampled` and `rate`,
-    `records` (lines with their attributes, trace and span; operations; reports), the settings in every answer; the
-    `services` table and `service set|list`; ingest keys of kind `app` and `server`; ingest's weights and `Sampled` beside `Estimated` in every count; lines
+23. **The apps' new wire.** The schema anew: `SendRecords` and `GetSettings`, the launch's `sampled` and `rate`,
+    `platform` `ios`, `android` and `server` (which stage 25's SDK sends), `records` (lines with their attributes, trace and span; operations; reports), the settings in every answer; the
+    `services` table and `service set|list`; ingest keys of kind `app` and `server`, each taken for its own platforms; ingest's weights and `Sampled` beside `Estimated` in every count; lines
     as rows, the line bodies gone. Both SDKs: sampling by install, the settings kept and asked for, the device's
-    ring of lines sent with a problem, `Crashcart.operation` with its `traceparent` and `end`, a site's logged error
+    ring of lines sent with a problem, `Crashcart.operation` with its `traceparent`, its `tracestate`'s
+    `crashcart=r:<rate>` and `end`, a site's logged error
     and an operation's failure sent once a launch with its count. Depends on 22. Tests:
     `aSampledInstallSendsItsLaunchLinesAndOperations`, `anInstallNotSampledSendsItsProblemsWithTheirContextAlone`,
     `anInstallWithNoSettingsYetSendsItsProblemsAlone`, `theSettingsReachAnInstallInEveryAnswer`,
@@ -1510,19 +1503,20 @@ What the server or an SDK needs is taken in this order:
     `anOperationThatFailsAndNoFindingNamesIsUntracked`, `aLowerRateDecidesLaterAndOpensNothingFalse` (with failures from installs not sampled, and a rate changed between
     the windows), `aProblemFromOutsideTheSampleCountsInNoRate`, `operationNamesPastTheCapAreCountedAsOther`,
     `aPercentileIsReadFromTheHistogram`.
-25. **The servers.** OTLP ingest of logs and traces (opentelemetry-proto at one tag, generated and hashed as
-    `tombstone.proto` is), services of kind `server`, a release a deploy at its first record, the registration's
-    `service=`, root operations as exposure, `ServerWindow`, a server's logged errors, crashcart's rate applied at
-    ingest; `CrashcartOTel` in sdk/otel, its own package, which takes swift-otel, swift-log and
-    swift-distributed-tracing alone (the gate's dependency check holding that list, and its gate part on Linux). An
-    end-to-end test on Linux: a harness server, a server process with the processor, and a request made inside an app
-    SDK's operation (the Kotlin SDK's, on the JVM), read back as one trace. Depends on 24. Tests:
-    `anOTLPLogAtTheThresholdWithItsSiteIsALoggedError`, `aSpanIsAnOperationAndARootIsExposure`,
-    `aServersReleaseIsADeployAtItsFirstRecord`, `aResourceWithoutAServiceVersionIsRefused`,
-    `anOTLPRequestWithAnAppsKeyIsRefused`, `aSpanAnAppsOperationMadeIsStillAServersRoot`,
+25. **The servers' SDK.** `CrashcartServer` in sdk/server, its own package, which takes swift-log,
+    swift-distributed-tracing, AsyncHTTPClient and CrashcartWire alone (the gate's dependency check holding that
+    list, and its gate part on Linux): its `LogHandler`, `Tracer` and `Instrument`, the held trace, sampling at the
+    local root by the incoming flag and `crashcart=r:` or the trace id, the in-memory queue and ring. Ingest of
+    server batches: services of kind `server`, a release a deploy at its first production record, the registration's
+    `service=`, root operations as exposure, `ServerWindow`, a server's logged errors. An end-to-end test on Linux: a
+    harness server, a Hummingbird server with the SDK, and a request made inside an app SDK's operation (the Kotlin
+    SDK's, on the JVM), read back as one trace. Depends on 24. Tests:
+    `aServersLogAtTheThresholdIsALoggedErrorAtItsSite`, `aSpanIsAnOperationAndARootIsExposure`,
+    `aServersReleaseIsADeployAtItsFirstRecord`, `aServerBatchWithoutAVersionIsRefused`,
+    `aServerBatchWithAnAppsKeyIsRefused`, `aSpanAnAppsOperationMadeIsStillAServersRoot`,
     `aServersVolumeIsJudgedOnAWholeWindowAlone`,
     `aTraceSampledOnOneServerIsSampledOnEvery`, `aProblemsTraceIsSentWholeWhateverTheRate`,
-    `crashcartsLowerRateDropsTheSameTracesOnEveryService`, `anAppsFailedRequestAndTheServersLinesAreOneTrace`,
+    `aTraceIsSampledAlikeOnEveryServer`, `anAppsFailedRequestAndTheServersLinesAreOneTrace`,
     `aServerDeployDecidesAtTheEndOfItsWindow`.
 26. **The agents' surface compacted.** Every answer as lines under a fields line; `status` whole (each service's
     newest deploy against the one before); `findings` as lines; the brief at 8 KiB with its Subject and Next; the five
@@ -1537,7 +1531,7 @@ What the server or an SDK needs is taken in this order:
       by something else, since a backup that silently stops is the one loss nobody would notice once check-ins go.
     - The server starts on an empty database, by RUNBOOK.md's steps, on the developer's word to deploy; the two never
       run side by side. CI and agents take new keys and tokens, apps send only `SendRecords` from their next build,
-      their release steps send `service=`, `version=` and `build=`, and the project's servers take `CrashcartOTel`
+      their release steps send `service=`, `version=` and `build=`, and the project's servers take `CrashcartServer`
       and register each deploy.
     - Before the first app build that sends `SendRecords` goes to review, the API is frozen, since that build stays
       installed for years: `GenerateAPI release` is a step that tagging the SDK runs, and the

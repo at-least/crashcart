@@ -21,7 +21,8 @@ own SDK (`sdk/android`, `sdk/swift`), which sends the platform's own reports
 of a crash, a hang or a kill (Android's exit records, iOS's MetricKit), the
 app's log lines, each error it logs with where it was logged, and operations: a
 named piece of work (a purchase, a sign-in) with its outcome and duration.
-Servers send OpenTelemetry logs and traces (OTLP), and a request an app makes
+Servers carry crashcart's server SDK (`sdk/server`), which takes their log lines
+and the spans of each request on the same wire, and a request an app makes
 carries its trace, so the app's failure and the server's lines of that request
 read as one.
 
@@ -59,7 +60,7 @@ a deploy ────► verification (the new release vs the ones before)
 
 ```
 apps (crashcart SDK)           ──sampled records, every problem──┐
-servers (OTLP, its processor)  ──sampled traces, every problem───┼──► crashcart ──► SQLite, files
+servers (crashcart SDK)        ──sampled traces, every problem───┼──► crashcart ──► SQLite, files
 release and deploy steps       ──symbol files, commits───────────┘        ▲
                                                                           │ status, findings, briefs, queries
                                                an agent in a Claude Code session (MCP or the CLI)
