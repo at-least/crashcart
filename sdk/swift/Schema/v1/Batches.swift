@@ -1,7 +1,9 @@
 // The API the SDKs send to: OneRPC reads this folder as syntax and writes VigilWire's API.generated.swift,
 // VigilWireServer's API.server.generated.swift and the Android SDK's Api.generated.kt from it (Gate's
 // GenerateAPI). No target compiles it.
-// A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
+// Until the API is frozen (server/SPEC.md section 10, stage 27) it changes freely, as no installed app sends it; from
+// then a released method takes no field more, a `T?` neither (`generate` refuses it): a new kind of record is a case
+// of `BatchRecord`, and any other change a method of another name.
 import Foundation
 
 /// A batch of one launch's records, sent with the project's `app` ingest key: answered once stored, or once stored

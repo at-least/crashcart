@@ -395,8 +395,9 @@ a version or a build does: no dSYM could be found for its frames.
   each thread's registers (`memory_dump`), any of which may hold a user's data. Ingest drops those four before the
   body is written (Reports' `kept`), keeping the signal, the causes, the threads' stacks and registers, the mappings
   and the abort message; an ANR's text dump, every thread's stack, is kept as it came.
-- Once the API is frozen (stage 27), a field is added, never renamed or retyped, and an added field is written `T?`,
-  as the server refuses a batch that lacks any other: a release sends what it was built with for years.
+- Once the API is frozen (stage 27), a released method takes no field more, a `T?` neither, and none is renamed or
+  retyped (`generate` refuses each): a new kind of record is a case of its enum, and any other change a method of
+  another name, as a release sends what it was built with for years.
 
 The SDKs differ where the platforms do. Android reads `getHistoricalProcessExitReasons` at `start` on its own thread
 and sends each record it has not sent, at once, with the launch's `start` where the install is sampled (and trims past the cap), since an app
@@ -1618,8 +1619,8 @@ What the server or an SDK needs is taken in this order:
       `aBatchOfTheKeysInstalledAppsSendIsStillTaken` goes, as `generate` then refuses every field added to a released
       method, a `T?` too. From then on a new kind of record is a case more of its enum, its server deployed before the
       SDK that sends it (an older server answers the case 400, and the SDK deletes the batch), and any other change is a
-      method of another name or a `v2` beside `v1`. Until then the schema changes freely, a field added to a batch as
-      `T?`.
+      method of another name or a `v2` beside `v1`. Until then the schema changes freely, as no installed app sends
+      it.
     - Tests: `theRunbooksQueriesRunOnADatabaseTheServerMade` (every `sql` block of RUNBOOK.md, run with the sqlite3
       CLI on a database made through the entry points; it fails where the CLI is not installed).
     - A week after it: Android's sampled sessions (launches) are compared per release against the exit records of its

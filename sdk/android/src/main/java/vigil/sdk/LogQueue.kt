@@ -136,18 +136,19 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      * is never written, and counted for [takeTooLarge].
      */
     fun seal(logged: LoggedError) {
-        writeBatch(problems = listOf(BatchRecord.loggedError(logged)))
+        writeBatch(reports = listOf(BatchRecord.loggedError(logged)))
     }
 
     /**
-     * Writes a batch of [logs], [problems] (its report records) and the launch's start under this
-     * launch, named for the time it was sealed, its count in this launch, the lines, reports and
-     * starts it holds, which [trim] orders and counts by, and its id; a batch past [maxBatchBytes]
-     * is never written, as vigil would never take it. Returns whether it was written.
+     * Writes a batch of [logs], [reports] (records of a report's kind) and the launch's start under
+     * this launch, named for the time it was sealed, its count in this launch, the lines, reports
+     * and starts it holds, which [trim] orders and counts by, and its id; a batch past
+     * [maxBatchBytes] is never written, as vigil would never take it. Returns whether it was
+     * written.
      */
     private fun writeBatch(
         logs: List<LogLine> = emptyList(),
-        problems: List<BatchRecord> = emptyList(),
+        reports: List<BatchRecord> = emptyList(),
         launchStart: Boolean = false,
         under: Launch? = launch,
     ): Boolean {
@@ -158,7 +159,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 batchID = id,
                 launch = sealing,
                 launchStart = launchStart,
-                records = logs.map { BatchRecord.line(it) } + problems,
+                records = logs.map { BatchRecord.line(it) } + reports,
             )
         val body = OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
@@ -168,7 +169,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         // the count orders two batches sealed within one millisecond
         sealedCount++
         val held =
-            Dropped(lines = logs.size, payloads = problems.size, starts = if (launchStart) 1 else 0)
+            Dropped(lines = logs.size, payloads = reports.size, starts = if (launchStart) 1 else 0)
         writeAtomically(
             File(
                 dir,
@@ -203,7 +204,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val queued = queuedExits()
         val fresh = exits.filter { ExitKey.of(it) !in queued }.sortedBy { atMsOf(it) }
         for (exit in fresh) {
-            writeBatch(problems = listOf(BatchRecord.androidExit(exit)))
+            writeBatch(reports = listOf(BatchRecord.androidExit(exit)))
         }
         if (fresh.isNotEmpty()) {
             writeAtomically(
