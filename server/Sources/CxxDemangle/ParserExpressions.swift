@@ -205,7 +205,8 @@ extension Parser {
     case 3:
       if c == "n" {
         precondition(c1 == "w" || c1 == "a", "a three-operand n operator is neither nw nor na")
-        return try parseNew(op)
+        // nw and na print alike, "new", as libiberty prints them
+        return try parseNew()
       }
       let first: NodeID
       if c == "f" {
@@ -261,7 +262,7 @@ extension Parser {
   }
 
   @inline(never)
-  private mutating func parseNew(_ op: NodeID) throws(DemangleError) -> NodeID {
+  private mutating func parseNew() throws(DemangleError) -> NodeID {
     var placement: NodeID? = try parseExpressionList(until: "_")
     if let list = placement, case .expressionList(let exprs) = tree[list], exprs.isEmpty {
       placement = nil
@@ -276,7 +277,7 @@ extension Parser {
     } else if !cursor.skip("E") {
       throw failure("unrecognized new initializer")
     }
-    return tree.add(.new(op: op, placement: placement, type: type, initializer: initializer))
+    return tree.add(.new(placement: placement, type: type, initializer: initializer))
   }
 
   @inline(never)

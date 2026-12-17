@@ -123,14 +123,15 @@ extension Tree {
     return mergeQualifiers(q1, q2)
   }
 
-  /// Appends the qualifiers of `q2` that `q1` lacks to `q1`, in place, and returns `q1`.
+  /// `q1` with the qualifiers of `q2` it lacks appended, a new node when any is: `q1` may be shared.
   mutating func mergeQualifiers(_ q1: NodeID, _ q2: NodeID?) -> NodeID {
     guard let q2 else {
       return q1
     }
-    guard case .qualifiers(var merged) = self[q1], case .qualifiers(let added) = self[q2] else {
+    guard case .qualifiers(let existing) = self[q1], case .qualifiers(let added) = self[q2] else {
       preconditionFailure("mergeQualifiers of a node that is no qualifier list")
     }
+    var merged = existing
     // lookup: membership of names already merged
     var names = Set<String>()
     for qualifier in merged {
@@ -146,8 +147,7 @@ extension Tree {
         merged.append(qualifier)
       }
     }
-    self[q1] = .qualifiers(merged)
-    return q1
+    return merged.count == existing.count ? q1 : add(.qualifiers(merged))
   }
 
   /// The argument pack a template parameter in `a` stands for, if any.

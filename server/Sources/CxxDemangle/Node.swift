@@ -75,7 +75,7 @@ enum Node {
   case fold(isLeft: Bool, op: NodeID, first: NodeID, second: NodeID?)
   case subobject(type: NodeID, expr: NodeID, offset: Int)
   case pointerToMemberCast(type: NodeID, expr: NodeID)
-  case new(op: NodeID, placement: NodeID?, type: NodeID, initializer: NodeID?)
+  case new(placement: NodeID?, type: NodeID, initializer: NodeID?)
   case literal(type: NodeID, value: String, isNegative: Bool)
   case stringLiteral(type: NodeID)
   case lambda(closure: NodeID)
@@ -106,6 +106,10 @@ enum Node {
 /// The deepest arrays, pointers, function pointers, pack expansions, expressions, templates and local names this bound
 /// accepts demangle within a 384 KiB stack (the cooperative pool's is 8 MiB); the deepest test name needs 43.
 let maxDepth = 256
+
+/// The most nodes one name's tree holds. A substitution's or a pack expansion's copy can hold copies of the one before,
+/// so a few hundred bytes could ask for 2^30 nodes; the largest tree of the recorded names holds 582.
+let maxNodes = 1 << 16
 
 /// The nodes of one demangled name, addressed by index: substitutions share nodes and make cycles, and a node changed in
 /// place is changed for every holder.
@@ -176,16 +180,9 @@ struct Tree {
     guard try visit(id, &self, depth) else {
       return
     }
-    switch self[id] {
-    case .typeWithQualifiers(let base, _):
-      try traverse(base, depth: depth, visit)
-    case .methodWithQualifiers(let method, _, _):
-      try traverse(method, depth: depth, visit)
-    case let node:
-      _ = try node.mappingChildren { (child: NodeID) throws(DemangleError) -> NodeID? in
-        try traverse(child, depth: depth, visit)
-        return nil
-      }
+    _ = try self[id].mappingChildren { (child: NodeID) throws(DemangleError) -> NodeID? in
+      try traverse(child, depth: depth, visit)
+      return nil
     }
   }
 
@@ -199,6 +196,10 @@ struct Tree {
     let depth = depth + 1
     if depth > maxDepth {
       throw .tooDeep
+    }
+    // every copy is made here, one or two nodes a call
+    if nodes.count > maxNodes {
+      throw .tooLarge
     }
     if skip(id, self) {
       return nil
@@ -396,12 +397,10 @@ extension Node {
       let (t, e) = (try map(type), try map(expr))
       if t == nil && e == nil { return nil }
       return .pointerToMemberCast(type: t ?? type, expr: e ?? expr)
-    case .new(let op, let placement, let type, let initializer):
-      let (o, p, t, i) = (try map(op), try map(placement), try map(type), try map(initializer))
-      if o == nil && p == nil && t == nil && i == nil { return nil }
-      return .new(
-        op: o ?? op, placement: p ?? placement, type: t ?? type,
-        initializer: i ?? initializer)
+    case .new(let placement, let type, let initializer):
+      let (p, t, i) = (try map(placement), try map(type), try map(initializer))
+      if p == nil && t == nil && i == nil { return nil }
+      return .new(placement: p ?? placement, type: t ?? type, initializer: i ?? initializer)
     case .literal(let type, let value, let isNegative):
       return try map(type).map { .literal(type: $0, value: value, isNegative: isNegative) }
     case .stringLiteral(let type):

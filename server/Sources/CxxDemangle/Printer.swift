@@ -4,6 +4,10 @@ extension Tree {
   func description(of root: NodeID) throws(DemangleError) -> String {
     var printer = Printer(tree: self)
     try printer.print(root)
+    // print checks the bound before each node, so the last node's bytes may pass it
+    guard printer.output.count <= maxOutputBytes else {
+      throw .printsTooLong
+    }
     return String(decoding: printer.output, as: UTF8.self)
   }
 }
@@ -745,8 +749,7 @@ private struct Printer {
       try print(expr)
       write(")")
 
-    case .new(_, let placement, let type, let initializer):
-      // The operator does not change the printing: always "new".
+    case .new(let placement, let type, let initializer):
       write("new ")
       if let placement {
         try parenthesize(placement)
@@ -1097,7 +1100,7 @@ private struct Printer {
       guard case .literal(_, let value, false) = tree[e] else {
         return false
       }
-      guard let value = Int(value), value <= 255 else {
+      guard let value = Int(value), (0...255).contains(value) else {
         return false
       }
 

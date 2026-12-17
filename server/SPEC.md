@@ -1175,7 +1175,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
     frames are remapped one at a time until an exception's frames are kept. A number from outside is checked before
     arithmetic or a subscript uses it: a universal Mach-O's slices are at most 64 and apart, an ELF's compressed
     sections inflate to 1 GiB together, units read `.debug_abbrev` once, a LEB128 is at most 32 bytes, CxxDemangle
-    prints at most 64 KiB, one obfuscated frame retraces to at most 1,024 and an exception keeps at most
+    prints at most 64 KiB and parses a name into at most `maxNodes` nodes, one obfuscated frame retraces to at most 1,024 and an exception keeps at most
     `maxFramesPerException` (1,024) frames. Held by a test of each bound, and of each input once crafted to abort or
     hang a reader (`CraftedInputs`, which the readers' tests build), and by the gate: a swift-syntax check refuses a
     `for`, `while` or `repeat` loop in DebugInfo, Retrace, Reports, Symbolicate or the Tombstone reader whose body does

@@ -188,10 +188,8 @@ struct Parser {
     case "Z":
       return try parseLocalName()
     case "U":
-      let (name, isCast) = try parseUnqualifiedName(in: nil)
-      if isCast {
-        try checkCastTemplateParamsBound(in: name)
-      }
+      // an unnamed type's name, which is no cast
+      let (name, _) = try parseUnqualifiedName(in: nil)
       return (name, false)
     case "S":
       return (try parseStdOrSubstitutedName(), false)
@@ -910,15 +908,16 @@ extension Tree {
   }
 
   /// The cast operator inside the name parseUnqualifiedName answered as a cast.
+  /// The cast under what `parseUnqualifiedName` wraps around it, outermost first: friend, ABI tags, module.
   func castInside(_ name: NodeID) -> NodeID {
     var name = name
-    if case .moduleEntity(_, let inner) = self[name] {
+    if case .friend(let inner) = self[name] {
       name = inner
     }
     while case .tagged(let inner, _) = self[name] {
       name = inner
     }
-    if case .friend(let inner) = self[name] {
+    if case .moduleEntity(_, let inner) = self[name] {
       name = inner
     }
     guard case .cast = self[name] else {

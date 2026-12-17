@@ -400,9 +400,9 @@ extension Parser {
     case .function:
       return tree.add(.methodWithQualifiers(method: type, qualifiers: qualifiers, ref: nil))
     case .methodWithQualifiers(let method, let existing, let ref):
+      // a new node: `type` may be a substitution another part of the name holds
       let merged = tree.mergeQualifiers(qualifiers, existing)
-      tree[type] = .methodWithQualifiers(method: method, qualifiers: merged, ref: ref)
-      return type
+      return tree.add(.methodWithQualifiers(method: method, qualifiers: merged, ref: ref))
     case .typeWithQualifiers(let base, let existing):
       let merged = tree.mergeQualifiers(qualifiers, existing)
       return tree.add(.typeWithQualifiers(base: base, qualifiers: merged))
@@ -690,15 +690,14 @@ extension Parser {
         tree[id] = .templateParam(index: index, template: template)
         return false
       case .closure:
-        // A closure type holds no template params of the cast: https://gcc.gnu.org/PR78252.
-        if argCount == nil {
-          try tree.traverse(id, depth: depth) {
-            (a: NodeID, tree: inout Tree, _: Int) throws(DemangleError) -> Bool in
-            if case .templateParam(_, nil) = tree[a] {
-              throw failure("cast template parameter not in scope of template")
-            }
-            return seen.insert(a).inserted
+        // A closure type holds no template params of the cast (https://gcc.gnu.org/PR78252), so one left unbound
+        // in it is refused, binding or not: nothing else binds it, and the printer cannot print it.
+        try tree.traverse(id, depth: depth) {
+          (a: NodeID, tree: inout Tree, _: Int) throws(DemangleError) -> Bool in
+          if case .templateParam(_, nil) = tree[a] {
+            throw failure("cast template parameter not in scope of template")
           }
+          return seen.insert(a).inserted
         }
         return false
       default:

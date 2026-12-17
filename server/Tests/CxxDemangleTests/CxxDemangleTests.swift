@@ -302,6 +302,65 @@ private func readLLVMCaseInputs() throws -> [String] {
   #expect(
     demangled("_ZN3app5twiceIiEET_S1_", includingReturnType: false)
       == .success("app::twice<int>(int)"))
+  // under a method's qualifiers, a clone suffix and an enable_if
+  #expect(
+    demangled("_ZNK3app1A5twiceIiEET_T_", includingReturnType: false)
+      == .success("app::A::twice<int>(int) const"))
+  #expect(
+    demangled("_ZN3app5twiceIiEET_T_.isra.0", includingReturnType: false)
+      == .success("app::twice<int>(int) [clone .isra.0]"))
+  #expect(
+    demangled("_Z1fIiEUa9enable_ifIXLi1EEET_S0_", includingReturnType: false)
+      == .success("f<int>(int) [enable_if:1]"))
+}
+
+@Test func aGlobalConstructorsKeyThatIsNoMangledNameIsPrintedAsItStands() {
+  #expect(demangled("_GLOBAL__I_main.cpp") == .success("global constructors keyed to main.cpp"))
+  #expect(demangled("_GLOBAL_.D_x.cc") == .success("global destructors keyed to x.cc"))
+  #expect(demangled("_GLOBAL__I__Z2fnv") == .success("global constructors keyed to fn()"))
+}
+
+@Test func aCastOperatorAFriendOfAModulesClassDemangles() {
+  #expect(demangled("_ZN1AW1MFcv1BEv") == .success("A::operator B@M[friend]()"))
+}
+
+/// A cast's template parameter that its template arguments cannot reach (inside a lambda's parameters, or a function
+/// type's exception specification) is refused, never left for the printer to crash on.
+@Test func aCastsTemplateParameterNothingBindsIsRefused() {
+  for name in ["_ZcvUlT_E_IiEv", "_ZcvDwT_Eiv", "_ZcvDOT_Eiv", "_ZcvDwT_EFvvEv"] {
+    guard case .failure(.malformed) = demangled(name) else {
+      Issue.record("\(name) demangled as \(demangled(name)), want a malformed name")
+      continue
+    }
+  }
+  #expect(demangled("_ZcvDwT_EiIiEv") == .success("operator int throw(int)<int>()"))
+}
+
+@Test func aQualifierAddedToOneTypeLeavesAnotherThatSharesItsNode() {
+  #expect(
+    demangled("_Z1fIJiViEEvDpKT_")
+      == .success("void f<int, int volatile>(int const, int const volatile)"))
+  #expect(demangled("_Z1fPFvvREPKS_") == .success("f(void (*)() &, void (*)() const &)"))
+}
+
+@Test func aCharacterArrayOfANegativeValueIsNoString() {
+  #expect(demangled("_Z1fIXtlA2_cLc-1EEEEvv") == .success("void f<char [2]{(char)-1}>()"))
+}
+
+/// Each parameter is B of a copy of the one before twice: a template parameter in it makes each substitution a copy.
+private func copying(_ steps: Int) -> String {
+  func seqID(_ n: Int) -> String {
+    n == 0 ? "" : String(n - 1, radix: 36).uppercased()
+  }
+  return "_Z1fIiEv1BIT_T_E"
+    + (0..<steps).map { "S0_IS\(seqID(4 + $0))_S\(seqID(4 + $0))_E" }.joined()
+}
+
+@Test func aNameWhoseCopiesPassTheTreesBoundIsTooLarge() {
+  #expect(demangled(copying(8)) != .failure(.tooLarge))
+  #expect(demangled(copying(16)) == .failure(.tooLarge))
+  // 2^30 nodes unbounded
+  #expect(demangled(copying(28)) == .failure(.tooLarge))
 }
 
 private func demangledOnThePool(_ name: String) async -> Result<String, DemangleError> {
@@ -362,6 +421,11 @@ private func doubling(_ steps: Int) -> String {
         "f(B<int, int>, B<B<int, int>, B<int, int> >, B<B<B<int, int>, B<int, int> >, B<B<int, int>, B<int, int> > >)"
       ))
   #expect(demangled(doubling(20)) == .failure(.printsTooLong))
+  // the bound is checked before each node, so the last one may not pass it
+  let identifier = String(repeating: "a", count: 4_000)
+  #expect(
+    demangled("_Z1f4000" + identifier + String(repeating: "S_", count: 16))
+      == .failure(.printsTooLong))
 }
 
 private func pointers(_ levels: Int, in tree: inout Tree) -> NodeID {
