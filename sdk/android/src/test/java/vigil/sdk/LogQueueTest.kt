@@ -29,14 +29,7 @@ class LogQueueTest {
      */
     @Test
     fun aContextThatWouldPassTheCapIsLeftOutAndTheProblemSent() {
-        val logged =
-            LoggedError(
-                at = kotlin.time.Instant.fromEpochMilliseconds(5),
-                severity = vigil.sdk.api.LogSeverity.error,
-                message = "card declined",
-                count = 1,
-                site = LogSite.jvm(JVMSite(listOf(JVMFrame("shop.Pay", "pay", "Pay.kt", 3)))),
-            )
+        val logged = loggedAt(5)
         for ((lineChars, contextLines) in listOf(10 to 3, 2_000 to 0)) {
             val folder = Files.createTempDirectory("logqueue").toFile()
             val q = LogQueue(folder, 4_000)
@@ -49,6 +42,27 @@ class LogQueueTest {
             assertEquals(listOf("card declined"), batch.loggedErrors.map { it.message })
             assertEquals("a problem sent is not too large", 0, q.takeTooLarge())
         }
+    }
+
+    /**
+     * A logged error held, counted and written as a batch, then killed before its held file went:
+     * the next launch keeps the batch with its count.
+     */
+    @Test
+    fun aCountedBatchOutlivesItsHeldFile() {
+        val q = LogQueue(dir, Long.MAX_VALUE)
+        q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
+        val held = checkNotNull(q.hold(loggedAt(5))) { "the problem was held" }
+        val body = held.readBytes()
+        q.release(held, count = 3)
+        held.writeBytes(body)
+        val next = LogQueue(dir, Long.MAX_VALUE)
+        next.open(launch("219").copy(sampled = false), nowMs = 20, pid = 2)
+        assertEquals(
+            listOf(3L),
+            next.batches().flatMap { next.readBack(it).loggedErrors }.map { it.count },
+        )
+        assertEquals(emptyList<String>(), dir.list().orEmpty().filter { it.endsWith(".held") })
     }
 
     /**
@@ -252,4 +266,13 @@ class LogQueueTest {
         File(taken, "in-the-way").mkdirs()
         assertThrows(IOException::class.java) { writeAtomically(taken, "new".toByteArray()) }
     }
+
+    private fun loggedAt(ms: Long) =
+        LoggedError(
+            at = kotlin.time.Instant.fromEpochMilliseconds(ms),
+            severity = vigil.sdk.api.LogSeverity.error,
+            message = "card declined",
+            count = 1,
+            site = LogSite.jvm(JVMSite(listOf(JVMFrame("shop.Pay", "pay", "Pay.kt", 3)))),
+        )
 }

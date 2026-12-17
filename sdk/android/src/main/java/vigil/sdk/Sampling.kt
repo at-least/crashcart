@@ -95,8 +95,9 @@ internal data class Sampling(val sampled: Boolean, val rate: Double, val thresho
 
         /**
          * Where [installId] falls in [0, 1): the first 8 bytes of the SHA-256 of its UTF-8, read
-         * big-endian and unsigned, over 2^64. The Swift SDK reads it alike (sdk/testdata's vectors
-         * hold both to it), so an install is sampled by both SDKs or by neither.
+         * big-endian and unsigned, over 2^64, as sdk/testdata's vectors have it: Python wrote them
+         * apart from either SDK, so an install is sampled by both SDKs or by neither once each
+         * reads them.
          */
         fun fractionOf(installId: String): Double {
             val digest = MessageDigest.getInstance("SHA-256").digest(installId.toByteArray())

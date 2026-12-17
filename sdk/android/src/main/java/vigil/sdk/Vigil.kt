@@ -122,7 +122,12 @@ public object Vigil {
             CrashHandler(Thread.getDefaultUncaughtExceptionHandler()) { thread, e ->
                 // without exit records (before Android 11) nothing would read the kept stack
                 if (exitRecords) r.keepCrash(Process.myPid().toLong(), e)
-                r.log(Severity.FATAL, "vigil.crash thread=${thread.name}", e, null)
+                r.log(
+                    Severity.FATAL,
+                    "vigil.crash thread=${thread.name}",
+                    e,
+                    crashSiteOf(e, exitRecords),
+                )
                 r.drain(CRASH_DRAIN_MS)
             },
         )
@@ -210,6 +215,14 @@ public object Vigil {
         r.log(severity, message, null, siteOf(severity, r.threshold))
     }
 
+    /**
+     * Where an uncaught [e] is a logged error: at its own frames, where Android keeps no exit
+     * record (before Android 11), so a launch outside the sample sends it too; else nowhere, as the
+     * next launch sends the exit record with the kept stack.
+     */
+    internal fun crashSiteOf(e: Throwable, exitRecords: Boolean): JVMSite? =
+        if (exitRecords) null else callerSite(e.stackTrace)
+
     /** Where a line at or above [threshold] was logged, read from here; none under it. */
     internal fun siteOf(severity: Severity, threshold: LogSeverity): JVMSite? =
         if (severity.wire.rank() >= threshold.rank()) callerSite(Throwable().stackTrace) else null
@@ -264,8 +277,9 @@ public object Vigil {
                 diskFailure = e
                 StoredInstallId(UUID.randomUUID().toString(), replaced = false)
             }
-        // no settings kept, or none read, is an install vigil has not answered yet
-        val kept = if (diskFailure == null) KeptSettings.read(dir) else null
+        // no settings kept, or none read, is an install vigil has not answered yet; so is a new
+        // id, which asks for its own
+        val kept = if (diskFailure == null && !stored.replaced) KeptSettings.read(dir) else null
         val sampling = Sampling.of(stored.id, kept, now())
         val r = Recorder(dir, launch(stored.id, sampling), sender, now, executor, pid, kept)
         if (diskFailure == null) r.start() else r.stop(diskFailure)

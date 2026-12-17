@@ -182,7 +182,9 @@ internal fun isProblem(exit: AndroidExit): Boolean {
         REASON_MEMORY_LIMITER -> visible
         REASON_SIGNALED -> exit.status == SIGKILL && visible
         else -> false
-    } || exit.javaStackTrace != null
+    // a thread dump is a hang whatever the reason (an ANR the user closed is one the user
+    // requested), and a kept Java stack a crash
+    } || exit.traceBase64 != null || exit.javaStackTrace != null
 }
 
 // ApplicationExitInfo's reasons and ActivityManager.RunningAppProcessInfo's IMPORTANCE_VISIBLE, as

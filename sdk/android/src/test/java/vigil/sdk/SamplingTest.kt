@@ -24,6 +24,7 @@ import vigil.sdk.api.GetSettings
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
 import vigil.sdk.api.LogSeverity
+import vigil.sdk.api.LogSite
 import vigil.sdk.api.SendRecords
 
 /** Launches of one install, each sampled by the settings the launches before it kept. */
@@ -200,18 +201,20 @@ class SamplingTest {
                 exitOf(7, nowMs - 9, reason = 4),
                 // swiped away while in the background: no problem, and not sent outside the sample
                 exitOf(8, nowMs - 5, reason = 10).copy(importance = 400),
+                // an ANR the user closed: the reason the user requested, the dump a hang
+                exitOf(9, nowMs - 7, reason = 10, traceBase64 = "ZHVtcA==").copy(importance = 400),
             )
         }
         next.drain(5_000)
         val exits = sentNow().drop(1)
-        assertEquals(listOf(7L, 1L), exits.flatMap { it.exits }.map { it.pid })
+        assertEquals(listOf(7L, 9L, 1L), exits.flatMap { it.exits }.map { it.pid })
         assertEquals(emptyList<String>(), exits.first().logs.map { it.message })
         assertEquals(
             listOf("card declined", "after the error"),
             exits.last().logs.map { it.message }.takeLast(2),
         )
         assertEquals(50, exits.last().logs.size)
-        assertEquals(listOf(false, false), exits.map { it.launchStart })
+        assertEquals(listOf(false, false, false), exits.map { it.launchStart })
     }
 
     /**
@@ -353,6 +356,50 @@ class SamplingTest {
             listOf("sampled line", "card declined"),
             problem.logs.map { it.message },
         )
+    }
+
+    /**
+     * Before Android 11 a crash leaves no exit record: its line is a logged error at the
+     * throwable's frames, sent by a launch outside the sample with its context as the process dies.
+     * With exit records it is a line alone, the record the report.
+     */
+    @Test
+    fun aCrashWithNoExitRecordIsALoggedErrorAtItsFrames() {
+        val r = launch(pid = 1)
+        r.log(Severity.INFO, "opened checkout", null, null)
+        val e = IllegalStateException("no cart")
+        assertNull(Vigil.crashSiteOf(e, exitRecords = true))
+        r.log(
+            Severity.FATAL,
+            "vigil.crash thread=main",
+            e,
+            Vigil.crashSiteOf(e, exitRecords = false),
+        )
+        r.drain(5_000)
+        r.tickNow()
+        val crash = sentNow().single { it.loggedErrors.isNotEmpty() }
+        assertEquals(false, crash.launch.sampled)
+        assertEquals(
+            "aCrashWithNoExitRecordIsALoggedErrorAtItsFrames",
+            crash.loggedErrors.single().site.let {
+                (it as LogSite.jvm).value.frames.first().method
+            },
+        )
+        assertEquals("opened checkout", crash.logs.first().message)
+    }
+
+    /**
+     * A new install id, made for one that could not be read, samples by no settings the install
+     * before it kept: it asks vigil for its own, which tells vigil of the release it runs.
+     */
+    @Test
+    fun aNewInstallIdAsksForItsOwnSettings() {
+        keep(rate = 1.0)
+        File(dir, "install_id").writeText("not-a-uuid")
+        val r = launch(pid = 1)
+        r.tickNow()
+        assertEquals(1, asked.size)
+        assertEquals("no start: unsampled", 0, sentNow().count { it.launchStart })
     }
 
     /** A line at or above the launch's threshold is a logged error, and takes its site. */

@@ -209,11 +209,15 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
 
     /**
      * Makes [held] a batch to send, its logged error's `count` set to [count]: written beside, then
-     * the held file deleted, so a kill between the two leaves both and vigil stores the batch once
-     * by its id.
+     * the held file deleted. A kill between the two leaves both, and the batch written, with its
+     * count, is the one kept.
      */
     fun release(held: File, count: Long) {
         val sealed = File(held.path.removeSuffix(HELD))
+        if (sealed.exists()) {
+            held.delete()
+            return
+        }
         val batch = read(held)
         if (batch == null || count == 1L) {
             // as it was written; one that cannot be read is refused at its send, as any such file

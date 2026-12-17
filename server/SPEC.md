@@ -48,7 +48,8 @@ None of these can be redesigned; the design takes them as they are.
 - **Android**: `ApplicationExitInfo` (API 30+) is read by a later launch. Its fields: reason, status, importance, pss,
   rss, timestamp, description, pid, and the trace stream (an ANR's text dump; a native crash's tombstone protobuf from
   API 31, from a buffer other apps' crashes overwrite, so it can be absent). Before Android 11 there are no records. A
-  record holds no Java stack, so the SDK's uncaught-exception handler keeps one. A record names no app version, so the
+  record holds no Java stack, so the SDK's uncaught-exception handler keeps one; before Android 11 the handler's
+  `fatal` line is a logged error at the throwable's frames, the one report such a crash leaves. A record names no app version, so the
   SDK plants the release with `setProcessStateSummary`, capped at 128 bytes. The reason is not what tells a crash or a
   hang: Android kills a crashed process for something else while its crash dialog shows (`REASON_EXCESSIVE_RESOURCE_USAGE`, on API
   34's emulator), and an ANR stopped by the user leaves `REASON_USER_REQUESTED` with the dump; a record with a kept Java stack is a crash, one with a thread dump
@@ -308,7 +309,8 @@ install's launches. A server counts occurrences instead (5.4), as its process li
 time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app), is
 in the clock's future, or was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
 so every install, sampled or not, tells vigil once of each release it runs. A launch's sampling is fixed at its
-start by the settings kept then: an install that has none yet, or whose last answer is older than vigil holds a rate
+start by the settings kept then: an install that has none yet (a new install id, made for one that could not be
+read, takes none of the id before it), or whose last answer is older than vigil holds a rate
 (two days, `rateHeldFor`) or in the clock's future, or kept in a file it cannot read, samples by none and sends its
 problems alone, at the rate 1 and the threshold `error`, so a large app taking the SDK cannot flood vigil before it
 has answered once.
