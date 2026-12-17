@@ -74,24 +74,15 @@ parts its build order has not reached yet.
 `gate test --all` is the whole gate: it runs every step its system can, and a
 run that passes names those it left to the other system, Linux or macOS. `gate` is
 OneGate's command (github.com/at-least/OneGate, whose README installs it), which
-builds and runs this repository's Gate/. It needs:
+builds and runs this repository's Gate/. What it needs:
 
-- For the server's gate: Swift 6 and swift-format (on Linux, swift.org's
-  6.4.3 toolchain, installed by swiftly, has both), and on Linux zlib's
-  headers (Debian's zlib1g-dev), which the build links; a sqlite3 CLI
-  (Debian's sqlite3; macOS has one), which runs RUNBOOK.md's queries; its first
-  build fetches the server's packages, so it needs the network.
-- For the end-to-end test of the Android SDK, part of the server's gate on
-  Linux: Java, the Android SDK (with its command-line tools) and NDK at
-  $ANDROID_HOME, and KVM: e2e/android/emulator.sh fetches the emulator and an
-  API 34 system image once and starts an emulator of the machine's
-  architecture.
-- For the Kotlin SDK's gate, on Linux: Java, and the Android SDK at
-  $ANDROID_HOME with the platform sdk/android/build.gradle's compileSdk names.
-  detekt's configuration and the compiler's warnings are OneGate's. Its first
-  run fetches ktfmt and detekt, so it needs the network.
-- For the Swift SDK's gate, on macOS: Xcode, and xcodegen for the iOS app's
-  end-to-end test.
+- On Linux, `gate test --all` runs in a container made from Gate/Dockerfile for
+  the run, which installs every package and tool the steps run (Swift, the
+  JDK, the Android SDK with its NDK, emulator and system image) and is given
+  the machine's KVM for the emulator; `gate test` runs the same steps on the
+  machine, which needs what that file installs. Their first build fetches the
+  server's packages, ktfmt and detekt, so they need the network.
+- On macOS: Xcode, and xcodegen for the iOS app's end-to-end test.
 
 It runs these in this order. It stops at the first format, build or rule check
 that fails; a failing test lets the other tests run, and the last line names

@@ -7,13 +7,12 @@ permissions:
   contents: write
 jobs:
   gate:
-    uses: at-least/OneGate/.github/workflows/gate-on-github.yml@v0.28.3
+    uses: at-least/OneGate/.github/workflows/gate-on-github.yml@v0.33.0
     with:
       systems: '["Linux", "macOS"]'
-      # what the gate needs beside the machine's own: README.md, Running it
-      apt: zlib1g-dev sqlite3
+      # what the gate needs on macOS beside the machine's own (Linux runs in Gate/Dockerfile's container): README.md,
+      # Running it
       brew: xcodegen
-      # what a failed step printed in full, and the Android emulator's log
+      # what a failed step printed in full on macOS
       logs: |
         ~/.cache/onegate/failures
-        /tmp/vigil-emulator.log
