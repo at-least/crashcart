@@ -319,7 +319,7 @@ internal class Recorder(
                     )
                 } else if (running.size >= MAX_RUNNING_OPERATIONS) {
                     // an app that never ends one would grow the file each end rewrites, and the
-                    // next launch's batch of them, past any bound
+                    // next launch's batches of them, past any bound
                     append(
                         Severity.WARN,
                         "vigil.operation status=refused reason=too_many_running " +
