@@ -17,7 +17,8 @@ RUN apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -qy --no
 
 # The Android SDK: Google's command-line tools 24.0 (the zip's sha1 is the one Google's repository2-3.xml gives), then
 # their sdkmanager, which checks each package it fetches, for what sdk/android and e2e/android build with (compileSdk 37,
-# the newest build-tools, the e2e app's NDK) and what e2e/android/emulator.sh runs (the emulator, android-34's image);
+# the newest build-tools, which e2e/android/release.sh reads, and AGP 9.4's own 36.0.0, which it would fetch at build
+# time without it, the e2e app's NDK) and what e2e/android/emulator.sh runs (the emulator, android-34's image);
 # sdkmanager takes no version for the emulator, so it is the newest of the day, as GitHub's machine's is
 ENV ANDROID_HOME=/opt/android-sdk
 RUN set -eu; \
@@ -29,7 +30,7 @@ RUN set -eu; \
     rm /tmp/tools.zip; \
     yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null; \
     "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-      "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "ndk;29.0.14206865" \
+      "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;29.0.14206865" \
       "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null; \
     chmod -R a+rwX "$ANDROID_HOME"
 
