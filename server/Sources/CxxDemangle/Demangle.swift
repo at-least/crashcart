@@ -8,7 +8,8 @@ public enum DemangleError: Error, Equatable, CustomStringConvertible {
   /// Substitutions print the name past `maxOutputBytes`.
   case printsTooLong
   case tooDeep
-  /// Substitutions and pack expansions copy the tree past `maxNodes`.
+  /// The name parses into more than `maxNodes` nodes: substitutions and pack expansions copy the tree, and a cast's
+  /// template arguments are read twice.
   case tooLarge
 
   public var description: String {
@@ -92,7 +93,7 @@ private func parse(_ mangled: String) throws(DemangleError) -> (Tree, NodeID) {
     if i < name.count, name[i] != UInt8(ascii: ".") {
       throw .malformed(reason: "unparsed characters at end of mangled name", offset: nil)
     }
-    let root = tree.add(.special(prefix: "invocation function for block in ", a))
+    let root = try tree.add(.special(prefix: "invocation function for block in ", a))
     return (tree, root)
   }
 
@@ -135,12 +136,12 @@ private func parseGlobalConstructors(_ name: [UInt8], from start: Int)
   }
   guard name[(start + 3)...].starts(with: "_Z".utf8) else {
     var tree = Tree()
-    let key = tree.add(.name(String(decoding: name[(start + 3)...], as: UTF8.self)))
-    let root = tree.add(.globalConstructors(isConstructor: ctor, key: key))
+    let key = try tree.add(.name(String(decoding: name[(start + 3)...], as: UTF8.self)))
+    let root = try tree.add(.globalConstructors(isConstructor: ctor, key: key))
     return (tree, root)
   }
   var (tree, a) = try parseMangledName(name, from: start + 5, to: name.count)
-  let root = tree.add(.globalConstructors(isConstructor: ctor, key: a))
+  let root = try tree.add(.globalConstructors(isConstructor: ctor, key: a))
   return (tree, root)
 }
 
@@ -161,7 +162,7 @@ private func parseAllocToken(_ name: [UInt8], from start: Int)
     throw .notMangledName
   }
   var (tree, a) = try parseMangledName(name, from: i + 2, to: name.count)
-  let root = tree.add(.clone(base: a, suffix: ".alloc_token"))
+  let root = try tree.add(.clone(base: a, suffix: ".alloc_token"))
   return (tree, root)
 }
 
@@ -179,7 +180,7 @@ private func lastIndex(of needle: [UInt8], in haystack: [UInt8]) -> Int? {
 private func parseMangledName(_ name: [UInt8], from start: Int, to end: Int)
   throws(DemangleError) -> (Tree, NodeID)
 {
-  var parser = Parser(name, from: start, to: end)
+  var parser = try Parser(name, from: start, to: end)
   let root = try parser.parseMangledName()
   return (parser.tree, root)
 }

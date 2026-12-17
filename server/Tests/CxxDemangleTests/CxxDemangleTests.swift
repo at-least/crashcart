@@ -19,13 +19,13 @@ private func demangled(_ name: String, includingReturnType: Bool = true) -> Resu
 
 @Test func aTreePrintsAsItsDemangledName() throws {
   var tree = Tree()
-  let s = tree.add(.name("s"))
-  let c = tree.add(.name("C"))
-  let qualified = tree.add(.qualified(scope: s, name: c, isLocal: false))
+  let s = try tree.add(.name("s"))
+  let c = try tree.add(.name("C"))
+  let qualified = try tree.add(.qualified(scope: s, name: c, isLocal: false))
   #expect(try tree.description(of: qualified) == "s::C")
-  let v = tree.add(.name("v"))
-  let int = tree.add(.builtin("int"))
-  let typed = tree.add(.typed(name: v, type: int))
+  let v = try tree.add(.name("v"))
+  let int = try tree.add(.builtin("int"))
+  let typed = try tree.add(.typed(name: v, type: int))
   #expect(try tree.description(of: typed) == "int v")
 }
 
@@ -363,6 +363,21 @@ private func copying(_ steps: Int) -> String {
   #expect(demangled(copying(28)) == .failure(.tooLarge))
 }
 
+/// A cast's template arguments with no second set after them are read again by the prefix, the nodes of the first
+/// reading kept: each level reads the one inside it twice, about 6 * 2^levels nodes, and no substitution's copy is made
+/// that would look at the tree's size.
+private func castArgumentsReadTwice(_ levels: Int) -> String {
+  "_ZTVN1ACI1" + String(repeating: "N1AcvT_I", count: levels) + "i"
+    + String(repeating: "EE", count: levels) + "E"
+}
+
+@Test func aNameWhoseCastArgumentsAreReadAgainPastTheTreesBoundIsTooLarge() {
+  #expect(demangled(castArgumentsReadTwice(8)) == .success("vtable for A::A"))
+  #expect(demangled(castArgumentsReadTwice(14)) == .failure(.tooLarge))
+  // 1.6 * 10^9 nodes unbounded
+  #expect(demangled(castArgumentsReadTwice(28)) == .failure(.tooLarge))
+}
+
 private func demangledOnThePool(_ name: String) async -> Result<String, DemangleError> {
   await Task.detached { demangled(name) }.value
 }
@@ -428,18 +443,18 @@ private func doubling(_ steps: Int) -> String {
       == .failure(.printsTooLong))
 }
 
-private func pointers(_ levels: Int, in tree: inout Tree) -> NodeID {
-  var id = tree.add(.builtin("int"))
+private func pointers(_ levels: Int, in tree: inout Tree) throws -> NodeID {
+  var id = try tree.add(.builtin("int"))
   for _ in 1..<levels {
-    id = tree.add(.pointer(id))
+    id = try tree.add(.pointer(id))
   }
   return id
 }
 
 @Test func aTreePastItsDepthIsTooDeepEverywhere() throws {
   var tree = Tree()
-  let atBound = pointers(maxDepth, in: &tree)
-  let past = pointers(maxDepth + 1, in: &tree)
+  let atBound = try pointers(maxDepth, in: &tree)
+  let past = try pointers(maxDepth + 1, in: &tree)
 
   #expect(try tree.description(of: atBound) == "int" + String(repeating: "*", count: maxDepth - 1))
   #expect(throws: DemangleError.tooDeep) { try tree.description(of: past) }

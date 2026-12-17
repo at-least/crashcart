@@ -108,7 +108,8 @@ enum Node {
 let maxDepth = 256
 
 /// The most nodes one name's tree holds. A substitution's or a pack expansion's copy can hold copies of the one before,
-/// so a few hundred bytes could ask for 2^30 nodes; the largest tree of the recorded names holds 582.
+/// and a cast's template arguments are read again by the prefix, so a few hundred bytes could ask for 2^30 nodes; the
+/// largest tree of the recorded names holds 582.
 let maxNodes = 1 << 16
 
 /// The nodes of one demangled name, addressed by index: substitutions share nodes and make cycles, and a node changed in
@@ -116,7 +117,12 @@ let maxNodes = 1 << 16
 struct Tree {
   private var nodes: [Node] = []
 
-  mutating func add(_ node: Node) -> NodeID {
+  /// Appends `node`, refusing it past `maxNodes`: every node of a name is made here, so no path of the parse, a copy's
+  /// or a reading taken back included, makes more.
+  mutating func add(_ node: Node) throws(DemangleError) -> NodeID {
+    if nodes.count >= maxNodes {
+      throw .tooLarge
+    }
     nodes.append(node)
     return NodeID(index: nodes.count - 1)
   }
@@ -197,16 +203,12 @@ struct Tree {
     if depth > maxDepth {
       throw .tooDeep
     }
-    // every copy is made here, one or two nodes a call
-    if nodes.count > maxNodes {
-      throw .tooLarge
-    }
     if skip(id, self) {
       return nil
     }
     let node = self[id]
     if case .sizeofPack = node {
-      let copy = add(node)
+      let copy = try add(node)
       return try replace(copy, &self, depth) ?? copy
     }
     let changed = try node.mappingChildren { (child: NodeID) throws(DemangleError) -> NodeID? in
@@ -220,7 +222,7 @@ struct Tree {
         return try replace(id, &self, depth)
       }
     }
-    let copy = add(changed)
+    let copy = try add(changed)
     return try replace(copy, &self, depth) ?? copy
   }
 }

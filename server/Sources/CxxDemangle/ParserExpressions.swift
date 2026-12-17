@@ -6,7 +6,7 @@ extension Parser {
     while !cursor.skip(end) {
       exprs.append(try parseExpression())
     }
-    return tree.add(.expressionList(exprs))
+    return try tree.add(.expressionList(exprs))
   }
 
   mutating func parseExpression() throws(DemangleError) -> NodeID {
@@ -31,7 +31,7 @@ extension Parser {
     case ("f", "p"):
       cursor.advance(2)
       if cursor.skip("T") {
-        return tree.add(.this)
+        return try tree.add(.this)
       }
       return try parseFunctionParam()
     case ("f", "L") where isDigit(cursor.peek(ahead: 2)):
@@ -51,7 +51,7 @@ extension Parser {
     case ("s", "t"):
       let (op, _) = try parseOperatorName(inExpression: true)
       let type = try parseType(inCast: false)
-      return tree.add(.unary(op: op, operand: type, isSuffix: false, isSizeofType: true))
+      return try tree.add(.unary(op: op, operand: type, isSuffix: false, isSizeofType: true))
     case ("u", _):
       return try parseVendorExpression()
     case ("r", "q"), ("r", "Q"):
@@ -69,21 +69,21 @@ extension Parser {
     case "p":
       let expr = try parseExpression()
       let pack = try tree.findArgumentPack(expr, depth: 0)
-      return tree.add(.packExpansion(base: expr, pack: pack))
+      return try tree.add(.packExpansion(base: expr, pack: pack))
     case "Z":
       let start = cursor.position
       let expr = try parseExpression()
       guard let pack = try tree.findArgumentPack(expr, depth: 0) else {
         throw failure("missing argument pack", at: start)
       }
-      return tree.add(.sizeofPack(pack))
+      return try tree.add(.sizeofPack(pack))
     default:
       var args: [NodeID] = []
       while cursor.peek() != "E" {
         args.append(try parseTemplateArg(previous: []))
       }
       cursor.advance()
-      return tree.add(.sizeofArgs(args))
+      return try tree.add(.sizeofArgs(args))
     }
   }
 
@@ -91,7 +91,7 @@ extension Parser {
   private mutating func parseFunctionParam() throws(DemangleError) -> NodeID {
     _ = try parseCVQualifiers()
     let index = try cursor.parseCompactNumber()
-    return tree.add(.functionParam(number: index + 1))
+    return try tree.add(.functionParam(number: index + 1))
   }
 
   @inline(never)
@@ -104,7 +104,7 @@ extension Parser {
       _ = try cursor.parseNumber()
     }
     try cursor.require("E", else: "expected E after pointer-to-member conversion")
-    return tree.add(.pointerToMemberCast(type: type, expr: expr))
+    return try tree.add(.pointerToMemberCast(type: type, expr: expr))
   }
 
   @inline(never)
@@ -128,7 +128,7 @@ extension Parser {
       type = try parseType(inCast: false)
     }
     let exprs = try parseExpressionList(until: "E")
-    return tree.add(.initializerList(type: type, exprs: exprs))
+    return try tree.add(.initializerList(type: type, exprs: exprs))
   }
 
   /// `u`, a vendor's name and its arguments, printed as a call.
@@ -148,7 +148,7 @@ extension Parser {
         operand = try parseExpression()
       }
       if let operand {
-        return call(name, [operand])
+        return try call(name, [operand])
       }
     }
     var args: [NodeID] = []
@@ -162,13 +162,13 @@ extension Parser {
       }
       args.append(try parseTemplateArg(previous: []))
     }
-    return call(name, args)
+    return try call(name, args)
   }
 
-  private mutating func call(_ function: NodeID, _ args: [NodeID]) -> NodeID {
-    let op = tree.add(.operator("()"))
-    let exprs = tree.add(.expressionList(args))
-    return tree.add(.binary(op: op, left: function, right: exprs))
+  private mutating func call(_ function: NodeID, _ args: [NodeID]) throws(DemangleError) -> NodeID {
+    let op = try tree.add(.operator("()"))
+    let exprs = try tree.add(.expressionList(args))
+    return try tree.add(.binary(op: op, left: function, right: exprs))
   }
 
   @inline(never)
@@ -182,7 +182,7 @@ extension Parser {
     let (op, arity) = try parseOperatorName(inExpression: true)
     switch arity {
     case 0:
-      return tree.add(.nullary(op: op))
+      return try tree.add(.nullary(op: op))
     case 1:
       var isSuffix = false
       if code == "pp" || code == "mm" {
@@ -194,12 +194,12 @@ extension Parser {
       } else {
         operand = try parseExpression()
       }
-      return tree.add(.unary(op: op, operand: operand, isSuffix: isSuffix, isSizeofType: false))
+      return try tree.add(.unary(op: op, operand: operand, isSuffix: isSuffix, isSizeofType: false))
     case 2:
       if c == "f" {
         let (foldOp, _) = try parseOperatorName(inExpression: true)
         let pack = try parseExpression()
-        return tree.add(.fold(isLeft: c1 == "l", op: foldOp, first: pack, second: nil))
+        return try tree.add(.fold(isLeft: c1 == "l", op: foldOp, first: pack, second: nil))
       }
       return try parseBinaryOperands(op, code: code)
     case 3:
@@ -217,9 +217,9 @@ extension Parser {
       let second = try parseExpression()
       let third = try parseExpression()
       if c == "f" {
-        return tree.add(.fold(isLeft: c1 == "L", op: first, first: second, second: third))
+        return try tree.add(.fold(isLeft: c1 == "L", op: first, first: second, second: third))
       }
-      return tree.add(.trinary(op: op, first: first, second: second, third: third))
+      return try tree.add(.trinary(op: op, first: first, second: second, third: third))
     default:
       throw failure("unsupported number of operator arguments: \(arity)")
     }
@@ -258,7 +258,7 @@ extension Parser {
     default:
       right = try parseExpression()
     }
-    return tree.add(.binary(op: op, left: left, right: right))
+    return try tree.add(.binary(op: op, left: left, right: right))
   }
 
   @inline(never)
@@ -277,7 +277,7 @@ extension Parser {
     } else if !cursor.skip("E") {
       throw failure("unrecognized new initializer")
     }
-    return tree.add(.new(placement: placement, type: type, initializer: initializer))
+    return try tree.add(.new(placement: placement, type: type, initializer: initializer))
   }
 
   @inline(never)
@@ -296,7 +296,7 @@ extension Parser {
     }
     _ = cursor.skip("p")
     try cursor.require("E", else: "expected E after subobject")
-    return tree.add(.subobject(type: type, expr: expr, offset: offset))
+    return try tree.add(.subobject(type: type, expr: expr, offset: offset))
   }
 
   mutating func parseUnresolvedName() throws(DemangleError) -> NodeID {
@@ -305,8 +305,8 @@ extension Parser {
     if cursor.hasPrefix("gs") {
       cursor.advance(2)
       let name = try parseUnresolvedName()
-      let global = tree.add(.operator("::"))
-      return tree.add(.unary(op: global, operand: name, isSuffix: false, isSizeofType: false))
+      let global = try tree.add(.operator("::"))
+      return try tree.add(.unary(op: global, operand: name, isSuffix: false, isSizeofType: false))
     }
     guard cursor.hasPrefix("sr") else {
       return try parseBaseUnresolvedName()
@@ -319,7 +319,7 @@ extension Parser {
     case "T", "D", "S":
       let type = try parseType(inCast: false)
       let base = try parseBaseUnresolvedName()
-      var name = tree.add(.qualified(scope: type, name: base, isLocal: false))
+      var name = try tree.add(.qualified(scope: type, name: base, isLocal: false))
       if cursor.peek() == "I" {
         name = try parseTemplate(named: name)
         substitutions.append(name)
@@ -356,7 +356,7 @@ extension Parser {
         name = try parseTemplate(named: name)
       }
       if let outer = scope {
-        scope = tree.add(.qualified(scope: outer, name: name, isLocal: false))
+        scope = try tree.add(.qualified(scope: outer, name: name, isLocal: false))
       } else {
         scope = name
       }
@@ -366,7 +366,7 @@ extension Parser {
     }
     cursor.advance()
     let name = try parseBaseUnresolvedName()
-    return tree.add(.qualified(scope: scope, name: name, isLocal: false))
+    return try tree.add(.qualified(scope: scope, name: name, isLocal: false))
   }
 
   private mutating func parseBaseUnresolvedName() throws(DemangleError) -> NodeID {
@@ -382,7 +382,7 @@ extension Parser {
       } else {
         destroyed = try parseType(inCast: false)
       }
-      name = tree.add(.destructor(destroyed))
+      name = try tree.add(.destructor(destroyed))
     } else if isDigit(cursor.peek()) {
       name = try parseSourceName()
     } else {
@@ -421,22 +421,22 @@ extension Parser {
           type = try parseName().name
         }
         requirements.append(
-          tree.add(
+          try tree.add(
             .expressionRequirement(expr: expr, isNoexcept: isNoexcept, typeRequirement: type)))
       case "T":
         let type = try parseType(inCast: false)
-        requirements.append(tree.add(.typeRequirement(type)))
+        requirements.append(try tree.add(.typeRequirement(type)))
       case "Q":
         // Parsed as an expression, not a constraint expression.
         let constraint = try parseExpression()
-        requirements.append(tree.add(.nestedRequirement(constraint)))
+        requirements.append(try tree.add(.nestedRequirement(constraint)))
       default:
         throw failure("unrecognized requirement code", at: cursor.position - 1)
       }
     }
 
     try cursor.require("E", else: "expected E after requirements")
-    return tree.add(.requires(parameters: parameters, requirements: requirements))
+    return try tree.add(.requires(parameters: parameters, requirements: requirements))
   }
 
   mutating func parseExpressionPrimary() throws(DemangleError) -> NodeID {
@@ -459,10 +459,10 @@ extension Parser {
           // A nullptr has no value; one GCC once mangled is accepted too: https://gcc.gnu.org/PR91979.
         } else if case .closure = tree[type] {
           cursor.advance()
-          return tree.add(.lambda(closure: type))
+          return try tree.add(.lambda(closure: type))
         } else if tree.isArray(type) {
           cursor.advance()
-          return tree.add(.stringLiteral(type: type))
+          return try tree.add(.stringLiteral(type: type))
         } else {
           throw failure("missing literal value")
         }
@@ -473,7 +473,7 @@ extension Parser {
       }
       let value = cursor.text(count: length)
       cursor.advance(length)
-      primary = tree.add(.literal(type: type, value: value, isNegative: isNegative))
+      primary = try tree.add(.literal(type: type, value: value, isNegative: isNegative))
     }
     try cursor.require("E", else: "expected E after literal")
     return primary
@@ -493,7 +493,7 @@ extension Parser {
         break
       }
       templateArgs.append(arg)
-      let lambda = template ?? pushTemplate(named: "lambda")
+      let lambda = if let template { template } else { try pushTemplate(named: "lambda") }
       template = lambda
       tree.appendTemplateArg(value, to: lambda)
     }
@@ -517,16 +517,16 @@ extension Parser {
 
     try cursor.require("E", else: "expected E after closure type name")
     let number = try cursor.parseCompactNumber()
-    return tree.add(
+    return try tree.add(
       .closure(
         templateArgs: templateArgs, templateArgsConstraint: templateArgsConstraint,
         parameters: parameters, number: number, callConstraint: callConstraint))
   }
 
   /// An empty template named `name` in scope, whose arguments the declarations being parsed add.
-  private mutating func pushTemplate(named name: String) -> NodeID {
-    let name = tree.add(.name(name))
-    let template = tree.add(.template(name: name, args: []))
+  private mutating func pushTemplate(named name: String) throws(DemangleError) -> NodeID {
+    let name = try tree.add(.name(name))
+    let template = try tree.add(.template(name: name, args: []))
     scope.templates.append(template)
     return template
   }
@@ -543,8 +543,8 @@ extension Parser {
       cursor.advance(2)
       let index = scope.typeParamCount
       scope.typeParamCount += 1
-      let name = tree.add(.templateParamName(prefix: "$T", index: index))
-      return (tree.add(.typeTemplateParam(name: name)), name)
+      let name = try tree.add(.templateParamName(prefix: "$T", index: index))
+      return (try tree.add(.typeTemplateParam(name: name)), name)
     case "k":
       let wasInConstraint = scope.isInConstraint
       scope.isInConstraint = true
@@ -554,23 +554,23 @@ extension Parser {
       let constraint = try parseName().name
       let index = scope.typeParamCount
       scope.typeParamCount += 1
-      let name = tree.add(.templateParamName(prefix: "$T", index: index))
-      return (tree.add(.constrainedTypeTemplateParam(name: name, constraint: constraint)), name)
+      let name = try tree.add(.templateParamName(prefix: "$T", index: index))
+      return (try tree.add(.constrainedTypeTemplateParam(name: name, constraint: constraint)), name)
     case "n":
       cursor.advance(2)
       let index = scope.nonTypeParamCount
       scope.nonTypeParamCount += 1
-      let name = tree.add(.templateParamName(prefix: "$N", index: index))
+      let name = try tree.add(.templateParamName(prefix: "$N", index: index))
       let type = try parseType(inCast: false)
-      return (tree.add(.nonTypeTemplateParam(name: name, type: type)), name)
+      return (try tree.add(.nonTypeTemplateParam(name: name, type: type)), name)
     case "t":
       cursor.advance(2)
       let index = scope.templateParamCount
       scope.templateParamCount += 1
-      let name = tree.add(.templateParamName(prefix: "$TT", index: index))
+      let name = try tree.add(.templateParamName(prefix: "$TT", index: index))
       let (parameters, constraint) = try parseTemplateTemplateParams()
       return (
-        tree.add(
+        try tree.add(
           .templateTemplateParam(name: name, parameters: parameters, constraint: constraint)), name
       )
     case "p":
@@ -579,7 +579,7 @@ extension Parser {
       guard let (param, value) = try parseTemplateParamDecl() else {
         throw failure("expected lambda template parameter", at: start)
       }
-      return (tree.add(.templateParamPack(param)), value)
+      return (try tree.add(.templateParamPack(param)), value)
     default:
       return nil
     }
@@ -605,7 +605,8 @@ extension Parser {
         throw failure("expected closure template parameter", at: start)
       }
       parameters.append(param)
-      let templateTemplate = template ?? pushTemplate(named: "template_template")
+      let templateTemplate =
+        if let template { template } else { try pushTemplate(named: "template_template") }
       template = templateTemplate
       tree.appendTemplateArg(value, to: templateTemplate)
 
@@ -625,7 +626,7 @@ extension Parser {
   mutating func parseUnnamedType() throws(DemangleError) -> NodeID {
     cursor.expect("U")
     cursor.expect("t")
-    let type = tree.add(.unnamedType(number: try cursor.parseCompactNumber()))
+    let type = try tree.add(.unnamedType(number: cursor.parseCompactNumber()))
     substitutions.append(type)
     return type
   }
@@ -635,7 +636,7 @@ extension Parser {
     cursor.expect("e")
     let underlying = try parseType(inCast: false)
     let name = try parseSourceName()
-    let type = tree.add(.unnamedEnum(underlying: underlying, name: name))
+    let type = try tree.add(.unnamedEnum(underlying: underlying, name: name))
     substitutions.append(type)
     return type
   }
@@ -748,20 +749,20 @@ extension Tree {
         case .packExpansion(let base, let pack):
           let found = try tree.findArgumentPack(base, depth: depth)
           if found != pack {
-            return tree.add(.packExpansion(base: base, pack: found))
+            return try tree.add(.packExpansion(base: base, pack: found))
           }
           return nil
         default:
           return nil
         }
         if isInConstraint {
-          return tree.add(.name("T\(index)"))
+          return try tree.add(.name("T\(index)"))
         }
         if lambdaLevel != nil {
           if case .lambdaAuto = tree[a] {
             return nil
           }
-          return tree.add(.lambdaAuto(index: index))
+          return try tree.add(.lambdaAuto(index: index))
         }
         let template: NodeID?
         if let last = templates.last {
@@ -774,7 +775,7 @@ extension Tree {
             reason: "substituted template parameter not in scope of template", offset: offset)
         }
         guard let template else {
-          return tree.add(.templateParam(index: index, template: nil))
+          return try tree.add(.templateParam(index: index, template: nil))
         }
         let args = tree.templateArgs(of: template)
         if index >= args.count {
@@ -782,7 +783,7 @@ extension Tree {
             reason: "substituted template index out of range (\(index) >= \(args.count))",
             offset: offset)
         }
-        return tree.add(.templateParam(index: index, template: template))
+        return try tree.add(.templateParam(index: index, template: template))
       })
   }
 }

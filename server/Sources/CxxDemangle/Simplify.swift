@@ -36,23 +36,23 @@ extension Tree {
             merged = .lvalue
           }
         }
-        let q = mergeOptionalQualifiers(qualifiers, innerQualifiers)
-        return add(.methodWithQualifiers(method: innerMethod, qualifiers: q, ref: merged))
+        let q = try mergeOptionalQualifiers(qualifiers, innerQualifiers)
+        return try add(.methodWithQualifiers(method: innerMethod, qualifiers: q, ref: merged))
       }
       if case .typeWithQualifiers(let base, let innerQualifiers) = self[method] {
-        let q = mergeOptionalQualifiers(qualifiers, innerQualifiers)
-        return add(.methodWithQualifiers(method: base, qualifiers: q, ref: ref))
+        let q = try mergeOptionalQualifiers(qualifiers, innerQualifiers)
+        return try add(.methodWithQualifiers(method: base, qualifiers: q, ref: ref))
       }
     case .typeWithQualifiers(let base, let qualifiers):
       switch self[base] {
       case .function:
-        return add(.methodWithQualifiers(method: base, qualifiers: qualifiers, ref: nil))
+        return try add(.methodWithQualifiers(method: base, qualifiers: qualifiers, ref: nil))
       case .typeWithQualifiers(let innerBase, let innerQualifiers):
-        let q = mergeQualifiers(qualifiers, innerQualifiers)
-        return add(.typeWithQualifiers(base: innerBase, qualifiers: q))
+        let q = try mergeQualifiers(qualifiers, innerQualifiers)
+        return try add(.typeWithQualifiers(base: innerBase, qualifiers: q))
       case .methodWithQualifiers(let method, let innerQualifiers, let ref):
-        let q = mergeQualifiers(qualifiers, innerQualifiers)
-        return add(.methodWithQualifiers(method: method, qualifiers: q, ref: ref))
+        let q = try mergeQualifiers(qualifiers, innerQualifiers)
+        return try add(.methodWithQualifiers(method: method, qualifiers: q, ref: ref))
       default:
         break
       }
@@ -61,7 +61,7 @@ extension Tree {
       case .reference:
         return base
       case .rvalueReference(let innerBase):
-        return add(.reference(innerBase))
+        return try add(.reference(innerBase))
       default:
         break
       }
@@ -74,8 +74,8 @@ extension Tree {
       }
     case .array(let dimension, let element):
       if case .typeWithQualifiers(let base, let qualifiers) = self[element] {
-        let array = add(.array(dimension: dimension, element: base))
-        return add(.typeWithQualifiers(base: array, qualifiers: qualifiers))
+        let array = try add(.array(dimension: dimension, element: base))
+        return try add(.typeWithQualifiers(base: array, qualifiers: qualifiers))
       }
     case .packExpansion(let base, let pack):
       if let pack {
@@ -113,18 +113,20 @@ extension Tree {
           }) ?? base
       exprs.append(try simplify(copy, depth: depth))
     }
-    return add(.expressionList(exprs))
+    return try add(.expressionList(exprs))
   }
 
-  private mutating func mergeOptionalQualifiers(_ q1: NodeID?, _ q2: NodeID?) -> NodeID? {
+  private mutating func mergeOptionalQualifiers(_ q1: NodeID?, _ q2: NodeID?) throws(DemangleError)
+    -> NodeID?
+  {
     guard let q1 else {
       return q2
     }
-    return mergeQualifiers(q1, q2)
+    return try mergeQualifiers(q1, q2)
   }
 
   /// `q1` with the qualifiers of `q2` it lacks appended, a new node when any is: `q1` may be shared.
-  mutating func mergeQualifiers(_ q1: NodeID, _ q2: NodeID?) -> NodeID {
+  mutating func mergeQualifiers(_ q1: NodeID, _ q2: NodeID?) throws(DemangleError) -> NodeID {
     guard let q2 else {
       return q1
     }
@@ -147,7 +149,10 @@ extension Tree {
         merged.append(qualifier)
       }
     }
-    return merged.count == existing.count ? q1 : add(.qualifiers(merged))
+    if merged.count == existing.count {
+      return q1
+    }
+    return try add(.qualifiers(merged))
   }
 
   /// The argument pack a template parameter in `a` stands for, if any.
