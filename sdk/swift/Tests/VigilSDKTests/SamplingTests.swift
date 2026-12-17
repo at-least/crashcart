@@ -574,6 +574,17 @@ private final class Install: Sendable {
   #expect(device.sender.sent.flatMap(\.operations).count == 1)
   #expect(cut.name.utf8.count == 128)
   #expect(cut.attributes.count == 32)
+  // keys apart within their first bytes, given last first: the 32 kept are the first by key
+  let apart = Dictionary(
+    uniqueKeysWithValues: (1...40).reversed().map { ("k" + zeroPadded($0, to: 2), "v") })
+  let firstByKey = (1...32).map { "k" + zeroPadded($0, to: 2) }
+  #expect(attributes(of: apart).map(\.key) == firstByKey, "the first 32 by key")
+  #expect(
+    attributes(of: ["\u{1F600}": "a", "\u{FFFD}": "b"]).map(\.key) == ["\u{FFFD}", "\u{1F600}"],
+    "by scalar: U+1F600 after U+FFFD")
+  #expect(
+    attributes(of: ["f": "a", "e\u{0301}": "b"]).map(\.key) == ["e\u{0301}", "f"],
+    "unnormalized: e and a combining acute before f, as their scalars are, where é is after")
   #expect(Set(cut.attributes.map { "\($0.key.utf8.count) \($0.value.utf8.count)" }) == ["128 1024"])
   #expect(cut.reason?.utf8.count == 1_024)
   #expect(

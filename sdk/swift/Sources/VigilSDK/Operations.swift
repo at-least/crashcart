@@ -64,14 +64,16 @@ func isProblem(_ operation: API.Operation, budgets: [String: Int64]?) -> Bool {
   return operation.durationMs > budget
 }
 
-/// The app's attributes, the first `maxAttributes` ordered by key (a Swift dictionary gives its pairs in another order
-/// in each process), each key and value cut to the bytes vigil takes: a line or an operation stays far under a
-/// batch's cap.
+/// The app's attributes, the first `maxAttributes` ordered by their keys' scalars as sent, unnormalized, as the Kotlin
+/// SDK orders them (a Swift dictionary gives its pairs in another order in each process, and String's `<` orders
+/// canonically equivalent keys alike), each key and value cut to the bytes vigil takes: a line or an operation stays
+/// far under a batch's cap.
 func attributes(of pairs: [String: String]) -> [API.Attribute] {
-  pairs.sorted { $0.key < $1.key }.prefix(maxAttributes).map {
-    API.Attribute(
-      key: cutBytes($0.key, to: maxNameBytes), value: cutBytes($0.value, to: maxValueBytes))
-  }
+  pairs.sorted { $0.key.unicodeScalars.lexicographicallyPrecedes($1.key.unicodeScalars) }
+    .prefix(maxAttributes).map {
+      API.Attribute(
+        key: cutBytes($0.key, to: maxNameBytes), value: cutBytes($0.value, to: maxValueBytes))
+    }
 }
 
 /// `text` cut to at most `limit` bytes of UTF-8, at a code point's start, as the Kotlin SDK cuts: a cut at a
