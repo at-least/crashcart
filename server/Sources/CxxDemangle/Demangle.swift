@@ -8,8 +8,7 @@ public enum DemangleError: Error, Equatable, CustomStringConvertible {
   /// Substitutions print the name past `maxOutputBytes`.
   case printsTooLong
   case tooDeep
-  /// The name parses into more than `maxNodes` nodes: substitutions and pack expansions copy the tree, and a cast's
-  /// template arguments are read twice.
+  /// The name parses into more than `maxNodes` nodes, whose comment says what makes so many.
   case tooLarge
 
   public var description: String {

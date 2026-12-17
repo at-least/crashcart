@@ -364,8 +364,7 @@ private func copying(_ steps: Int) -> String {
 }
 
 /// A cast's template arguments with no second set after them are read again by the prefix, the nodes of the first
-/// reading kept: each level reads the one inside it twice, about 6 * 2^levels nodes, and no substitution's copy is made
-/// that would look at the tree's size.
+/// reading kept: each level reads the one inside it twice, about 6 * 2^levels nodes.
 private func castArgumentsReadTwice(_ levels: Int) -> String {
   "_ZTVN1ACI1" + String(repeating: "N1AcvT_I", count: levels) + "i"
     + String(repeating: "EE", count: levels) + "E"
@@ -449,6 +448,33 @@ private func pointers(_ levels: Int, in tree: inout Tree) throws -> NodeID {
     id = try tree.add(.pointer(id))
   }
   return id
+}
+
+/// A tree takes `maxNodes` nodes and no more.
+@Test func aTreeHoldsMaxNodesAndRefusesTheNext() throws {
+  var tree = Tree()
+  for _ in 0..<maxNodes {
+    _ = try tree.add(.name("filler"))
+  }
+  #expect(throws: DemangleError.tooLarge) { try tree.add(.name("filler")) }
+}
+
+/// The bound holds at every node made: a rewrite entered below it whose copies, made on its way back out, would pass it
+/// is refused.
+@Test func aRewriteWhoseCopiesPassTheBoundIsRefused() throws {
+  var tree = Tree()
+  let chain = try pointers(100, in: &tree)
+  // 10 below the bound: the rewrite's 100 copies, one a level, pass it
+  for _ in 0..<(maxNodes - 100 - 10) {
+    _ = try tree.add(.name("filler"))
+  }
+  let keep = { (_: NodeID, _: Tree) -> Bool in false }
+  let longForInt = { (id: NodeID, tree: inout Tree, _: Int) throws(DemangleError) -> NodeID? in
+    tree.isBuiltin(id, named: "int") ? try tree.add(.builtin("long")) : nil
+  }
+  #expect(throws: DemangleError.tooLarge) {
+    try tree.rewrite(chain, depth: 0, skip: keep, replace: longForInt)
+  }
 }
 
 @Test func aTreePastItsDepthIsTooDeepEverywhere() throws {
