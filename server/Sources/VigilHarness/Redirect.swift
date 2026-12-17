@@ -42,7 +42,9 @@ final class RedirectingAddress: Sendable {
           && getsockname(listener, target, &length) == 0
       }
     }
-    // non-blocking: a connection that ends between the poll and the accept leaves macOS's accept waiting for another
+    // non-blocking: on a BSD-derived system (macOS) a connection reset between the poll and the accept is taken off the
+    // queue, and a blocking accept would wait for another, which the stop could not end (Unix Network Programming,
+    // 16.6)
     let nonBlocking = fcntl(listener, F_SETFL, fcntl(listener, F_GETFL) | O_NONBLOCK) == 0
     guard bound, nonBlocking,
       let url = URL(string: "http://127.0.0.1:\(UInt16(bigEndian: address.sin_port))")
@@ -81,9 +83,14 @@ final class RedirectingAddress: Sendable {
     }
   }
 
-  /// Ends `serve`, waits until it has returned, and only then closes the listener.
+  /// Ends `serve`, waits until it has returned, and only then closes the listener. A stop after the first returns at
+  /// once: the listener is the first's to close, and `serve` signals its end once.
   func stop() {
-    isStopping.withLock { $0 = true }
+    let wasStopping = isStopping.withLock { stopping in
+      defer { stopping = true }
+      return stopping
+    }
+    guard !wasStopping else { return }
     serverEnded.wait()
     close(listener)
   }

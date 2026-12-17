@@ -67,7 +67,7 @@ public func withServer(
       errorOutput: folder.appending(path: "serve.err").path)
   }
   do {
-    try await waitForHealth(server, serving: serving)
+    try await waitForHealth(server, serving: serving, errors: folder.appending(path: "serve.err"))
     try await body(server)
     await serving.stop()
     return await serving.end
@@ -78,23 +78,25 @@ public func withServer(
 }
 
 /// Waits until `server` answers /health 200 while `serving` runs, asking `polls` times 50 ms apart; throws, with what
-/// serve wrote to serve.err, that it ended first or that it did not answer when the polls run out. The refusal holds the
-/// text, not the file's path: the test's folder, serve.err with it, is deleted before the refusal is read.
-func waitForHealth(_ server: Server, serving: Child, polls: Int = 400) async throws {
+/// serve wrote to `errors`, that it ended first or that it did not answer when the polls run out. The refusal holds the
+/// text, not the file's path: the test's folder, `errors` with it, is deleted before the refusal is read.
+func waitForHealth(_ server: Server, serving: Child, errors: URL, polls: Int = 400) async throws {
   for _ in 0..<polls where serving.isRunning {
     if (try? await server.send(.get, "/health"))?.status == 200 {
       return
     }
     try await Task.sleep(for: .milliseconds(50))
   }
-  let said =
-    (try? String(contentsOf: server.folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
-  guard serving.isRunning else {
-    throw HarnessError(description: "serve ended before it answered /health, saying: \(said)")
+  // whether it ended, taken before serve.err is read: an end seen after would come with a text read before serve's
+  // last lines
+  let hasEnded = !serving.isRunning
+  let said = whatWasWritten(to: [errors])
+  guard !hasEnded else {
+    throw HarnessError(description: "serve ended before it answered /health; \(said)")
   }
   throw HarnessError(
     description:
-      "serve did not answer /health 200 at \(server.url) within \(polls) polls 50 ms apart, saying: \(said)"
+      "serve did not answer /health 200 at \(server.url) within \(polls) polls 50 ms apart; \(said)"
   )
 }
 

@@ -16,6 +16,9 @@ import Testing
   let address = try RedirectingAddress(location: "http://127.0.0.1:1/")
   let thread = Thread { address.serve() }
   thread.start()
+  // a test that ends before its stop below still stops the address, whose thread would poll for the rest of the run;
+  // after that stop this one returns at once
+  defer { address.stop() }
   let client = try connectedClient(to: address.url)
   defer { close(client) }
   let head = Array("GET /stalled HTTP/1.1\r\n".utf8)

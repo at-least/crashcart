@@ -197,7 +197,9 @@ private func withServer<T>(
     ["serve"], environment: unbound.environment + ["LISTEN_ADDR=127.0.0.1:0"] + environment,
     output: folder.appending(path: "serve"))
   do {
-    let port = try await listeningPort(folder.appending(path: "serve.out"), serving: serving)
+    let port = try await listeningPort(
+      folder.appending(path: "serve.out"), errors: folder.appending(path: "serve.err"),
+      serving: serving)
     guard let url = URL(string: "http://127.0.0.1:\(port)") else {
       throw HarnessError(description: "port \(port) makes no URL")
     }
@@ -211,18 +213,21 @@ private func withServer<T>(
   }
 }
 
-/// Waits for serve's `serve: listening` line, at most `hangLimit` by the clock; a refusal holds what serve wrote, not the
-/// file's path, as the test's folder is deleted before the refusal is read.
-func listeningPort(_ output: URL, serving: Child) async throws -> Int {
+/// Waits for serve's `serve: listening` line in `output`, at most `hangLimit` by the clock; a refusal holds what serve
+/// wrote to `output` and `errors`, not the files' paths, as the test's folder is deleted before the refusal is read.
+func listeningPort(_ output: URL, errors: URL, serving: Child) async throws -> Int {
   struct Listening: Decodable {
     var msg: String
     var port: Int?
   }
   let clock = ContinuousClock()
   let deadline = clock.now + hangLimit
-  var text = ""
   while clock.now < deadline {
-    text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
+    // whether it ended, taken before the output is read: an end seen after would come with a text read before serve's
+    // last lines
+    let hasEnded = !serving.isRunning
+    // nil, a file serve has not made yet, is as yet no line
+    let text = (try? String(contentsOf: output, encoding: .utf8)) ?? ""
     for line in text.split(separator: "\n") where line.hasPrefix("{") {
       if let listening = try? JSONDecoder().decode(Listening.self, from: Data(line.utf8)),
         listening.msg == "serve: listening", let port = listening.port
@@ -230,12 +235,27 @@ func listeningPort(_ output: URL, serving: Child) async throws -> Int {
         return port
       }
     }
-    if !serving.isRunning {
-      throw HarnessError(description: "vigil serve exited before it listened: \(text)")
+    if hasEnded {
+      throw HarnessError(
+        description:
+          "vigil serve exited before it listened; \(whatWasWritten(to: [output, errors]))")
     }
     try await Task.sleep(for: .milliseconds(50))
   }
-  throw HarnessError(description: "vigil serve did not listen within \(hangLimit), saying: \(text)")
+  throw HarnessError(
+    description:
+      "vigil serve did not listen within \(hangLimit); \(whatWasWritten(to: [output, errors]))")
+}
+
+/// What a child wrote to each of `files`, by the file's name, for a refusal to hold; a file that cannot be read says why.
+func whatWasWritten(to files: [URL]) -> String {
+  files.map { file in
+    do {
+      return "\(file.lastPathComponent) holds:\n\(try String(contentsOf: file, encoding: .utf8))"
+    } catch {
+      return "\(file.lastPathComponent) could not be read: \(error)"
+    }
+  }.joined(separator: "\n")
 }
 
 extension Server {
