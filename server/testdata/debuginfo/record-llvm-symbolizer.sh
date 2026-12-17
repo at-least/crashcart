@@ -1,11 +1,11 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Records what the Android NDK's llvm-symbolizer answers for every address of
 # the fixtures' code (.text, __text), with the raw (mangled) names:
 # llvm-symbolizer/<fixture>[.<arch>].txt, one address a line, then one
 # "function<TAB>file:line" a function, the innermost first.
 # lookupAnswersAsLLVMSymbolizerDoes compares DebugInfo with them. Run it again
 # when a fixture is rebuilt.
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")"
 bin=${ANDROID_HOME:?the Android SDK}/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin
 mkdir -p llvm-symbolizer
@@ -27,6 +27,7 @@ record() {
       for (i = 2; i < NF; i += 2) { sub(/:[0-9]+$/, "", $(i + 1)); printf "\n\t%s\t%s", $i, $(i + 1) }
       printf "\n"
     }' >>"$out"
+  echo "$out: $(grep -c '^0x' "$out") addresses"
 }
 record libnames.so "" 4
 record libnames-zlib.so "" 4

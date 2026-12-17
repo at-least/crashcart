@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Records what Xcode's atos answers for the addresses the llvm-symbolizer
 # files list (the lines starting 0x of llvm-symbolizer/<fixture>[.<arch>].txt:
 # every address of __text, as the file has them, so the load address is
@@ -9,7 +9,7 @@
 # it is one atos answered with nothing). lookupAnswersAsAtosDoes compares DebugInfo
 # with them. Run it again, on a Mac, when a fixture is rebuilt or the
 # llvm-symbolizer files change.
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p atos
 # atos opens a path ending in .dSYM as a bundle and fails on a bare DWARF
@@ -41,6 +41,7 @@ record() {
         if (!failed && (state != "" || (getline address < addresses) > 0)) { print "fewer answers than addresses" > "/dev/stderr"; exit 1 }
       }' >>"atos/$name.txt"
   rm "$links/${file%.dSYM}"
+  echo "atos/$name.txt: $(grep -c '^0x' "atos/$name.txt") addresses"
 }
 record names.dSYM arm64
 record names.dSYM x86_64
