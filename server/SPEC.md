@@ -109,7 +109,7 @@ One name per concept, in code, SQL, CLI and JSON alike.
 | exposure | what a rate is over: an app's sessions, a server's root operations, each estimated by weight |
 | group | the errors with one fingerprint in a service |
 | unsymbolicated error | an error read while a symbol file its deciding frames need was missing or unreadable: it joins no group and is counted for its release (6.2) |
-| deploy | an app's release whose `production` launches came from `LiveInstalls` installs, its testers' included, or a server's release at its first production record; with its commit range |
+| deploy | an app's release whose `production` launches came from `liveInstalls` installs, its testers' included, or a server's release at its first production record; with its commit range |
 | verification | the window after a deploy, over its exposure, ending in a verdict: pass, regressed or inconclusive |
 | finding | one thing to do, with its subject, state, evidence and log |
 | symbol-less binary | a binary of the app's own that a person declared, by its file name in a project, to have no symbol file and never get one (a vendor's library); its frames are read as a platform's are (6.2) |
@@ -185,7 +185,7 @@ window's rows, never the table's.
   its own, and no upload can answer them. `app_binaries JSON NULL` is the binaries a production launch of the release
   listed (`platform.ios.appBinaries`), recorded once: a diagnostic of the release is grouped by them whichever build's
   launch sends it.
-- `release_installs(release_id, install)`: an app release's first `LiveInstalls` production installs, the rule's whole
+- `release_installs(release_id, install)`: an app release's first `liveInstalls` production installs, the rule's whole
   need, so it holds at most three rows a release and is never swept (it has no time to sweep by, and a third install
   added again after a sweep would deploy a release twice). `install` is the first 8 bytes of the SHA-256 of the
   release's id and the install's, as an integer (`installDigest`): it tells a new install from one seen before, names
@@ -747,7 +747,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   of a second is logged.
 - A report's release is the one it names (an exit record's planted release, a diagnostic's own version and build),
   and the launch's when it names none (a version or a build left out or empty).
-- A production batch or settings call adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
+- A production batch or settings call adds its install to `release_installs`; the third distinct install (`liveInstalls` = 3) makes the
   app's release a deploy at that moment, registered or not, whether those installs are sampled or not: every install
   names each release it runs once, in `GetSettings` (5.1), which writes nothing past a release's third install. Three, because the developer's own device and the first testers
   run a build before it is out; the number is a guess, measured on no app. A server's release is a deploy at its first
@@ -890,7 +890,7 @@ installs.
   lines that led to it (an app's ring of `contextLines`, 50 lines, a guess, measured on no app; on a server its whole trace); past the
   rule it is counted, and its body, its context and its rows are not stored.
 - Every report has a row and is counted. Its body is kept for a group's first 3 reports in each release
-  (`KeepFirstPerRelease`: new_error and the brief's first sample read them) and 2 an hour, the first ones counted
+  (`keepFirstPerRelease`: new_error and the brief's first sample read them) and 2 an hour, the first ones counted
   among them (the brief's newest samples); past those it is deleted after its transaction. A failed operation, or one
   past its budget, is kept by the same rule counted over its name's problems. A report that is no error keeps no body;
   an unsymbolicated error, which has no group, keeps its by the same rule counted over its release's unsymbolicated
@@ -1463,7 +1463,7 @@ What the server or an SDK needs is taken in this order:
    `Outbound` (AsyncHTTPClient), the `Ingest` decision target (a batch's plan, the rate window), `Service` (the calls
    the surfaces make), the `vigil` executable (`init`, `serve`, `project`, `key`, `token`, `version`),
    the apps' batch route through OneRPC's `oneRPCAnswer` (auth, rate limit, body limit, gzip, one transaction a batch, sessions, release installs, deploys
-   by `LiveInstalls`, lines, reports waiting), `/health`, the tool table with MCP and the CLI, the tool-call count and
+   by `liveInstalls`, lines, reports waiting), `/health`, the tool table with MCP and the CLI, the tool-call count and
    `tool-calls`, and the first tools `projects` and `logs`. Also `VigilHarness` and `AcceptanceTests`. Depends on 8.
    Tests: `aBatchSentAgainIsStoredOnce` (its lines, read with `logs`), `aLineOfAnUnknownSeverityIsLeftOut`,
    `aBurstPastTheRateLimitIsAnswered429`, `anOldSDKsBatchIsAnswered400SoItsBuildDropsIt`,
