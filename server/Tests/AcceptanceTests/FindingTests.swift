@@ -222,7 +222,9 @@ func fixTimeline(
     { _ in },
     { server in
       seen.append(try await state(server, token: await credentials.agent, "1"))
-      let baseline = try await deploys(server, token: await credentials.agent).first { $0.version == "1.0" }
+      let baseline = try await deploys(server, token: await credentials.agent).first {
+        $0.version == "1.0"
+      }
       #expect(baseline?.findings == [])
     },
   ])
