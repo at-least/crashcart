@@ -426,7 +426,11 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                         reports,
             )
         val body = OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray()
-        if (body.size > maxBatchBytes) {
+        // a held report's count, written 1, may grow to a Long's widest at its release, which
+        // rewrites the batch: room is left for it here, so the release never carries it past the
+        // cap
+        val countRoom = if (held) Long.MAX_VALUE.toString().length - 1 else 0
+        if (body.size + countRoom > maxBatchBytes) {
             if (countTooLarge) tooLarge++
             return null
         }

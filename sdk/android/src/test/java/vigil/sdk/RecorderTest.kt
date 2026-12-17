@@ -14,7 +14,6 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Instant
 import kotlinx.serialization.serializer
 import org.junit.After
@@ -211,6 +210,7 @@ class RecorderTest {
         assertEquals(true to emptyList<LogLine>(), sent[0].launchStart to sent[0].logs)
     }
 
+    /** A refused batch is deleted, said in a warn line once a launch for each reason. */
     @Test
     fun aRefusedBatchIsDeletedAndSaysSo() {
         val refused = "vigil.send status=refused reason=release is required"
@@ -221,16 +221,32 @@ class RecorderTest {
         answer = storedAtOne
         info("op=nav to=login")
         recorder.tickNow()
-        // a batch of lines
-        answer = Sent.Refused("release is required")
+        // a batch of lines, refused for another reason
+        answer = Sent.Refused("the body is not a batch")
         info("op=nav to=home")
         recorder.tickNow()
         answer = storedAtOne
         recorder.tickNow()
         assertEquals(4, sent.size)
         assertEquals(listOf(refused, "op=nav to=login"), sent[1].messages())
-        assertEquals(listOf(refused), sent[3].messages())
+        assertEquals(
+            listOf("vigil.send status=refused reason=the body is not a batch"),
+            sent[3].messages(),
+        )
         assertEquals(LogSeverity.warn, sent[3].logs.single().severity)
+    }
+
+    /**
+     * A launch vigil refuses every batch of sends its refusal's line once: said at every refusal,
+     * the line's own batch would be refused in turn, and sent again at every tick.
+     */
+    @Test
+    fun aLaunchVigilRefusesStopsSending() {
+        answer = Sent.Refused("release is required")
+        recorder.start()
+        recorder.drain(5_000)
+        repeat(4) { recorder.tickNow() }
+        assertEquals("the start's batch, then its refusal's line", 2, sent.size)
     }
 
     /**
@@ -788,25 +804,12 @@ class RecorderTest {
             IllegalStateException("cart was null").apply {
                 stackTrace = Array(2_000) { StackTraceElement("a.B$it", "c", "B.kt", it) }
             }
-        val whole = "$nowMs\n${crash.stackTraceToString()}"
-        val kept = File(dir, "crash-4711")
-        val seen = mutableListOf<Int>()
-        val writing = AtomicBoolean(true)
-        val reader = Thread {
-            while (writing.get()) {
-                val text = runCatching { kept.readText() }.getOrNull() ?: continue
-                if (text != whole) seen += text.length
-            }
-        }
-        reader.start()
-        repeat(500) { recorder.keepCrash(4711, crash) }
-        writing.set(false)
-        reader.join()
-        assertEquals(
-            "the lengths of the kept stack read half written",
-            emptyList<Int>(),
-            seen.take(5),
-        )
+        // a stack is renamed into place whole, never written into its file: writing into this
+        // read-only one would fail, and a reader could meet it half written
+        val kept = File(dir, "crash-4711").apply { writeText("an older stack") }
+        kept.setWritable(false)
+        recorder.keepCrash(4711, crash)
+        assertEquals("$nowMs\n${crash.stackTraceToString()}", kept.readText())
 
         // and the recorder thread leaves the file a stack is being written to
         val beingWritten = File(dir, "crash-5000.tmp").apply { writeText("") }

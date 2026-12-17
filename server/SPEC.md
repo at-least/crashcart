@@ -320,7 +320,8 @@ sampled (a sampled one sends every operation), the first with how many times it 
 launch killed before it sends it at the next launch with the count it had when written): an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
 install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
-time budget), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app), is
+time budget), kept when the batch answered is the running launch's release (one an older release's launch left would
+stamp them with that release, and the next launch would ask again), and `start` asks for them (`GetSettings`) when the last answer is older than a day (a guess, measured on no app), is
 in the clock's future, or was given to another release, naming the launch's release, environment and install, which the deploy rule reads (6.1),
 so every install, sampled or not, tells vigil once of each release it runs. A launch's sampling is fixed at its
 start by the settings kept then: an install that has none yet (a new install id, made for one that could not be
@@ -453,7 +454,9 @@ a record not already queued, as Android returns its whole history at every launc
 time, not by the newest time queued, which a clock once wrong ahead would leave hiding every later record. A batch past
 the cap is never sealed, and a `warn` line counts those that went; one on the disk past it (an older SDK's) is deleted
 unsent, its lines counted as a trim's are. A send HttpURLConnection refuses by throwing (a header with a line
-break, a permission) is a failed send, said once a streak, and a URL that is none or not http's or https's fails no
+break, a permission) is a failed send, said once a streak, and a batch refused with 400 is deleted, said in a
+`vigil.send status=refused` line once a launch for each reason (a launch vigil refuses would otherwise send that line,
+refused in turn, at every tick), and a URL that is none or not http's or https's fails no
 `start`: every send waits; any other runtime exception on the SDK's thread (Android's, across IPC) stops recording for
 the launch with one line, as a disk failure does. A sealed batch file the SDK cannot decode is deleted unsent, said in
 a `vigil.send status=refused` line, and a settings call refused with 400 in a `vigil.settings status=refused` line

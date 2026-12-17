@@ -9,6 +9,7 @@ import android.os.Process
 import android.os.SystemClock
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -148,10 +149,20 @@ public object Vigil {
     ) {
         otherInstallId =
             try {
-                storedInstallId(dir).id
+                otherProcessInstallId(dir)
+                    ?: UUID.randomUUID().toString().also {
+                        System.err.println(
+                            "vigil read no install id in process $process, and left it to the " +
+                                "main process to replace: this process names itself $it",
+                        )
+                    }
             } catch (e: IOException) {
-                System.err.println("vigil could not read the install's id: $e")
-                UUID.randomUUID().toString()
+                UUID.randomUUID().toString().also {
+                    System.err.println(
+                        "vigil could not write the install's id in process $process ($e): this " +
+                            "process names itself $it",
+                    )
+                }
             }
         otherProcess = process
         if (exitRecords) plantRelease(am, release)
@@ -392,6 +403,18 @@ public object Vigil {
         return r
     }
 
+    /** The install's id as `install_id` holds it, or null where it holds none: nothing written. */
+    internal fun readInstallId(dir: File): String? {
+        val file = File(dir, "install_id")
+        val kept =
+            try {
+                if (file.isFile && file.length() <= UUID_CHARS) file.readText() else ""
+            } catch (expected: IOException) {
+                ""
+            }
+        return kept.takeIf { isInstallId(it) }
+    }
+
     /** The install's id, and whether a file that held none was replaced by it. */
     internal data class StoredInstallId(val id: String, val replaced: Boolean)
 
@@ -402,20 +425,54 @@ public object Vigil {
      * cannot be written throws.
      */
     internal fun storedInstallId(dir: File): StoredInstallId {
-        dir.mkdirs()
-        val file = File(dir, "install_id")
-        val kept =
-            try {
-                if (file.isFile && file.length() <= UUID_CHARS) file.readText() else ""
-            } catch (expected: IOException) {
-                ""
+        // an id kept is read whole without the lock (it is renamed into place): the lock is taken
+        // only to write one, so a disk that takes no write still reads it
+        readInstallId(dir)?.let {
+            return StoredInstallId(it, replaced = false)
+        }
+        return holdingInstallIdLock(dir) {
+            val file = File(dir, "install_id")
+            readInstallId(dir)?.let {
+                return@holdingInstallIdLock StoredInstallId(it, replaced = false)
             }
-        if (isInstallId(kept)) return StoredInstallId(kept, replaced = false)
-        val replaced = file.exists()
-        if (replaced) file.deleteRecursively()
-        val fresh = UUID.randomUUID().toString()
-        writeAtomically(file, fresh.toByteArray())
-        return StoredInstallId(fresh, replaced)
+            val replaced = file.exists()
+            if (replaced) file.deleteRecursively()
+            StoredInstallId(writtenInstallId(file), replaced)
+        }
+    }
+
+    /**
+     * The install's id in another process than the main one: the id kept, or one written where none
+     * is, as the main process would. An `install_id` that holds none is left to the main process,
+     * which replaces it and forgets the settings kept for the id before: null.
+     */
+    internal fun otherProcessInstallId(dir: File): String? {
+        readInstallId(dir)?.let {
+            return it
+        }
+        return holdingInstallIdLock(dir) {
+            val file = File(dir, "install_id")
+            readInstallId(dir) ?: if (file.exists()) null else writtenInstallId(file)
+        }
+    }
+
+    private fun writtenInstallId(file: File): String =
+        UUID.randomUUID().toString().also { writeAtomically(file, it.toByteArray()) }
+
+    /**
+     * Runs [body] holding `install_id.lock`: the main process and another of the app's start
+     * together, and two that each wrote an id would race on `install_id.tmp`, or keep two ids.
+     */
+    private fun <T> holdingInstallIdLock(dir: File, body: () -> T): T {
+        dir.mkdirs()
+        RandomAccessFile(File(dir, "install_id.lock"), "rw").use { file ->
+            val lock = file.channel.lock()
+            try {
+                return body()
+            } finally {
+                lock.release()
+            }
+        }
     }
 
     /** PackageInfoCompat.getLongVersionCode without androidx: versionCodeMajor is from API 28 */

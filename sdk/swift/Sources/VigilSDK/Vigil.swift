@@ -200,7 +200,7 @@ public enum Vigil: Sendable {
   }
 
   /// What `vigil logs --install` reads this install's lines by, and
-  /// each line's `install.id`; a crash's event is of the same install.
+  /// each line's `install_id` in its answer; a crash's event is of the same install.
   public static var installID: String {
     switch started.withLock({ $0 }) {
     case .recording(let recorder): recorder.installID

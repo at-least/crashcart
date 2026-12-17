@@ -85,6 +85,13 @@ internal class Recorder(
     /** The operations' problems written but held, by name, as [heldSites] holds logged errors. */
     private val heldOperations = LinkedHashMap<String, Held>()
 
+    /**
+     * The reasons vigil refused a batch for, said once a launch each: a launch whose every batch
+     * vigil refuses (one naming no release) would send its refusal's line, refused in turn, at
+     * every tick.
+     */
+    private val refusalsSaid = HashSet<String>()
+
     val installId: String
         get() = launch.installID
 
@@ -237,16 +244,11 @@ internal class Recorder(
         attributes: Map<String, String> = emptyMap(),
     ) {
         val at = now()
+        // read now: the app may change its map once this returns
+        val kept = attributesOf(attributes)
         executor.execute {
             run {
-                append(
-                    severity,
-                    message,
-                    throwable,
-                    at,
-                    attributesOf(attributes),
-                    running.values.lastOrNull(),
-                )
+                append(severity, message, throwable, at, kept, running.values.lastOrNull())
                 if (site == null) return@run
                 val held = heldSites[site.frames]
                 if (held != null) {
@@ -456,8 +458,9 @@ internal class Recorder(
     /**
      * Asks for the settings where the launch is due to, then sends the batches queued, oldest
      * first, unless a failure's backoff waits; while vigil cannot take them, the oldest past the
-     * cap are deleted. Every answer's settings are kept for the next launch, with the release of
-     * the launch it answered.
+     * cap are deleted. An answer's settings are kept for the next launch when the batch answered is
+     * of the running launch's release: kept under an older release (a batch a launch before left),
+     * they would have the next launch ask again.
      */
     private fun send() {
         sayTooLarge()
@@ -469,7 +472,7 @@ internal class Recorder(
         if (settingsDue) {
             when (val asked = sender.ask(callFor(launch))) {
                 is Sent.Stored -> {
-                    keep(asked.settings, launch)
+                    keep(asked.settings)
                     settingsDue = false
                 }
 
@@ -491,24 +494,39 @@ internal class Recorder(
             }
         }
         for (file in queue.batches()) {
-            // a file that holds no batch this SDK reads is answered as vigil would answer it
+            // a file that holds no batch this SDK reads is deleted as vigil would refuse it, said
+            // each time: it is no batch of this launch, so its line is never refused in turn
             val batch = queue.read(file)
-            val sent =
-                batch?.let(sender::send) ?: Sent.Refused("the file holds no batch this SDK reads")
-            when (sent) {
+            if (batch == null) {
+                file.delete()
+                append(
+                    Severity.WARN,
+                    "vigil.send status=refused reason=the file holds no batch this SDK reads",
+                    null,
+                    now(),
+                )
+                continue
+            }
+            when (val sent = sender.send(batch)) {
                 is Sent.Stored -> {
                     file.delete()
-                    keep(sent.settings, checkNotNull(batch).launch)
+                    if (
+                        batch.launch.version == launch.version && batch.launch.build == launch.build
+                    ) {
+                        keep(sent.settings)
+                    }
                 }
 
                 is Sent.Refused -> {
                     file.delete()
-                    append(
-                        Severity.WARN,
-                        "vigil.send status=refused reason=${sent.reason}",
-                        null,
-                        now(),
-                    )
+                    if (refusalsSaid.add(sent.reason)) {
+                        append(
+                            Severity.WARN,
+                            "vigil.send status=refused reason=${sent.reason}",
+                            null,
+                            now(),
+                        )
+                    }
                 }
 
                 is Sent.Later -> {
@@ -533,14 +551,15 @@ internal class Recorder(
     }
 
     /** Keeps [settings] as answered now to [answered]'s release, for the next launch to send by. */
-    private fun keep(settings: Settings, answered: Launch) {
+    /** Keeps [settings] for the next launch, answered now to the running launch's release. */
+    private fun keep(settings: Settings) {
         KeptSettings.write(
             dir,
             KeptSettings(
                 settings = settings,
                 answeredAtMs = now(),
-                version = answered.version,
-                build = answered.build,
+                version = launch.version,
+                build = launch.build,
             ),
         )
     }

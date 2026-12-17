@@ -6,6 +6,7 @@ import java.io.PrintStream
 import java.nio.file.Files
 import java.util.UUID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import vigil.sdk.api.JVMFrame
@@ -20,7 +21,39 @@ class VigilTest {
         val second = Vigil.storedInstallId(File(dir, "vigil"))
         assertEquals(first.id, second.id)
         assertEquals(listOf(false, false), listOf(first.replaced, second.replaced))
-        assertEquals(listOf("install_id"), File(dir, "vigil").names())
+        // the lock the main process and another take turns by; no write left half done
+        assertEquals(listOf("install_id", "install_id.lock"), File(dir, "vigil").names().sorted())
+    }
+
+    /**
+     * Another process than the main one that meets an `install_id` holding no id leaves it to the
+     * main process, which replaces it, says so and forgets the settings of the id before; where
+     * there is none, it writes the id the main process then reads.
+     */
+    @Test
+    fun anotherProcessReplacesNoInstallId() {
+        File(dir, "install_id").writeText("not-a-uuid")
+        assertNull(Vigil.otherProcessInstallId(dir))
+        assertEquals("not-a-uuid", File(dir, "install_id").readText())
+        assertEquals(true, Vigil.storedInstallId(dir).replaced)
+
+        // an id is written holding the lock, which another process waits on: held here, the write
+        // meets it (in one JVM, as an overlap)
+        val locked = File(dir, "locked").apply { mkdirs() }
+        java.io.RandomAccessFile(File(locked, "install_id.lock"), "rw").use { file ->
+            file.channel.lock().use {
+                assertThrows(java.nio.channels.OverlappingFileLockException::class.java) {
+                    Vigil.storedInstallId(locked)
+                }
+            }
+        }
+
+        val fresh = File(dir, "fresh")
+        val written = Vigil.otherProcessInstallId(fresh)
+        assertEquals(
+            Vigil.StoredInstallId(checkNotNull(written), false),
+            Vigil.storedInstallId(fresh),
+        )
     }
 
     /**

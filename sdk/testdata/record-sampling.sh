@@ -32,7 +32,6 @@ for install in ids:
     rates = [1.0, 0.5, 0.1, 0.0001, fraction, math.nextafter(fraction, 2.0)]
     cases.append({
         "installID": install,
-        "prefix": prefix.hex(),
         "fraction": fraction,
         "rates": [{"rate": r, "sampled": fraction < r, "text": rate_text(r)} for r in rates],
     })

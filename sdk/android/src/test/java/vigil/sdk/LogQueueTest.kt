@@ -49,6 +49,33 @@ class LogQueueTest {
     }
 
     /**
+     * A held problem's count, written 1, is rewritten at its release: the batch was written with
+     * room for the count's widest, so no count carries it past the cap, where it would be dropped
+     * unsent. Each width of context is tried, so one lands within a count's digits of the cap.
+     */
+    @Test
+    fun aCountedBatchStaysWithinTheCap() {
+        val cap = 4_000L
+        val past =
+            (900..1_400).filter { lineChars ->
+                val folder = Files.createTempDirectory("logqueue").toFile()
+                val q = LogQueue(folder, cap)
+                q.open(launch("219").copy(sampled = false), nowMs = 10, pid = 1)
+                repeat(3) { q.append(line("x".repeat(lineChars))) }
+                val held = checkNotNull(q.hold(BatchRecord.loggedError(loggedAt(5))))
+                q.release(held, count = Long.MAX_VALUE)
+                val sizes = q.batches().map { it.length() }
+                folder.deleteRecursively()
+                sizes.any { it > cap }
+            }
+        assertEquals(
+            "the widths of context whose counted batch passed the cap",
+            emptyList<Int>(),
+            past,
+        )
+    }
+
+    /**
      * A logged error held, counted and written as a batch, then killed before its held file went:
      * the next launch keeps the batch with its count.
      */

@@ -314,7 +314,7 @@ class SamplingTest {
             kept()
             val r = launch(pid = pid)
             r.tickNow()
-            assertEquals("launch $pid", false to LogSeverity.error, false to r.threshold)
+            assertEquals("launch $pid: the threshold of none", LogSeverity.error, r.threshold)
             assertEquals("launch $pid asked", pid.toInt(), asked.size)
             assertEquals("launch $pid: no start", 0, sentNow().count { it.launchStart })
         }
@@ -615,6 +615,28 @@ class SamplingTest {
     }
 
     /**
+     * A line's attributes are the map as it was when the app logged it: the recorder's thread reads
+     * the line later, and an app that reuses its map would otherwise send what it holds then, or
+     * have the thread fail on it while the app writes it.
+     */
+    @Test
+    fun aLinesAttributesAreTheMapAsLogged() {
+        keep(rate = 1.0)
+        val r = launch(pid = 1)
+        val busy = java.util.concurrent.CountDownLatch(1)
+        executors.last().submit { busy.await() }
+        val attributes = mutableMapOf("cart" to "3 items")
+        r.log(Severity.INFO, "opened the cart", null, null, attributes)
+        attributes["cart"] = "9 items"
+        busy.countDown()
+        r.tickNow()
+        assertEquals(
+            listOf(Attribute("cart", "3 items")),
+            sentNow().flatMap { it.logs }.single { it.message == "opened the cart" }.attributes,
+        )
+    }
+
+    /**
      * What an operation holds is cut to what vigil takes (a name and a key to 128 bytes, a value
      * and a reason to 1,024, its first 32 attributes), and an app that never ends one cannot grow
      * what the SDK keeps of them: past 100 running, one more is not recorded, said in a line.
@@ -752,6 +774,37 @@ class SamplingTest {
             sentNow().flatMap { it.loggedErrors }.map { it.message },
         )
         assertEquals(1.0, KeptSettings.read(dir)?.settings?.rate)
+    }
+
+    /**
+     * The settings kept name the release they were answered to, and the next launch of another asks
+     * again. A batch a launch of the release before left is sent after the running launch asked:
+     * its answer is not kept under that release, or the next launch would ask once more.
+     */
+    @Test
+    fun anOlderReleasesBatchLeavesTheSettingsKeptForTheRunningOne() {
+        keep(rate = 1.0, version = "218")
+        val before = launch(pid = 1, version = "218")
+        before.log(Severity.INFO, "opened the cart", null, null)
+        // killed: its line is left, and its launch's start, to the next launch to send
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+
+        // outside the sample, the launch of 219 sends no batch of its own whose answer is kept last
+        keep(rate = 0.001, version = "218")
+        val r = launch(pid = 2, version = "219")
+        r.tickNow()
+        assertEquals("the launch of 219 asked", listOf("219"), asked.map { it.version })
+        assertTrue(
+            "the batches of 218 were sent after it asked",
+            sentNow().any { it.launch.version == "218" },
+        )
+        assertEquals(
+            "the launch of 219 sent nothing",
+            emptyList<SendRecords.Input>(),
+            sentNow().filter { it.launch.version == "219" },
+        )
+        assertEquals("219", KeptSettings.read(dir)?.version)
     }
 
     /** A line at or above the launch's threshold is a logged error, and takes its site. */

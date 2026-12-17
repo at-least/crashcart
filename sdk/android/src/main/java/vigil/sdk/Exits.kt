@@ -7,6 +7,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import java.io.IOException
 import java.io.InputStream
+import java.io.PrintStream
 import kotlin.io.encoding.Base64
 import kotlin.time.Instant
 import vigil.sdk.api.AndroidExit
@@ -128,23 +129,32 @@ internal fun readExits(am: ActivityManager, queued: Set<ExitKey>): List<AndroidE
     }
 
 /**
- * A trace that cannot be read, or is past [MAX_TRACE_BYTES], leaves its record without one; the
- * record is still the death.
+ * A trace that cannot be read, or is past [MAX_TRACE_BYTES], leaves its record without one, said on
+ * System.err; the record is still the death.
  */
 @TargetApi(30)
 private fun trace(info: ApplicationExitInfo): ByteArray? =
     try {
-        info.traceInputStream
-            ?.use { readAtMost(it, MAX_TRACE_BYTES + 1) }
-            ?.takeIf {
-                it.isNotEmpty() && it.size <= MAX_TRACE_BYTES
-            }
+        traceOf(info.traceInputStream, info.pid)
     } catch (e: IOException) {
         System.err.println(
             "vigil could not read the trace of pid ${info.pid}'s exit record: $e",
         )
         null
     }
+
+/** The trace [stream] holds of [pid]'s exit record: none where it is empty, or past the most. */
+internal fun traceOf(stream: InputStream?, pid: Int, err: PrintStream = System.err): ByteArray? {
+    val read = stream?.use { readAtMost(it, MAX_TRACE_BYTES + 1) } ?: return null
+    if (read.isEmpty()) return null
+    if (read.size > MAX_TRACE_BYTES) {
+        err.println(
+            "vigil left out the trace of pid $pid's exit record: past $MAX_TRACE_BYTES bytes",
+        )
+        return null
+    }
+    return read
+}
 
 /** At most [limit] bytes of [stream]: what is past them is never read. */
 internal fun readAtMost(stream: InputStream, limit: Int): ByteArray {

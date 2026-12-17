@@ -5,6 +5,22 @@ import org.junit.Test
 
 /** What the SDK reads of the process from Android and plants for its exit record. */
 class ExitsTest {
+    /** A trace past the most is left out, said on System.err; an empty one is none. */
+    @Test
+    fun aTracePastTheMostIsLeftOutAndSaysSo() {
+        val said = java.io.ByteArrayOutputStream()
+        val err = java.io.PrintStream(said, true)
+        val most = ByteArray(MAX_TRACE_BYTES) { 'x'.code.toByte() }
+        assertEquals(MAX_TRACE_BYTES, traceOf(most.inputStream(), 4711, err)?.size)
+        assertEquals(null, traceOf((most + 'x'.code.toByte()).inputStream(), 4711, err))
+        assertEquals(null, traceOf(ByteArray(0).inputStream(), 4711, err))
+        assertEquals(null, traceOf(null, 4711, err))
+        assertEquals(
+            "vigil left out the trace of pid 4711's exit record: past $MAX_TRACE_BYTES bytes\n",
+            said.toString(),
+        )
+    }
+
     @Test
     fun theReleaseIsReadBackFromTheSummaryItWasPlantedInAndFromNoOther() {
         val release = PlantedRelease("2026.11.14", "219")
