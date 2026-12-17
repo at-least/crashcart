@@ -58,7 +58,7 @@ struct Record: Encodable {
 }
 
 /// Logger.MetadataValue as JSON: a string, a value's description, an array or an object, keys sorted by the encoder.
-enum MetadataJSON: Encodable, Equatable {
+enum MetadataJSON: Encodable {
   case string(String)
   case array([MetadataJSON])
   case object([(key: String, value: MetadataJSON)])
@@ -73,17 +73,6 @@ enum MetadataJSON: Encodable, Equatable {
     case .stringConvertible(let convertible): self = .string(convertible.description)
     case .array(let values): self = .array(values.map(MetadataJSON.init))
     case .dictionary(let metadata): self.init(metadata)
-    }
-  }
-
-  static func == (a: MetadataJSON, b: MetadataJSON) -> Bool {
-    switch (a, b) {
-    case (.string(let x), .string(let y)): x == y
-    case (.array(let x), .array(let y)): x == y
-    case (.object(let x), .object(let y)):
-      x.sorted { $0.key < $1.key }.map(\.key) == y.sorted { $0.key < $1.key }.map(\.key)
-        && x.sorted { $0.key < $1.key }.map(\.value) == y.sorted { $0.key < $1.key }.map(\.value)
-    default: false
     }
   }
 
@@ -139,14 +128,20 @@ private func write(_ line: some Encodable) {
   do {
     bytes = try OneRPCWire.encoder.encode(line) + [UInt8(ascii: "\n")]
   } catch {
-    FileHandle.standardError.write(Data("journal: a line did not encode: \(error)\n".utf8))
+    writeOrDrop(Data("journal: a line did not encode: \(error)\n".utf8), to: .standardError)
     return
   }
+  writeOrDrop(bytes, to: .standardOutput)
+}
+
+/// Writes `bytes`, or drops them where `handle` takes none (a full disk, a reader gone): the journal and stderr are the
+/// places a failure is said, so there is no place left to say this one, and it must not stop what the line was
+/// about. FileHandle's `write(_:)` traps on the same failure.
+private func writeOrDrop(_ bytes: Data, to handle: FileHandle) {
   do {
-    try FileHandle.standardOutput.write(contentsOf: bytes)
+    try handle.write(contentsOf: bytes)
   } catch {
-    // dropped: a journal that takes no line (a full disk, a reader gone) must not stop what the line was about,
-    // and FileHandle's `write(_:)` traps on the same failure
+    // dropped, as the doc comment says
   }
 }
 

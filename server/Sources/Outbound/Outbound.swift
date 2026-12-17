@@ -9,8 +9,6 @@ public struct OutboundRequest: Sendable {
     case get = "GET"
     case head = "HEAD"
     case post = "POST"
-    case put = "PUT"
-    case delete = "DELETE"
   }
 
   public var method: Method

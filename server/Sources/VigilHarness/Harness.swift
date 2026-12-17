@@ -19,8 +19,6 @@ public enum RequestMethod: String, Sendable {
   case get = "GET"
   case head = "HEAD"
   case post = "POST"
-  case put = "PUT"
-  case delete = "DELETE"
 }
 
 /// What the server answered.
