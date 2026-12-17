@@ -272,13 +272,16 @@ app puts on each request the operation makes, so the server's side of it is the 
 `ok` or `failed(reason)`, which records it with its duration (a second `end` records nothing). A line logged while an
 operation runs carries its trace and span: the operation begun last and not yet ended, whatever thread or task logs
 it, as neither a thread nor a task is the same thing on both platforms. An operation the launch never ended is
-recorded at the launch's next start as `failed("not ended")`, under the launch that began it as an exit record of the
-process before is (on Android: under the running launch where vigil may no longer hold the rate that one was sampled
-at), as a process that died inside it is a failure its user met; its duration runs to the last line its launch wrote, or is 0 if it wrote none
+recorded at the launch's next start as `failed("not ended")`, under the launch that began it where that one was
+outside the sample or the running launch is sampled at the same rate, else under the running launch, as an exit
+record of the process before is on Android (vigil refuses a sampled batch at a rate replaced two days before, and the
+record with it, and the running launch cannot know which rates vigil still holds), as a process that died inside it is a failure its user met; its duration runs to the last line its launch wrote, or is 0 if it wrote none
 after the start. An operation named "" is not recorded, said in a `warn` line,
-`vigil.operation status=refused reason=empty_name`, as vigil refuses one. Its `traceparent` is
+`vigil.operation status=refused reason=empty_name`, as vigil refuses one; nor one begun while 100 others run (a guess,
+measured on no app), `reason=too_many_running`, as an app that never ends one would grow what the SDK keeps of them
+past any bound. A line or an operation keeps its first 32 attributes. Its `traceparent` is
 `00-<trace id>-<span id>-<flags>`, the ids random, the flags `01` for a sampled launch and `00` for any other; its
-`tracestate` is `vigil=s:<platform>;r:<rate>`, the rate written as the shortest decimal that reads back as it, in
+`tracestate` is `vigil=s:<service>;r:<rate>` (an app's service is its platform, `ios` or `android`), the rate written as the shortest decimal that reads back as it, in
 plain digits with no trailing zero (`1`, `0.5`, `0.0001`), as `sdk/testdata/sampling.json` holds both SDKs to, and it
 is none for a launch with no settings, whose rate is no rate vigil set. It brings
 no dependency that pulls further libraries into an app, since it serves other apps too (a Connect client once brought
@@ -288,7 +291,8 @@ Kotlin version, 2.2 or later, which kotlinx-serialization-json 1.9.0 and the plu
 generated file and each of the SDK's files that names `kotlin.time.Instant` opt into `kotlin.time.ExperimentalTime`
 themselves, so an app's build sets nothing). An app takes it at a tag of this repository (`v<major>.<minor>.<patch>`,
 one tag for both platforms). `start` never fails the app: a disk failure stops recording for the launch with one line
-(Android `System.err`, iOS `os.Logger`); a line logged before `start` is dropped with one line; a failed send is
+(Android `System.err`, iOS `os.Logger`), but for the settings of an install id before a new one, which a launch takes
+none of whether or not they could be deleted, said in that line alone; a line logged before `start` is dropped with one line; a failed send is
 reported once per failure streak. What the device does never fails the app; one mistake in the app's own code
 does, at its first run: a second `start` ends the app (Android throws IllegalStateException, iOS traps), since a second
 recorder on the queue would seal the first's lines and count a second session. Only a disk that cannot be written stops recording: an `install_id` file that cannot
@@ -312,7 +316,7 @@ launch it ended (counted beside its session, or in no rate with its lines); a sa
 running launch samples by, as vigil refuses a rate it replaced two days before, and the record with it: else under
 the running launch. A site's logged error is sent once a launch, by every install, and an
 operation's problem (a failure, or a run past its name's budget) once a launch for each name by an install not
-sampled (a sampled one sends every operation), the first with how many times it came in the launch until it was sent, at the SDK's next tick (30 s; at once as the process crashes; a
+sampled (a sampled one sends every operation), the first with how many times it came in the launch until it was sent, at the SDK's next tick (30 s; as the process crashes it is made a batch, which the next launch sends; a
 launch killed before it sends it at the next launch with the count it had when written): an app's event is the launch that met it, and the `count` is shown in the brief and
 feeds no count, as an app that fails in a loop would send thousands and one device's loop would outweigh every other
 install's launches. A server counts occurrences instead (5.4), as its process lives for days. The settings come from vigil in every answer (`settings`: the rate, the threshold, each operation's
@@ -1576,7 +1580,7 @@ What the server or an SDK needs is taken in this order:
     as rows, the line bodies gone. Both SDKs: sampling by install, the settings kept and asked for, the device's
     ring of lines sent with a problem, `Vigil.operation` with its `traceparent`, its `tracestate`'s
     `vigil=s:<service>;r:<rate>` and `end`, a site's logged error
-    and an operation's failure sent once a launch with its count; operations as rows; a problem's context lines
+    and an operation's problem (a failure or a run past its budget) sent once a launch a name with its count; operations as rows; a problem's context lines
     deleted with its body; and ingest's refusal of a rate its service has not held in two days. Depends on 22. Tests:
     `aSampledInstallSendsItsLaunchLinesAndOperations`, `anInstallNotSampledSendsItsProblemsWithTheirContextAlone`,
     `anOperationsProblemOutsideTheSampleIsSentOnceALaunchWithItsCount`, `aRateIsWrittenInPlainDigitsInTheTracestate`,

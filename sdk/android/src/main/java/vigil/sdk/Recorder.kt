@@ -33,12 +33,15 @@ import vigil.sdk.api.Settings
  * [kept] is the settings the launch was sampled by, read once by [Vigil.open]: null where none were
  * kept or none could be read, and the launch asks for them. [budgets] is each operation's time
  * budget by name from those settings, null where the launch samples by none ([Sampling.budgets]).
+ * [elapsedMs] is a monotonic clock an operation's duration is read by, as the wall clock [now] can
+ * step back while one runs.
  */
 internal class Recorder(
     private val dir: File,
     private val launch: Launch,
     private val sender: Sender,
     private val now: () -> Long,
+    private val elapsedMs: () -> Long,
     private val executor: ScheduledExecutorService,
     private val pid: Long,
     private val kept: KeptSettings?,
@@ -99,6 +102,9 @@ internal class Recorder(
     private fun halt(cause: Exception) {
         stopped = true
         System.err.println("vigil stopped recording: $cause")
+        // the operations still running will end unrecorded: left on disk, the next launch would
+        // send those the app ended as not ended; a disk that refuses this too leaves them
+        runCatching { queue.forgetRunning() }
     }
 
     fun start() {
@@ -261,8 +267,8 @@ internal class Recorder(
 
     /**
      * Waits up to [timeoutMs] for the lines logged so far to reach the disk, and the held logged
-     * errors to be batches with their counts: a crashing process ends after it. A timeout or an
-     * interrupt ends the wait and is not said: the process is ending.
+     * errors and operations to be batches with their counts: a crashing process ends after it. A
+     * timeout or an interrupt ends the wait and is not said: the process is ending.
      */
     fun drain(timeoutMs: Long) {
         runCatching {
@@ -287,6 +293,7 @@ internal class Recorder(
      */
     fun begin(name: String, attributes: Map<String, String>): Vigil.Operation {
         val startMs = now()
+        val startElapsedMs = elapsedMs()
         val ids = SpanIds.random()
         val begun =
             Begun(
@@ -305,6 +312,16 @@ internal class Recorder(
                         null,
                         startMs,
                     )
+                } else if (running.size >= MAX_RUNNING_OPERATIONS) {
+                    // an app that never ends one would grow the file each end rewrites, and the
+                    // next launch's batch of them, past any bound
+                    append(
+                        Severity.WARN,
+                        "vigil.operation status=refused reason=too_many_running " +
+                            "running=${running.size}",
+                        null,
+                        startMs,
+                    )
                 } else {
                     running[begun.spanID] = begun
                     queue.begin(begun)
@@ -314,7 +331,8 @@ internal class Recorder(
         return Vigil.Operation(
             traceparent = ids.traceparent(sampled = launch.sampled),
             tracestate = budgets?.let { tracestate(launch.rate) },
-        ) { outcome, durationMs ->
+        ) { outcome ->
+            val durationMs = elapsedMs() - startElapsedMs
             executor.execute { run { ended(begun, outcome, durationMs) } }
         }
     }
@@ -325,15 +343,18 @@ internal class Recorder(
      * with the times its name was a problem meanwhile, as a logged error is.
      */
     private fun ended(begun: Begun, outcome: Vigil.Outcome, durationMs: Long) {
-        // one named "" never ran
+        // one refused never ran, and a second end finds none
         if (running.remove(begun.spanID) == null) return
-        queue.ended(running.values)
         val record = begun.record(outcome, durationMs, count = 1)
         if (launch.sampled) {
+            // the record first: a kill between the two leaves it ended and still running, and
+            // vigil keeps the first of one span it is sent, the ended one sealed before
             queue.appendOperation(record)
+            queue.ended(running.values)
             sealIfFull()
             return
         }
+        queue.ended(running.values)
         if (!isProblem(record, budgets)) return
         val held = heldOperations[record.name]
         if (held != null) {
@@ -522,6 +543,13 @@ internal class Recorder(
     private companion object {
         const val TICK_SECONDS = 30L
         const val MAX_LINES_PER_BATCH = 500
+
+        /**
+         * The most operations running at once: a guess, measured on no app. Each holds at most
+         * [MAX_ATTRIBUTES] attributes of [MAX_NAME_BYTES] and [MAX_VALUE_BYTES], so the next
+         * launch's batch of those never ended stays under [BATCH_LIMIT_BYTES].
+         */
+        const val MAX_RUNNING_OPERATIONS = 100
         /**
          * A launch's lines are sealed once they pass this, so a batch of them, its last line at
          * most [MAX_MESSAGE_CHARS] escaped six bytes a character, stays under [BATCH_LIMIT_BYTES].

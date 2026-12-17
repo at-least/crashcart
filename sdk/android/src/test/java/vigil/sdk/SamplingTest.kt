@@ -84,6 +84,7 @@ class SamplingTest {
             },
             sender,
             { nowMs },
+            { nowMs },
             executor,
             pid,
         )
@@ -400,6 +401,7 @@ class SamplingTest {
         )
         assertEquals("vigil=s:android;r:1", pay.tracestate)
         assertEquals(nowMs - 40, checkout.start.toEpochMilliseconds())
+        assertEquals("by the monotonic clock", listOf(40L, 0L), operations.map { it.durationMs })
         assertEquals(listOf(null), operations.map { it.parentSpanID }.distinct())
     }
 
@@ -496,6 +498,16 @@ class SamplingTest {
         val moved = sentNow().last { it.operations.isNotEmpty() }
         assertEquals(listOf("upload"), moved.operations.map { it.name })
         assertEquals(true to 0.9, moved.launch.sampled to moved.launch.rate)
+
+        // the launch that began it sampled at 0.9, the next with settings three days old, so none
+        // and outside the sample: vigil may not hold 0.9, so the failure goes under the next
+        launch(pid = 6).begin("upload", emptyMap())
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+        nowMs += 3 * SETTINGS_MAX_AGE_MS
+        launch(pid = 7).tickNow()
+        val stale = sentNow().last { it.operations.isNotEmpty() }
+        assertEquals(false to 1.0, stale.launch.sampled to stale.launch.rate)
     }
 
     /**
@@ -505,7 +517,10 @@ class SamplingTest {
      */
     @Test
     fun anOperationsProblemOutsideTheSampleIsSentOnceALaunchWithItsCount() {
-        keep(rate = 0.5, budgets = listOf(OperationBudget("checkout", 100)))
+        keep(
+            rate = 0.5,
+            budgets = listOf(OperationBudget("checkout", 100), OperationBudget("upload", 100)),
+        )
         val r = launch(pid = 1)
         r.log(Severity.INFO, "opened the cart", null, null)
         val first = r.begin("checkout", emptyMap())
@@ -513,15 +528,20 @@ class SamplingTest {
         first.end(Vigil.Outcome.Failed("declined"))
         r.begin("sync", emptyMap()).end(Vigil.Outcome.Failed("offline"))
         r.begin("search", emptyMap()).end()
+        // an ok one past its name's budget is a problem too, one within it none
+        r.begin("upload", emptyMap()).end()
+        val slow = r.begin("upload", emptyMap())
+        nowMs += 101
+        slow.end()
         r.tickNow()
         r.begin("checkout", emptyMap()).end(Vigil.Outcome.Failed("declined"))
         r.tickNow()
         val problems = sentNow().filter { it.operations.isNotEmpty() }
         assertEquals(
-            listOf("checkout" to 3L, "sync" to 1L),
+            listOf("checkout" to 3L, "sync" to 1L, "upload" to 1L),
             problems.flatMap { it.operations }.map { it.name to it.count },
         )
-        assertEquals(listOf(false, false), problems.map { it.launch.sampled })
+        assertEquals(listOf(false, false, false), problems.map { it.launch.sampled })
         assertEquals("opened the cart", problems.first().logs.first().message)
         assertTrue("flags 00: ${first.traceparent}", first.traceparent.endsWith("-00"))
         assertEquals("vigil=s:android;r:0.5", first.tracestate)
@@ -557,6 +577,34 @@ class SamplingTest {
         assertEquals(emptyList<String>(), sentNow().flatMap { it.operations }.map { it.name })
         assertEquals("é".repeat(64), cutBytes("é".repeat(65), MAX_NAME_BYTES))
         assertEquals("a" + "é".repeat(63), cutBytes("a" + "é".repeat(64), MAX_NAME_BYTES))
+    }
+
+    /**
+     * What an operation holds is cut to what vigil takes (a name and a key to 128 bytes, a value
+     * and a reason to 1,024, its first 32 attributes), and an app that never ends one cannot grow
+     * what the SDK keeps of them: past 100 running, one more is not recorded, said in a line.
+     */
+    @Test
+    fun anOperationIsCutToWhatVigilTakesAndItsRunningOnesAreBounded() {
+        keep(rate = 1.0)
+        val r = launch(pid = 1)
+        val many = (1..40).associate { "k".repeat(200) + it to "v".repeat(2_000) }
+        r.begin("n".repeat(200), many).end(Vigil.Outcome.Failed("r".repeat(2_000)))
+        repeat(100) { r.begin("leak", emptyMap()) }
+        r.begin("one too many", emptyMap()).end()
+        r.tickNow()
+        val cut = sentNow().flatMap { it.operations }.single()
+        assertEquals(128, cut.name.length)
+        assertEquals(32, cut.attributes.size)
+        assertEquals(
+            setOf(128 to 1_024),
+            cut.attributes.map { it.key.length to it.value.length }.toSet(),
+        )
+        assertEquals(1_024, cut.reason?.length)
+        assertEquals(
+            listOf("vigil.operation status=refused reason=too_many_running running=100"),
+            sentNow().flatMap { it.logs }.map { it.message },
+        )
     }
 
     /**

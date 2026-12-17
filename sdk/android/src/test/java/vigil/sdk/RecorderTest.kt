@@ -54,6 +54,7 @@ class RecorderTest {
                 answer
             },
             { nowMs },
+            { nowMs },
             executor,
             PID,
             null,
@@ -295,7 +296,16 @@ class RecorderTest {
         val executor = Executors.newSingleThreadScheduledExecutor()
         executors += executor
         val launch = { id: String, _: Sampling -> launchOf("219", installID = id) }
-        val broken = Vigil.open(file, launch, senderOf { error("sent") }, { nowMs }, executor, PID)
+        val broken =
+            Vigil.open(
+                file,
+                launch,
+                senderOf { error("sent") },
+                { nowMs },
+                { nowMs },
+                executor,
+                PID,
+            )
         UUID.fromString(broken.installId)
         broken.log(Severity.INFO, "op=nav to=login", null, null)
         broken.tickNow()
@@ -546,6 +556,7 @@ class RecorderTest {
                 senderOf(ask = { throw SecurityException("no INTERNET") }) {
                     throw SecurityException("no INTERNET")
                 },
+                { nowMs },
                 { nowMs },
                 executor,
                 PID,

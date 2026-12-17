@@ -107,11 +107,14 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         previousPid = if (currentPid.exists()) currentPid.readText().toLongOrNull() else null
         previousContext = readLines(ring).filterNotNull()
         this.launch = launch
+        // before this launch is kept as current: a kill between the batch and the running file's
+        // deletion records them again under the same launch before, and vigil keeps the first of
+        // one span it is sent
+        recordNotEnded()
         writeAtomically(
             currentLaunch,
             OneRPCJson.encodeToString(serializer<Launch>(), launch).toByteArray(),
         )
-        recordNotEnded()
         writeAtomically(currentPid, pid.toString().toByteArray())
         openCurrent()
         if (launch.sampled) writeBatch(launchStart = true)
@@ -152,7 +155,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 begun.record(Vigil.Outcome.Failed(NOT_ENDED), durationMs, count = 1)
             }
             if (under.sampled) {
-                writeBatch(operations = records, under = under)
+                // problems: a trim counts them with the reports, as it does a problem's batch
+                writeBatch(reports = records.map { BatchRecord.operation(it) }, under = under)
             } else {
                 for (same in records.groupBy { it.name }.values) {
                     val first = same.first().copy(count = same.size.toLong())
@@ -160,7 +164,23 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 }
             }
         }
-        running.delete()
+        deleteRunning()
+    }
+
+    /**
+     * A `operations.running` left behind would send its operations as not ended at every launch
+     * after: one that cannot be deleted is a disk failure, which stops the recorder.
+     */
+    private fun deleteRunning() {
+        if (!running.delete() && running.exists()) throw IOException("delete $running")
+    }
+
+    /**
+     * Forgets the operations running: the recorder stopped, and they will end unrecorded, which the
+     * next launch would send as not ended.
+     */
+    fun forgetRunning() {
+        deleteRunning()
     }
 
     /** Keeps [begun] in `operations.running` until [ended] writes the file again without it. */
@@ -174,7 +194,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      */
     fun ended(stillRunning: Collection<Begun>) {
         if (stillRunning.isEmpty()) {
-            running.delete()
+            deleteRunning()
         } else {
             writeAtomically(
                 running,
@@ -361,9 +381,10 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     }
 
     /**
-     * Writes a batch of [logs], [reports] (records of a report's kind) and the launch's start under
-     * this launch, named for the time it was sealed, its count in this launch, the lines, reports
-     * and starts it holds, which [trim] orders and counts by, and its id; a batch past
+     * Writes a batch of [logs], a sampled launch's [operations], [reports] (records of a report's
+     * kind, a problem operation among them) and the launch's start under this launch, named for the
+     * time it was sealed, its count in this launch, the lines (its operations counted with them),
+     * reports and starts it holds, which [trim] orders and counts by, and its id; a batch past
      * [maxBatchBytes] is never written, as vigil would never take it, and is counted for
      * [takeTooLarge] where [countTooLarge] says so. A [held] batch is named so no send reads it
      * until [release]. Returns the file written, or null.

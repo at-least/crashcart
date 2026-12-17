@@ -77,11 +77,17 @@ internal fun isProblem(operation: OperationRecord, budgets: Map<String, Long>?):
     operation.outcome == OperationOutcome.failed ||
         budgets?.get(operation.name)?.let { operation.durationMs > it } == true
 
-/** The app's attributes, each key and value cut to the bytes vigil takes, in the map's order. */
+/**
+ * The app's attributes, the first [MAX_ATTRIBUTES] in the map's order, each key and value cut to
+ * the bytes vigil takes: a line or an operation stays far under a batch's cap.
+ */
 internal fun attributesOf(attributes: Map<String, String>): List<Attribute> =
-    attributes.map { (key, value) ->
+    attributes.entries.take(MAX_ATTRIBUTES).map { (key, value) ->
         Attribute(key = cutBytes(key, MAX_NAME_BYTES), value = cutBytes(value, MAX_VALUE_BYTES))
     }
+
+/** The most attributes a line or an operation keeps: a guess, measured on no app. */
+internal const val MAX_ATTRIBUTES = 32
 
 /** [text] cut to at most [limit] bytes of UTF-8, at a character's start. */
 internal fun cutBytes(text: String, limit: Int): String {

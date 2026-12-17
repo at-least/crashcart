@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -104,6 +105,9 @@ public object Vigil {
                 launch,
                 HttpSender(url, key),
                 System::currentTimeMillis,
+                // since boot, deep sleep included: an operation the user waited on through it took
+                // that long
+                SystemClock::elapsedRealtime,
                 // a daemon thread that lives as long as the process: nothing shuts it down, and it
                 // keeps no process alive
                 Executors.newSingleThreadScheduledExecutor { run ->
@@ -263,26 +267,21 @@ public object Vigil {
     internal constructor(
         val traceparent: String,
         val tracestate: String?,
-        private val ended: (Outcome, Long) -> Unit,
+        private val ended: (Outcome) -> Unit,
     ) {
-        private val startedNanos = System.nanoTime()
-
         /**
          * Records the operation with [outcome] and its duration; a second call records nothing, as
          * the recorder keeps the operation until its first.
          */
         fun end(outcome: Outcome = Outcome.Ok) {
-            // a monotonic clock: the wall clock can step back while the operation runs
-            ended(outcome, (System.nanoTime() - startedNanos) / NANOS_PER_MS)
+            ended(outcome)
         }
 
         internal companion object {
-            private const val NANOS_PER_MS = 1_000_000L
-
             /** An operation no launch records: its trace is unsampled, as nothing will send it. */
             fun unrecorded(): Operation {
                 val ids = SpanIds.random()
-                return Operation(ids.traceparent(sampled = false), null) { _, _ -> }
+                return Operation(ids.traceparent(sampled = false), null) {}
             }
         }
     }
@@ -339,6 +338,7 @@ public object Vigil {
         launch: (installID: String, sampling: Sampling) -> Launch,
         sender: Sender,
         now: () -> Long,
+        elapsedMs: () -> Long,
         executor: ScheduledExecutorService,
         pid: Long,
     ): Recorder {
@@ -371,6 +371,7 @@ public object Vigil {
                 launch(stored.id, sampling),
                 sender,
                 now,
+                elapsedMs,
                 executor,
                 pid,
                 kept,

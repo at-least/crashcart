@@ -66,6 +66,7 @@ class VigilTest {
                     storedAtOne
                 },
                 { 1_000L },
+                { 1_000L },
                 executor,
                 1,
             )

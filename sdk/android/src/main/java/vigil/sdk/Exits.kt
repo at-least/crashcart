@@ -168,8 +168,9 @@ internal fun cut(text: String, limit: Int): String {
 /**
  * Whether vigil reads [exit] as a problem, as its ingest does (server/Sources/Reports/
  * AndroidExit.swift, `outcome`): a crash, a native crash, an ANR, a crash whose Java stack this SDK
- * kept, or a kill for memory or resources (or a SIGKILL) while the app was visible. A launch
- * outside the sample sends these alone.
+ * kept, a record with a thread dump whatever its reason (an ANR the user closed), or a kill for
+ * memory or resources (or a SIGKILL) while the app was visible. A launch outside the sample sends
+ * these alone.
  */
 internal fun isProblem(exit: AndroidExit): Boolean {
     val visible = exit.importance <= IMPORTANCE_VISIBLE
