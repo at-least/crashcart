@@ -70,13 +70,11 @@ public struct GroupHour: Equatable, Sendable {
 
 public struct SessionHour: Equatable, Sendable {
   public var hour: Int64
-  public var sessions: Int
-  public var crashed: Int
+  public var exposure: Exposure
 
-  public init(hour: Int64, sessions: Int, crashed: Int) {
+  public init(hour: Int64, exposure: Exposure) {
     self.hour = hour
-    self.sessions = sessions
-    self.crashed = crashed
+    self.exposure = exposure
   }
 }
 

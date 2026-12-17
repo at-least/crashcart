@@ -81,9 +81,9 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
   case .look(let deploy, let evidence, let regression):
     out +=
       "Deploy \(deploy.id.rawValue) at \(iso(deploy.at)), looked at \(iso(evidence.lookedAt)): "
-      + "\(evidence.after.sessions) sessions (\(evidence.after.crashed) crashed) after it, against "
-      + "\(evidence.before.sessions) (\(evidence.before.crashed) crashed) of the other releases in as many "
-      + "minutes before; \(evidence.sessionsToDecide) sessions decide it.\n\n"
+      + "\(exposureText(evidence.after)) after it, against \(exposureText(evidence.before)) of the other "
+      + "releases in as many minutes before; \(evidence.sessionsToDecide.records) sessions sampled decide "
+      + "it.\n\n"
     out += unsymbolicatedText(evidence.unsymbolicated)
     out +=
       "\(ruleWords(regression.subject)): \(regression.after) after, \(regression.before) before, "
@@ -263,7 +263,7 @@ func subjectWords(_ subject: FindingSubject) -> String {
 func ruleWords(_ subject: FindingSubject) -> String {
   switch subject {
   case .group(let group, let rule): "\(rule.rawValue), group \(group.rawValue)'s events"
-  case .crashRate: "crashRate, crashed sessions"
+  case .crashRate: "crashRate, crashed sessions sampled"
   }
 }
 
@@ -411,8 +411,8 @@ func nextText(_ brief: Brief) -> String {
       + "--reason <why>`.\n"
   case .fixed(let commit, _, _):
     return
-      "Wait: the first deploy whose release registered \(commit.rawValue) verifies it after \(minSessions) "
-      + "sessions without the problem, or reopens it."
+      "Wait: the first deploy whose release registered \(commit.rawValue) verifies it after \(minSessions.records) "
+      + "sessions sampled without the problem, or reopens it."
       + (brief.unsettledFix.isEmpty
         ? "" : " " + unsettledFixWords(brief.unsettledFix, project: brief.project)) + "\n"
   case .verified:
@@ -449,6 +449,12 @@ func iso(_ time: Timestamp) -> String {
 
 func isoMilliseconds(_ milliseconds: Int64) -> String {
   Date(timeIntervalSince1970: Double(milliseconds) / 1_000).formatted(.iso8601)
+}
+
+/// Sessions and crashed sessions estimated, with those sampled beside them.
+func exposureText(_ exposure: Exposure) -> String {
+  "\(tenths(exposure.sessions.estimated.weight)) sessions (\(exposure.sessions.sampled.records) sampled), "
+    + "\(tenths(exposure.crashed.estimated.weight)) crashed (\(exposure.crashed.sampled.records) sampled)"
 }
 
 /// One decimal, the same in every locale.

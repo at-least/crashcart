@@ -108,7 +108,8 @@ public let tools: [Tool] = [
   Tool(
     name: .timeline,
     summary:
-      "A group's events by hour, or without a group a project's sessions and crashed sessions",
+      "A group's events by hour, or without a group a project's sessions and crashed sessions, estimated "
+      + "with those sampled beside them (sessions_sampled, crashed_sampled)",
     details:
       "Rows are the hours that hold any, counted by whole minutes; about.no_data true means none did. "
       + "Without from_ms and to_ms the window is the last 24 hours.",
@@ -148,7 +149,8 @@ public let tools: [Tool] = [
       "A release is a deploy once \(liveInstalls) production installs sent it. Each has its commit range "
       + "(the registered commits since the previous deploy's, or why they are unknown), its verification "
       + "(watching until its next look, or decided: pass, regressed or inconclusive, with the sessions "
-      + "and crashed sessions compared and what rose) and the findings its looks and its verdict opened "
+      + "and crashed sessions compared, estimated with those sampled beside them, the sessions sampled "
+      + "that decide it, and what rose) and the findings its looks and its verdict opened "
       + "(a new or returned error opens at the first look that sees it; the verdict's journal line names "
       + "those the verdict's own look opened). A release whose "
       + "window holds unsymbolicated errors (crashes read while a symbol file of the app's own was missing, "

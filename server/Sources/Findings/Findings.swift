@@ -52,7 +52,7 @@ public enum AfterDismissal: Equatable, Sendable {
 /// error_returned, untracked) reopens when its rate rises, as the dismissal accepted the level it had then and a rise
 /// is news; a dismissed error_rate reopens only above the rate it was dismissed at, scaled by sessions; a crash rate's
 /// opens anew.
-public func afterDismissal(of dismissed: FindingEvidence, regression: Regression, sessions: Int)
+public func afterDismissal(of dismissed: FindingEvidence, regression: Regression, sessions: Counted)
   -> AfterDismissal
 {
   switch dismissed {
@@ -61,8 +61,10 @@ public func afterDismissal(of dismissed: FindingEvidence, regression: Regression
     case .crashRate:
       return .openAnew
     case .group(_, .errorRate):
-      let expected = Double(found.after) / Double(max(foundSessions, 1)) * Double(sessions)
-      return rose(regression.after, expected: expected) ? .reopen : .note
+      // the rate it was dismissed at, over this window's estimated sessions
+      let expected = Expected<Estimated>(count: Double(found.after))
+        .rescaled(from: foundSessions.estimated, to: sessions.estimated)
+      return rose(WholeCount(problems: regression.after), expected: expected) ? .reopen : .note
     case .group:
       return isRateRise(regression) ? .reopen : .note
     }
@@ -88,7 +90,8 @@ public enum Settlement: Equatable, Sendable {
 /// An open or fixed finding logs the recurrence; a verified one is followed by a finding of its own; a dismissed one
 /// as `afterDismissal` says. A subject with no finding opens one.
 public func settlement(
-  of regression: Regression, sessions: Int, newest: (state: FindingState, evidence: FindingEvidence)
+  of regression: Regression, sessions: Counted,
+  newest: (state: FindingState, evidence: FindingEvidence)
 ) -> Settlement {
   switch newest.state {
   case .open, .fixed:
@@ -117,24 +120,31 @@ public enum FixJudgment: Equatable, Sendable {
 /// `minSessions` sessions without, in a window all of whose errors were grouped: `unsymbolicated` of them were not,
 /// and any may be the error the fix was for, so a window with one verifies nothing.
 public func judgeFix(
-  _ found: FindingEvidence, after: Exposure, groupEvents: Int, unsymbolicated: Int
+  _ found: FindingEvidence, after: Exposure, groupEvents: WholeCount, unsymbolicated: Int
 ) -> FixJudgment {
   let isBack: Bool
   switch found {
   case .regression(let regression, _, let sessions):
-    let expected = regression.expected * Double(after.sessions) / Double(max(sessions, 1))
+    // each rule's expectation is scaled by its own population's sessions (6.3)
     switch regression.subject {
-    case .group(_, .errorRate): isBack = rose(groupEvents, expected: expected)
-    case .group: isBack = groupEvents > 0
-    case .crashRate: isBack = rose(after.crashed, expected: expected)
+    case .group(_, .errorRate):
+      let expected = Expected<Estimated>(count: regression.expected)
+        .rescaled(from: sessions.estimated, to: after.sessions.estimated)
+      isBack = rose(groupEvents, expected: expected)
+    case .group:
+      isBack = groupEvents.problems > 0
+    case .crashRate:
+      let expected = Expected<Sampled>(count: regression.expected)
+        .rescaled(from: sessions.sampled, to: after.sessions.sampled)
+      isBack = rose(after.crashed.sampled, expected: expected)
     }
   case .untracked:
-    isBack = groupEvents > 0
+    isBack = groupEvents.problems > 0
   }
   if isBack {
     return .recurred
   }
-  return after.sessions >= minSessions && unsymbolicated == 0 ? .verified : .waiting
+  return after.sessions.sampled >= minSessions && unsymbolicated == 0 ? .verified : .waiting
 }
 
 /// Of the symbol files earlier errors lacked, those that may have kept this group's errors from being read: a file

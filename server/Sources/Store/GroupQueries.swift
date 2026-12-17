@@ -29,7 +29,27 @@ extension GroupHour {
 
 extension SessionHour {
   init(row: SQLiteRow) throws {
-    self.init(hour: try row["hour"], sessions: try row["sessions"], crashed: try row["crashed"])
+    self.init(hour: try row["hour"], exposure: try Exposure(sums: row))
+  }
+}
+
+/// The sums `Exposure(sums:)` reads, of `session_minutes` rows.
+let sessionSums: SQL = """
+  COALESCE(SUM(sessions_sampled), 0) AS sessions_sampled,
+  COALESCE(SUM(sessions_estimated), 0.0) AS sessions_estimated,
+  COALESCE(SUM(crashed_sampled), 0) AS crashed_sampled,
+  COALESCE(SUM(crashed_estimated), 0.0) AS crashed_estimated
+  """
+
+extension Exposure {
+  init(sums row: SQLiteRow) throws {
+    self.init(
+      sessions: Counted(
+        sampled: Sampled(records: try row["sessions_sampled"]),
+        estimated: Estimated(weight: try row["sessions_estimated"])),
+      crashed: Counted(
+        sampled: Sampled(records: try row["crashed_sampled"]),
+        estimated: Estimated(weight: try row["crashed_estimated"])))
   }
 }
 
@@ -102,8 +122,7 @@ extension ReadTx {
   {
     try db.rows(
       """
-      SELECT minute / 60 AS hour, SUM(sessions) AS sessions, SUM(crashed) AS crashed
-      FROM session_minutes
+      SELECT minute / 60 AS hour, \(sql: sessionSums) FROM session_minutes
       WHERE service_id IN (\(sql: servicesOf(project))) AND minute BETWEEN \(fromMinute) AND \(toMinute)
       GROUP BY hour ORDER BY hour
       """

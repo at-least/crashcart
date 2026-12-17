@@ -58,13 +58,14 @@ public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> S
         + "held unsymbolicated errors, any of which may be the error it fixed: vigil brief --id "
         + "setup-\(project) names the missing symbol files.")
   }
-  let few = unsettled.compactMap { one -> (DeployID, Int)? in
+  let few = unsettled.compactMap { one -> (DeployID, Sampled)? in
     if case .tooFewSessions(let sessions) = one.why { (one.deploy, sessions) } else { nil }
   }
   if !few.isEmpty {
     sentences.append(
-      "\(deploys(few.map(\.0))) held the commit, but decided on too few sessions "
-        + "(\(listed(few.map { String($0.1) })) of the \(minSessions) that verify a fix).")
+      "\(deploys(few.map(\.0))) held the commit, but decided on too few sessions sampled "
+        + "(\(listed(few.map { String($0.1.records) })) of the \(minSessions.records) that verify a fix)."
+    )
   }
   let before = unsettled.filter { $0.why == .decidedBefore }
   if !before.isEmpty {

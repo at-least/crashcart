@@ -123,10 +123,6 @@ struct DeployJSON: Encodable {
     /// Why the commits are unknown: baseline, notRegistered or previousCommitMissing.
     var unknown: String?
   }
-  struct Side: Encodable {
-    var sessions: Int
-    var crashed: Int
-  }
   struct Rose: Encodable {
     /// newError, errorReturned, errorRate or crashRate.
     var rule: String
@@ -158,8 +154,8 @@ struct DeployJSON: Encodable {
     /// Why it is inconclusive: baseline, noData, deadline, tooFewBefore or unsymbolicated.
     var reason: String?
     var lookedAtMs: Int64?
-    var before: Side?
-    var after: Side?
+    var before: ExposureJSON?
+    var after: ExposureJSON?
     var sessionsToDecide: Int?
     var regressions: [Rose]?
     /// The release's errors in the window that made no group, when it had any, and the symbol files they lacked.
@@ -169,7 +165,7 @@ struct DeployJSON: Encodable {
       case state, verdict, reason, before, after, regressions, unsymbolicated
       case nextLookAtMs = "next_look_at_ms"
       case lookedAtMs = "looked_at_ms"
-      case sessionsToDecide = "sessions_to_decide"
+      case sessionsToDecide = "sessions_sampled_to_decide"
     }
   }
 
@@ -215,9 +211,9 @@ struct DeployJSON: Encodable {
         decided.reason = reason.rawValue
       }
       decided.lookedAtMs = evidence.lookedAt.rawValue / 1_000
-      decided.before = Side(sessions: evidence.before.sessions, crashed: evidence.before.crashed)
-      decided.after = Side(sessions: evidence.after.sessions, crashed: evidence.after.crashed)
-      decided.sessionsToDecide = evidence.sessionsToDecide
+      decided.before = ExposureJSON(evidence.before)
+      decided.after = ExposureJSON(evidence.after)
+      decided.sessionsToDecide = evidence.sessionsToDecide.records
       decided.regressions = evidence.regressions.map { regression in
         switch regression.subject {
         case .group(let group, let rule):
@@ -239,5 +235,26 @@ struct DeployJSON: Encodable {
       }
       verification = decided
     }
+  }
+}
+
+/// Sessions and crashed sessions, estimated, with what came beside them.
+struct ExposureJSON: Encodable {
+  var sessions: Double
+  var sessionsSampled: Int
+  var crashed: Double
+  var crashedSampled: Int
+
+  enum CodingKeys: String, CodingKey {
+    case sessions, crashed
+    case sessionsSampled = "sessions_sampled"
+    case crashedSampled = "crashed_sampled"
+  }
+
+  init(_ exposure: Exposure) {
+    sessions = exposure.sessions.estimated.weight
+    sessionsSampled = exposure.sessions.sampled.records
+    crashed = exposure.crashed.estimated.weight
+    crashedSampled = exposure.crashed.sampled.records
   }
 }

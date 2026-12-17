@@ -310,8 +310,8 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
 - `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
-- `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions`,
-  `after_sessions`, `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
+- `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions_sampled`,
+  `after_sessions_sampled`, the sessions that came, which decide; `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
   `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
@@ -354,7 +354,8 @@ SELECT name, scope, datetime(created_at/1000000,'unixepoch') FROM api_tokens;
 3. What was counted, by release of one service (`?` the service's id):
 
 ```sql
-SELECT r.version, r.build, sum(s.sessions), sum(s.crashed), datetime(min(s.minute)*60,'unixepoch'),
+SELECT r.version, r.build, sum(s.sessions_estimated), sum(s.sessions_sampled), sum(s.crashed_estimated),
+  sum(s.crashed_sampled), datetime(min(s.minute)*60,'unixepoch'),
   datetime(max(s.minute)*60,'unixepoch')
 FROM session_minutes s JOIN releases r ON r.id = s.release_id WHERE s.service_id = ? GROUP BY r.id;
 ```

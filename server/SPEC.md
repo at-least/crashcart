@@ -221,8 +221,10 @@ window's rows, never the table's.
   duration_us, outcome, reason NULL, attributes JSON, weight, sampled, origin, is_root, UNIQUE(trace_id, span_id))`, indexed by
   (service_id, name, started_at) and (trace_id): a sampled operation, and every failed one or one past its budget, with weight 0 for an operation
   sent only as a problem's context.
-- Counts, written in the transaction that stores what they count, each holding what came (`Sampled`) beside its
-  weights' sum (`Estimated`): `session_minutes(service, release, minute, sessions, crashed)`, `error_minutes(group,
+- Counts, written in the transaction that stores what they count: `session_minutes(service, release, minute,
+  sessions_sampled, sessions_estimated, crashed_sampled, crashed_estimated)`, what came (`Sampled`) beside its weights'
+  sum (`Estimated`); the problem counts, whole (`WholeCount`), as every problem is sent and weighs 1 and a logged
+  error's `count` feeds none (5.1): `error_minutes(group,
   release, minute, count)`, `group_releases(group, release, events)`, `unsymbolicated_minutes(release, minute, missing
   JSON, count)` (the unsymbolicated errors, by the sorted symbol files each lacked), `group_installs(group, hour,
   instance)` capped at `InstallsPerHour`, `group_shares(group, dimension, value, count)` over `os_version` and
@@ -791,8 +793,9 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - The worker's transaction for one report sets its symbolication, its group, the counts, the debug ids of the app's
   own its frames named (a gap where no symbol file answers one), and whether its body is kept. The counts' minute and
   hour are the report's arrival, never the worker's clock, as a restart's pass runs late.
-- A sampled install's session is crashed in the minute its report arrives (an install not sampled sends no session
-  to crash, 5.1), of the release the report names (an exit record's planted
+- A sampled install's session is crashed in the minute its report arrives, adding 1 to what came and the session's
+  weight, not the report's 1, to the estimate, so crashed over sessions is one rate either way (an install not sampled
+  sends no session to crash, 5.1), of the release the report names (an exit record's planted
   release, a diagnostic's own version and build; a diagnostic's times name no time zone): on Android an exit record that
   is a crash, an ANR, or a kill for memory or resources of a process the user could see (`importance`); on iOS a crash
   diagnostic. A crash is reported by the next launch, so the crashed count trails the sessions by a launch. A logged
@@ -949,7 +952,8 @@ installs.
   service's sessions say nothing of another's errors. A fixed finding is judged at each decided verification of a
   deploy of its subject's service whose release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
   one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after:
-  - A crash or hang group's event at all is a recurrence, and `MinSessions` sessions without one verify it.
+  - A crash or hang group's event at all is a recurrence, and `MinSessions` sessions sampled without one verify it,
+    a group's fix as a crash rate's: the test's power is in what came, so a low rate verifies later, never falsely.
   - A rate-like subject (a logged error's group, `error_rate`, `crash_rate`, `failure_rate`) is verified when its rate
     falls under a fifth of the rate the finding was opened at, or under the rate before the regression where that is
     the higher (a rise from a level the service always had is fixed when it is back at that level), over enough
@@ -1160,9 +1164,10 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 16. **A sampled count read as the whole, or the whole as sampled.** A rate of weights over a count of records, or a
     test's power read from weights, is wrong by the rate and passes every test at rate 1. Held by the compiler: a
-    count is `Sampled` or `Estimated` (3), each with its own arithmetic and neither convertible to the other or to
-    `Int` but by a named function, and a rule's test takes `Sampled` counts and its rate `Estimated` ones; and by
-    tests of each rule at a rate under 1. A problem from outside the sample read as one of it is the same mistake
+    count is `Sampled`, `Estimated` or `WholeCount` (a problem count, every problem being sent; 3), none convertible
+    to another or to `Int` but by a named property, and a rule's `rose` takes a count only with an expectation of its
+    own population: `Expected<Sampled>` of what came over the sessions that came (crash_rate), `Expected<Estimated>`
+    of a whole count over the estimated sessions (error_rate); and by tests of each rule at a rate under 1. A problem from outside the sample read as one of it is the same mistake
     once more: the count rows keep the sampled records' counts apart from the problems' (`operation_minutes`'
     `problems`), and the rules' tests run at a rate under 1 with failures from installs not sampled and a rate
     changed between the windows.
@@ -1524,7 +1529,7 @@ What the server or an SDK needs is taken in this order:
     `noToolAsksForAPerson`.
 23. **The apps' new wire.** The schema anew: `SendRecords` and `GetSettings`, the launch's `sampled` and `rate`,
     `platform` `ios`, `android` and `server` (which stage 25's SDK sends), `records` (lines with their attributes, trace and span; operations; reports), the settings in every answer; the
-    `services` table and `service set|list`; ingest keys of kind `app` and `server`, each taken for its own platforms; ingest's weights and `Sampled` beside `Estimated` in every count; lines
+    `services` table and `service set|list`; ingest keys of kind `app` and `server`, each taken for its own platforms; ingest's weights and `Sampled` beside `Estimated` in every count sampling makes an estimate of; lines
     as rows, the line bodies gone. Both SDKs: sampling by install, the settings kept and asked for, the device's
     ring of lines sent with a problem, `Vigil.operation` with its `traceparent`, its `tracestate`'s
     `vigil=s:<service>;r:<rate>` and `end`, a site's logged error
@@ -1536,7 +1541,11 @@ What the server or an SDK needs is taken in this order:
     `anOperationNotEndedIsAFailureAtTheNextStart`, `aBatchWhoseRateIsNoFractionIsRefused`,
     `theTwoSDKsSampleTheSameInstalls`, `aServiceIsMadeByItsFirstRecordAndSetByTheAdminAlone`,
     `anAppsBatchWithAServerKeyIsRefused`, `aServicesDeploysAreItsOwn`, `aServicesWindowsAndFixesAreItsOwn`,
-    `aServicesKindIsToldByItsName`; the two end-to-end tests of section 8, each also sending an operation.
+    `aServicesKindIsToldByItsName`, `theCrashRateReadsTheSessionsAndCrashesSampled`,
+    `anErrorRateReadsTheEstimatedSessions`, `aReleaseWaitsForSessionsSampled`, `aFixIsJudgedByItsRulesPopulation`,
+    `sessionsAreCountedByTheMinuteSampledAndByWeight`, `anExposureIsStoredAsThisJSON`,
+    `anExpectationRescaledByAWholeRatioStaysWhole`; the two end-to-end tests of section 8, each also sending an
+    operation.
 24. **Operations judged.** `operation_minutes` and `durationBuckets`, `fell`, the rules `failure_rate`, `duration` and
     `volume`, the operation subject, `untracked` operations, and a rate-like subject's fix verified under a fifth of its
     opened rate. Depends on 23. Tests: `aRisenFailureRateOpensFailureRate`, `aSlowerP95OpensDuration`,

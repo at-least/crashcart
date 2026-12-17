@@ -212,7 +212,7 @@ func findingOne(_ folder: URL) async throws -> String {
       try await waitForTheStartPasses(server)
       let verdicts = try server.journal().filter { $0.contains(#""msg":"verdict""#) }
       #expect(verdicts.count == 1)
-      #expect(verdicts.first?.contains(#""before_sessions":100"#) == true, "\(verdicts)")
+      #expect(verdicts.first?.contains(#""before_sessions_sampled":100"#) == true, "\(verdicts)")
       #expect(verdicts.first?.contains(#""reason":"deadline""#) == true, "\(verdicts)")
     }
   }

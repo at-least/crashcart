@@ -112,8 +112,8 @@ private func lookAt(_ deploy: DueDeploy, now: Timestamp, tx: WriteTx) throws -> 
       service: deploy.serviceID, before: exposures.before, after: exposures.after,
       groups: groups.map {
         GroupCount(
-          group: $0.group, isNew: $0.isNew, wasVerified: $0.wasVerified, before: $0.before,
-          after: $0.after)
+          group: $0.group, isNew: $0.isNew, wasVerified: $0.wasVerified,
+          before: WholeCount(problems: $0.before), after: WholeCount(problems: $0.after))
       },
       unread: try tx.read.unreadReports(
         release: deploy.releaseID, since: Timestamp(rawValue: minutes.after.lowerBound * 60_000_000)
@@ -187,9 +187,9 @@ private func judgeFixes(
   var moved: [(FindingID, FindingState)] = []
   for finding in try tx.read.fixedFindings(service: deploy.serviceID) {
     guard case .fixed(let commit, _, _) = finding.state, held.contains(commit) else { continue }
-    var groupEvents = 0
+    var groupEvents = WholeCount(problems: 0)
     if case .group(let group, _) = finding.subject {
-      groupEvents = groups.first { $0.group == group }?.after ?? 0
+      groupEvents = WholeCount(problems: groups.first { $0.group == group }?.after ?? 0)
     }
     let event: FindingEvent
     switch judgeFix(

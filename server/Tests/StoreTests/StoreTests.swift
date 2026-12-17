@@ -88,7 +88,8 @@ let textColumns: [String: String] = [
   let text = columns.filter { $0.declaredType == "TEXT" }.map { "\($0.table).\($0.name)" }.sorted()
   #expect(text == textColumns.keys.sorted())
   let types = Set(columns.map(\.declaredType))
-  #expect(types == ["INTEGER", "TEXT", "JSONTEXT", "BLOB"])
+  // a column of another declared type would escape the text allow list above; REAL holds the weights' sums
+  #expect(types == ["INTEGER", "REAL", "TEXT", "JSONTEXT", "BLOB"])
 }
 
 let project = ProjectID(rawValue: 1)
@@ -210,18 +211,37 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     ])
 }
 
-@Test func sessionsAreCountedByTheMinute() async throws {
+/// A session adds 1 to what came and its weight to the estimate; a crashed one the same, the weight its session's.
+@Test func sessionsAreCountedByTheMinuteSampledAndByWeight() async throws {
   let (store, _) = try await makeStore()
-  try await store.write { tx in
+  let exposure = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     _ = try tx.ensureService(project: project, name: "ios")
     let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
-    try tx.countSession(service: service, release: release, at: now)
-    try tx.countSession(service: service, release: release, at: now)
+    // one install sampled at 1, one at a quarter
+    try tx.countSession(service: service, release: release, at: now, weight: Estimated(weight: 1))
+    try tx.countSession(service: service, release: release, at: now, weight: Estimated(weight: 4))
+    let report = WaitingReport(
+      id: ReportID(rawValue: 1), projectID: project, serviceID: service, releaseID: release,
+      instance: "i", receivedAt: now, kind: .androidExit, blobKey: "r", launch: launch,
+      attempts: 0)
+    try tx.countCrashedSession(report, weight: Estimated(weight: 4))
+    let minute = now.minute
+    return try tx.read.exposures(
+      service: service, release: release, before: minute...minute, after: minute...minute
+    ).after
   }
   let rows = try await store.storedValues(
-    ["minute", "sessions", "crashed"], "SELECT minute, sessions, crashed FROM session_minutes")
-  #expect(rows == [["INTEGER 29948999", "INTEGER 2", "INTEGER 0"]])
+    ["minute", "sessions_sampled", "sessions_estimated", "crashed_sampled", "crashed_estimated"],
+    """
+    SELECT minute, sessions_sampled, sessions_estimated, crashed_sampled, crashed_estimated
+    FROM session_minutes
+    """)
+  #expect(rows == [["INTEGER 29948999", "INTEGER 2", "REAL 5.0", "INTEGER 1", "REAL 4.0"]])
+  #expect(
+    exposure.sessions == Counted(sampled: Sampled(records: 2), estimated: Estimated(weight: 5)))
+  #expect(
+    exposure.crashed == Counted(sampled: Sampled(records: 1), estimated: Estimated(weight: 4)))
 }
 
 @Test func aReportIsStoredOnceByItsDedupeKeyAndWaits() async throws {
@@ -576,9 +596,9 @@ final class QueryEnd: Sendable {
 @Test func aGroupIsReturnedOnlyWhileItsNewestFindingIsAVerifiedError() async throws {
   let (store, _) = try await makeStore()
   let evidence = Evidence(
-    lookedAt: now, before: Exposure(sessions: 0, crashed: 0),
-    after: Exposure(sessions: 0, crashed: 0),
-    sessionsToDecide: 100, regressions: [], unsymbolicated: .none)
+    lookedAt: now, before: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    after: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    sessionsToDecide: Sampled(records: 100), regressions: [], unsymbolicated: .none)
   let fix = CommitSHA(rawValue: "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9")
   func returned(_ rules: [(GroupRule, FindingState)], registered: [CommitSHA] = [fix])
     async throws -> Bool
@@ -594,7 +614,7 @@ final class QueryEnd: Sendable {
             Regression(
               subject: .group(id: GroupID(rawValue: 1), rule: rule), before: 0, after: 1,
               expected: 0),
-            deploy: DeployID(rawValue: 1), sessions: 4),
+            deploy: DeployID(rawValue: 1), sessions: .whole(4)),
           verdict: evidence, by: "vigil", at: now)
         try tx.move(
           finding, to: .fixed(commit: fix, declaredAt: now, by: TokenName(rawValue: "a")),
@@ -666,9 +686,9 @@ final class QueryEnd: Sendable {
   let agent = TokenName(rawValue: "a")
   let commit = try #require(CommitSHA(sha: String(repeating: "c9", count: 20)))
   let evidence = Evidence(
-    lookedAt: now, before: Exposure(sessions: 0, crashed: 0),
-    after: Exposure(sessions: 0, crashed: 0),
-    sessionsToDecide: 100, regressions: [], unsymbolicated: .none)
+    lookedAt: now, before: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    after: Exposure(sessions: .whole(0), crashed: .whole(0)),
+    sessionsToDecide: Sampled(records: 100), regressions: [], unsymbolicated: .none)
   let read = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let ios = try tx.ensureService(project: project, name: "ios")
@@ -677,7 +697,7 @@ final class QueryEnd: Sendable {
     var fixed: [ServiceID: [FindingID]] = [:]
     for service in [ios, android] {
       let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
-      try tx.countSession(service: service, release: release, at: now)
+      try tx.countSession(service: service, release: release, at: now, weight: Estimated(weight: 1))
       let group = try tx.group(
         service: service, fingerprint: "f", title: "t", outcome: .crash, release: release)
       let report = WaitingReport(
@@ -696,7 +716,7 @@ final class QueryEnd: Sendable {
         project: project,
         evidence: .regression(
           Regression(subject: .crashRate(service: service), before: 0, after: 1, expected: 0),
-          deploy: DeployID(rawValue: 1), sessions: 4),
+          deploy: DeployID(rawValue: 1), sessions: .whole(4)),
         verdict: evidence, by: "vigil", at: now)
       for finding in [byGroup, byRate] {
         try tx.move(
@@ -716,7 +736,7 @@ final class QueryEnd: Sendable {
     )
   }
   #expect(read.fixed == read.expected)
-  #expect(read.before == 1)
+  #expect(read.before == .whole(1))
 }
 
 /// A crash rate's brief lists the release's crash and hang groups: a logged error ends no session, and an app that

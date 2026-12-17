@@ -11,6 +11,17 @@ let sha = CommitSHA(rawValue: "4c17d73f")
 let token = TokenName(rawValue: "daily-agent")
 let at = Timestamp(rawValue: 1_765_400_000_000_000)
 
+/// An exposure is stored inside a deploy's verification and a finding's evidence: each count a number, beside its
+/// estimate.
+@Test func anExposureIsStoredAsThisJSON() throws {
+  let exposure = Exposure(
+    sessions: Counted(sampled: Sampled(records: 2), estimated: Estimated(weight: 5.5)),
+    crashed: Counted(sampled: Sampled(records: 1), estimated: Estimated(weight: 4)))
+  #expect(
+    try json(exposure)
+      == #"{"crashed":{"estimated":4,"sampled":1},"sessions":{"estimated":5.5,"sampled":2}}"#)
+}
+
 /// A finding's subject and state are columns of Codable JSON (server/SPEC.md section 4): their words are the stored format.
 @Test func aFindingsSubjectAndStateAreStoredAsThisJSON() throws {
   #expect(
@@ -84,4 +95,14 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
   // a server's SDK is configured with any other name, letter case included
   #expect(ServiceKind(named: "iOS") == .server)
   #expect(ServiceKind(named: "api") == .server)
+}
+
+/// An expectation taken to another window is multiplied before it is divided, so a whole ratio stays whole: 7 over 100
+/// sessions is 21 over 300, which `rose` compares 42 events with at its edge (42 ≥ 2 × 21). Divided first it is
+/// 21.000000000000004, and 42 would no longer be a rise.
+@Test func anExpectationRescaledByAWholeRatioStaysWhole() {
+  let expected = Expected<Estimated>(count: 7)
+    .rescaled(from: Estimated(weight: 100), to: Estimated(weight: 300))
+  #expect(expected.count == 21)
+  #expect(rose(WholeCount(problems: 42), expected: expected))
 }

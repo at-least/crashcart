@@ -1,8 +1,8 @@
 import Foundation
 
 /// Below this many sessions on a side, a crash rate is not compared, a release waits for at least this many, and a
-/// fix is not judged on fewer.
-public let minSessions = 100
+/// fix is not judged on fewer: sessions that came, as a test's power is in what came (6.4).
+public let minSessions = Sampled(records: 100)
 
 /// `rose`'s thresholds: at least this many, at least `roseRatio` times the expected, and less likely than `roseP` by
 /// chance.
@@ -10,8 +10,19 @@ public let roseMinCount = 5
 public let roseRatio = 2.0
 let roseP = 0.001
 
-/// `count` is at least `roseMinCount`, at least `roseRatio` times `expected`, and its Poisson tail is below `roseP`.
-public func rose(_ count: Int, expected: Double) -> Bool {
+/// Crashes that came rose over what the sessions that came predict.
+public func rose(_ count: Sampled, expected: Expected<Sampled>) -> Bool {
+  rose(count.records, expected.count)
+}
+
+/// A group's events rose over what the estimated sessions predict.
+public func rose(_ count: WholeCount, expected: Expected<Estimated>) -> Bool {
+  rose(count.problems, expected.count)
+}
+
+/// `count` is at least `roseMinCount`, at least `roseRatio` times `expected`, and its Poisson tail is below `roseP`;
+/// called by the typed `rose`s alone, which hold a count to its own population's expectation.
+private func rose(_ count: Int, _ expected: Double) -> Bool {
   count >= roseMinCount && Double(count) >= roseRatio * expected
     && poissonTail(count, expected) < roseP
 }

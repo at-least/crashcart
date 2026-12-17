@@ -129,8 +129,10 @@ let schema: [SQL] = [
     "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
     "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
     "minute" INTEGER NOT NULL,
-    "sessions" INTEGER NOT NULL,
-    "crashed" INTEGER NOT NULL,
+    "sessions_sampled" INTEGER NOT NULL,
+    "sessions_estimated" REAL NOT NULL,
+    "crashed_sampled" INTEGER NOT NULL,
+    "crashed_estimated" REAL NOT NULL,
     PRIMARY KEY ("service_id", "release_id", "minute")
   )
   """,

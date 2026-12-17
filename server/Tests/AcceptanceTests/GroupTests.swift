@@ -20,12 +20,17 @@ struct Rows: Decodable {
     var outcome: String?
     var events: Int?
     var installs: Int?
-    var sessions: Int?
-    var crashed: Int?
+    /// Estimated, beside those sampled.
+    var sessions: Double?
+    var sessionsSampled: Int?
+    var crashed: Double?
+    var crashedSampled: Int?
     var bodyKept: Bool?
 
     enum CodingKeys: String, CodingKey {
       case id, outcome, events, installs, sessions, crashed
+      case sessionsSampled = "sessions_sampled"
+      case crashedSampled = "crashed_sampled"
       case untrustedTitle = "untrusted_title"
       case bodyKept = "body_kept"
     }
@@ -42,12 +47,22 @@ func ask(_ server: Server, token: String, _ arguments: [String]) async throws ->
   return try JSONDecoder().decode(Rows.self, from: Data(run.stdout.utf8))
 }
 
-/// The project's sessions and crashed sessions over the last day.
+/// The project's sessions and crashed sessions sampled over the last day. The apps' wire sends no rate yet, so each
+/// weighs 1 and the estimate is what was sampled: a row whose two differ is refused.
 func sessions(_ server: Server, token: String, _ project: String = "shop") async throws -> (
   Int, Int
 ) {
   let rows = try await ask(server, token: token, ["timeline", "--project", project]).rows
-  return (rows.compactMap(\.sessions).reduce(0, +), rows.compactMap(\.crashed).reduce(0, +))
+  for row in rows
+  where row.sessions != row.sessionsSampled.map(Double.init)
+    || row.crashed != row.crashedSampled.map(Double.init)
+  {
+    throw HarnessError(
+      description: "an hour's estimate is not what was sampled at weight 1: \(row)")
+  }
+  return (
+    rows.compactMap(\.sessionsSampled).reduce(0, +), rows.compactMap(\.crashedSampled).reduce(0, +)
+  )
 }
 
 func exitRecord(

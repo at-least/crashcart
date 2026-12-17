@@ -102,13 +102,17 @@ extension WriteTx {
     return DeployID(rawValue: id)
   }
 
-  /// Counts a session of the release in the minute `now` falls in.
-  public func countSession(service: ServiceID, release: ReleaseID, at now: Timestamp) throws {
+  /// Counts a session of the release in the minute `now` falls in: one that came, and its weight.
+  public func countSession(
+    service: ServiceID, release: ReleaseID, at now: Timestamp, weight: Estimated
+  ) throws {
     try db.execute(
       """
-      INSERT INTO session_minutes (service_id, release_id, minute, sessions, crashed)
-      VALUES (\(service.rawValue), \(release.rawValue), \(now.minute), 1, 0) ON CONFLICT
-      DO UPDATE SET sessions = sessions + 1
+      INSERT INTO session_minutes (service_id, release_id, minute, sessions_sampled, sessions_estimated,
+      crashed_sampled, crashed_estimated)
+      VALUES (\(service.rawValue), \(release.rawValue), \(now.minute), 1, \(weight.weight), 0, 0) ON CONFLICT
+      DO UPDATE SET sessions_sampled = sessions_sampled + 1,
+      sessions_estimated = sessions_estimated + excluded.sessions_estimated
       """)
   }
 

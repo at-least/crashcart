@@ -130,8 +130,10 @@ func verify(_ service: Service) async {
       }
       journal(
         VerdictLine(
-          deploy: one.deploy.rawValue, verdict: verdict, beforeSessions: evidence.before.sessions,
-          afterSessions: evidence.after.sessions, regressions: evidence.regressions.count,
+          deploy: one.deploy.rawValue, verdict: verdict,
+          beforeSessionsSampled: evidence.before.sessions.sampled.records,
+          afterSessionsSampled: evidence.after.sessions.sampled.records,
+          regressions: evidence.regressions.count,
           unsymbolicated: evidence.unsymbolicated.errors, findings: one.opened.map(\.rawValue)))
     }
   }
@@ -210,8 +212,9 @@ struct VerdictLine: JournalEvent {
   var msg = "verdict"
   var deploy: Int64
   var verdict: Verdict
-  var beforeSessions: Int
-  var afterSessions: Int
+  /// The sessions sampled, which decide (6.4).
+  var beforeSessionsSampled: Int
+  var afterSessionsSampled: Int
   var regressions: Int
   /// The release's errors in the window that made no group.
   var unsymbolicated: Int
@@ -219,8 +222,8 @@ struct VerdictLine: JournalEvent {
 
   enum CodingKeys: String, CodingKey {
     case msg, deploy, verdict, regressions, unsymbolicated, findings
-    case beforeSessions = "before_sessions"
-    case afterSessions = "after_sessions"
+    case beforeSessionsSampled = "before_sessions_sampled"
+    case afterSessionsSampled = "after_sessions_sampled"
   }
 }
 

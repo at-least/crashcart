@@ -65,8 +65,12 @@ let deploy = DeployFacts(
 
 func evidence(_ regression: Regression) -> Evidence {
   Evidence(
-    lookedAt: time(60), before: Exposure(sessions: 1_034, crashed: 5),
-    after: Exposure(sessions: 412, crashed: 3), sessionsToDecide: 100,
+    // sampled at a quarter after, so the estimate and those sampled differ where the brief shows them
+    lookedAt: time(60), before: Exposure(sessions: .whole(1_034), crashed: .whole(5)),
+    after: Exposure(
+      sessions: Counted(sampled: Sampled(records: 412), estimated: Estimated(weight: 1_648)),
+      crashed: Counted(sampled: Sampled(records: 3), estimated: Estimated(weight: 12))),
+    sessionsToDecide: Sampled(records: 100),
     regressions: [regression], unsymbolicated: .none)
 }
 
@@ -167,7 +171,7 @@ let briefs: [(name: String, markdown: String)] = {
                   declaredAt: time(90), by: agent))),
           ],
           unsettledFix: [
-            UnsettledFix(deploy: DeployID(rawValue: 8), why: .tooFewSessions(60)),
+            UnsettledFix(deploy: DeployID(rawValue: 8), why: .tooFewSessions(Sampled(records: 60))),
             UnsettledFix(deploy: DeployID(rawValue: 9), why: .unsymbolicated(errors: 2)),
           ]))
     ),

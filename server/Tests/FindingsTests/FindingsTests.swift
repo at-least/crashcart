@@ -34,7 +34,63 @@ let group = GroupID(rawValue: 1)
 func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> FindingEvidence {
   .regression(
     Regression(subject: subject, before: 1, after: after, expected: expected),
-    deploy: DeployID(rawValue: 2), sessions: 100)
+    deploy: DeployID(rawValue: 2), sessions: .whole(100))
+}
+
+/// Sessions or crashes: `sampled` of them, standing for `estimated`.
+func counted(sampled: Int, estimated: Double) -> Counted {
+  Counted(sampled: Sampled(records: sampled), estimated: Estimated(weight: estimated))
+}
+
+/// A fix's window after is read by each rule's own population: an error rate's group events against the estimated
+/// sessions, a crash rate's crashes against the sessions that came, and the sessions that verify it as they came.
+@Test func aFixIsJudgedByItsRulesPopulation() {
+  // found at 2 events per 100 sessions; the window after was sampled at a tenth
+  let rate = FindingEvidence.regression(
+    Regression(subject: .group(id: group, rule: .errorRate), before: 1, after: 10, expected: 2),
+    deploy: DeployID(rawValue: 2), sessions: counted(sampled: 100, estimated: 100))
+  let tenth = Exposure(
+    sessions: counted(sampled: 100, estimated: 1_000), crashed: counted(sampled: 0, estimated: 0))
+  #expect(judgeFix(rate, after: tenth, groupEvents: 9) == .verified)
+  let crashes = FindingEvidence.regression(
+    Regression(
+      subject: .crashRate(service: ServiceID(rawValue: 1)), before: 1, after: 20, expected: 5),
+    deploy: DeployID(rawValue: 2), sessions: counted(sampled: 100, estimated: 100))
+  // 6 crashes that came are 60 estimated, which against the sessions that came would read as a return
+  #expect(
+    judgeFix(
+      crashes,
+      after: Exposure(
+        sessions: counted(sampled: 100, estimated: 1_000),
+        crashed: counted(sampled: 6, estimated: 60)), groupEvents: 0)
+      == .verified)
+  // 20 crashes that came over 100 sessions that came are back at 4 times the 5 it was fixed from, though the sessions
+  // stand for 1,000
+  #expect(
+    judgeFix(
+      crashes,
+      after: Exposure(
+        sessions: counted(sampled: 100, estimated: 1_000),
+        crashed: counted(sampled: 20, estimated: 200)), groupEvents: 0)
+      == .recurred)
+  // 99 sessions came, standing for 990: too few to verify
+  #expect(
+    judgeFix(
+      rate,
+      after: Exposure(
+        sessions: counted(sampled: 99, estimated: 990), crashed: counted(sampled: 0, estimated: 0)),
+      groupEvents: 0)
+      == .waiting)
+  // a dismissed error rate reopens only above its rate, scaled by the estimated sessions
+  let dismissedAt = FindingEvidence.regression(
+    Regression(subject: .group(id: group, rule: .errorRate), before: 1, after: 10, expected: 2),
+    deploy: DeployID(rawValue: 2), sessions: counted(sampled: 100, estimated: 100))
+  let again = Regression(
+    subject: .group(id: group, rule: .errorRate), before: 1, after: 40, expected: 1)
+  #expect(
+    afterDismissal(
+      of: dismissedAt, regression: again, sessions: counted(sampled: 100, estimated: 1_000))
+      == .note)
 }
 
 @Test func aDismissedGroupReopensWhenItsRateRises() {
@@ -48,8 +104,8 @@ func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> Findin
       from: Timestamp(rawValue: 0), to: Timestamp(rawValue: 1)))
   for dismissed in [evidence(.group(id: group, rule: .newError), after: 3, expected: 0), untracked]
   {
-    #expect(afterDismissal(of: dismissed, regression: rise, sessions: 100) == .reopen)
-    #expect(afterDismissal(of: dismissed, regression: again, sessions: 100) == .note)
+    #expect(afterDismissal(of: dismissed, regression: rise, sessions: .whole(100)) == .reopen)
+    #expect(afterDismissal(of: dismissed, regression: again, sessions: .whole(100)) == .note)
   }
 }
 
@@ -58,44 +114,63 @@ func evidence(_ subject: FindingSubject, after: Int, expected: Double) -> Findin
   func regression(_ after: Int) -> Regression {
     Regression(subject: .group(id: group, rule: .errorRate), before: 0, after: after, expected: 1)
   }
-  #expect(afterDismissal(of: rate, regression: regression(6), sessions: 100) == .note)
-  #expect(afterDismissal(of: rate, regression: regression(40), sessions: 100) == .reopen)
-  #expect(afterDismissal(of: rate, regression: regression(40), sessions: 400) == .note)
+  #expect(afterDismissal(of: rate, regression: regression(6), sessions: .whole(100)) == .note)
+  #expect(afterDismissal(of: rate, regression: regression(40), sessions: .whole(100)) == .reopen)
+  #expect(afterDismissal(of: rate, regression: regression(40), sessions: .whole(400)) == .note)
   let new = evidence(.group(id: group, rule: .newError), after: 3, expected: 0)
   let again = Regression(
     subject: .group(id: group, rule: .newError), before: 0, after: 1, expected: 0)
-  #expect(afterDismissal(of: new, regression: again, sessions: 100) == .note)
+  #expect(afterDismissal(of: new, regression: again, sessions: .whole(100)) == .note)
   let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
-  #expect(afterDismissal(of: crashes, regression: regression(1), sessions: 100) == .openAnew)
+  #expect(
+    afterDismissal(of: crashes, regression: regression(1), sessions: .whole(100)) == .openAnew)
 }
 
 /// A fix judged on a window all of whose errors were grouped.
 func judgeFix(_ found: FindingEvidence, after: Exposure, groupEvents: Int) -> FixJudgment {
-  judgeFix(found, after: after, groupEvents: groupEvents, unsymbolicated: 0)
+  judgeFix(found, after: after, groupEvents: WholeCount(problems: groupEvents), unsymbolicated: 0)
 }
 
 @Test func aWindowWithAnUnsymbolicatedErrorVerifiesNoFixAndStillShowsARecurrence() {
   let new = evidence(.group(id: group, rule: .newError), after: 3, expected: 0)
-  let clean = Exposure(sessions: 100, crashed: 1)
-  #expect(judgeFix(new, after: clean, groupEvents: 0, unsymbolicated: 1) == .waiting)
-  #expect(judgeFix(new, after: clean, groupEvents: 1, unsymbolicated: 1) == .recurred)
+  let clean = Exposure(sessions: .whole(100), crashed: .whole(1))
+  #expect(
+    judgeFix(new, after: clean, groupEvents: WholeCount(problems: 0), unsymbolicated: 1) == .waiting
+  )
+  #expect(
+    judgeFix(new, after: clean, groupEvents: WholeCount(problems: 1), unsymbolicated: 1)
+      == .recurred)
   let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
-  #expect(judgeFix(crashes, after: clean, groupEvents: 0, unsymbolicated: 1) == .waiting)
+  #expect(
+    judgeFix(crashes, after: clean, groupEvents: WholeCount(problems: 0), unsymbolicated: 1)
+      == .waiting)
 }
 
 @Test func aFixIsJudgedOnTheDeployThatBroughtIt() {
   let new = evidence(.group(id: group, rule: .newError), after: 3, expected: 0)
-  #expect(judgeFix(new, after: Exposure(sessions: 100, crashed: 0), groupEvents: 0) == .verified)
-  #expect(judgeFix(new, after: Exposure(sessions: 100, crashed: 1), groupEvents: 1) == .recurred)
-  #expect(judgeFix(new, after: Exposure(sessions: 99, crashed: 0), groupEvents: 0) == .waiting)
+  #expect(
+    judgeFix(new, after: Exposure(sessions: .whole(100), crashed: .whole(0)), groupEvents: 0)
+      == .verified)
+  #expect(
+    judgeFix(new, after: Exposure(sessions: .whole(100), crashed: .whole(1)), groupEvents: 1)
+      == .recurred)
+  #expect(
+    judgeFix(new, after: Exposure(sessions: .whole(99), crashed: .whole(0)), groupEvents: 0)
+      == .waiting)
   let rate = evidence(.group(id: group, rule: .errorRate), after: 10, expected: 2)
-  #expect(judgeFix(rate, after: Exposure(sessions: 100, crashed: 3), groupEvents: 3) == .verified)
-  #expect(judgeFix(rate, after: Exposure(sessions: 100, crashed: 9), groupEvents: 9) == .recurred)
+  #expect(
+    judgeFix(rate, after: Exposure(sessions: .whole(100), crashed: .whole(3)), groupEvents: 3)
+      == .verified)
+  #expect(
+    judgeFix(rate, after: Exposure(sessions: .whole(100), crashed: .whole(9)), groupEvents: 9)
+      == .recurred)
   let crashes = evidence(.crashRate(service: ServiceID(rawValue: 1)), after: 20, expected: 5)
   #expect(
-    judgeFix(crashes, after: Exposure(sessions: 100, crashed: 6), groupEvents: 0) == .verified)
+    judgeFix(crashes, after: Exposure(sessions: .whole(100), crashed: .whole(6)), groupEvents: 0)
+      == .verified)
   #expect(
-    judgeFix(crashes, after: Exposure(sessions: 100, crashed: 20), groupEvents: 0) == .recurred)
+    judgeFix(crashes, after: Exposure(sessions: .whole(100), crashed: .whole(20)), groupEvents: 0)
+      == .recurred)
 }
 
 let hourMicros: Int64 = 3_600_000_000
@@ -106,27 +181,28 @@ func hours(_ count: Int64) -> Timestamp {
 
 /// A deploy registered at `registered` hours whose verdict at `looked` hours saw `sessions` and `unsymbolicated`.
 func decidedDeploy(
-  _ id: Int64, registered: Int64?, looked: Int64, sessions: Int, unsymbolicated: Int = 0
+  _ id: Int64, registered: Int64?, looked: Int64, sessions: Counted, unsymbolicated: Int = 0
 ) -> FixDeploy {
   FixDeploy(
     deploy: DeployID(rawValue: id), registeredAt: registered.map(hours),
     verification: .decided(
       verdict: .inconclusive(reason: .deadline),
       evidence: Evidence(
-        lookedAt: hours(looked), before: Exposure(sessions: 0, crashed: 0),
-        after: Exposure(sessions: sessions, crashed: 0), sessionsToDecide: 100, regressions: [],
+        lookedAt: hours(looked), before: Exposure(sessions: .whole(0), crashed: .whole(0)),
+        after: Exposure(sessions: sessions, crashed: .whole(0)),
+        sessionsToDecide: Sampled(records: 100), regressions: [],
         unsymbolicated: Unsymbolicated(errors: unsymbolicated, missing: []))))
 }
 
 @Test func eachDeployThatHeldAFixSaysWhyItSettledNothing() {
   let unsettled = unsettledFix(
     [
-      decidedDeploy(3, registered: 2, looked: 4, sessions: 280, unsymbolicated: 2),
-      decidedDeploy(4, registered: 5, looked: 6, sessions: 60),
+      decidedDeploy(3, registered: 2, looked: 4, sessions: .whole(280), unsymbolicated: 2),
+      decidedDeploy(4, registered: 5, looked: 6, sessions: counted(sampled: 60, estimated: 240)),
       // registered after its verdict, which judged no fix, whatever its window held
-      decidedDeploy(5, registered: 9, looked: 8, sessions: 280, unsymbolicated: 1),
+      decidedDeploy(5, registered: 9, looked: 8, sessions: .whole(280), unsymbolicated: 1),
       // its verdict came before the fix was declared
-      decidedDeploy(6, registered: 0, looked: 0, sessions: 280),
+      decidedDeploy(6, registered: 0, looked: 0, sessions: .whole(280)),
       FixDeploy(
         deploy: DeployID(rawValue: 7), registeredAt: hours(9),
         verification: .watching(nextLookAt: hours(10))),
@@ -134,7 +210,7 @@ func decidedDeploy(
   #expect(
     unsettled == [
       UnsettledFix(deploy: DeployID(rawValue: 3), why: .unsymbolicated(errors: 2)),
-      UnsettledFix(deploy: DeployID(rawValue: 4), why: .tooFewSessions(60)),
+      UnsettledFix(deploy: DeployID(rawValue: 4), why: .tooFewSessions(Sampled(records: 60))),
       UnsettledFix(deploy: DeployID(rawValue: 5), why: .decidedBefore),
       UnsettledFix(deploy: DeployID(rawValue: 6), why: .decidedBefore),
     ])
@@ -142,7 +218,8 @@ func decidedDeploy(
     unsettledFixWords(unsettled, project: "shop")
       == "Deploy 3 held the commit, but its window held unsymbolicated errors, any of which may be the error it "
       + "fixed: vigil brief --id setup-shop names the missing symbol files. Deploy 4 held the commit, but "
-      + "decided on too few sessions (60 of the 100 that verify a fix). Deploys 5 and 6 were registered with the "
+      + "decided on too few sessions sampled (60 of the 100 that verify a fix). Deploys 5 and 6 were "
+      + "registered with the "
       + "commit after their verdicts, which judged no fix. A later deploy that holds the commit can settle it."
   )
   #expect(
@@ -203,7 +280,7 @@ func week(_ group: Int64, events: Int, installs: Int) -> Untracked {
   let verified = FindingState.verified(byDeploy: DeployID(rawValue: 3), at: now)
   let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
   func settled(_ state: FindingState, sessions: Int = 100) -> Settlement {
-    settlement(of: regression, sessions: sessions, newest: (state, rate))
+    settlement(of: regression, sessions: .whole(sessions), newest: (state, rate))
   }
   #expect(settled(.open) == .logRecurrence)
   #expect(settled(.fixed(commit: commit, declaredAt: now, by: agent)) == .logRecurrence)

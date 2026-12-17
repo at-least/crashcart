@@ -56,7 +56,9 @@ extension Service {
         lines: plan.lines.count, reports: 0, duplicateReports: 0, session: plan.startsSession,
         deploy: nil)
       if plan.startsSession {
-        try tx.countSession(service: service, release: release, at: now)
+        // the apps' wire sends no rate yet, so every launch is sampled at 1 and weighs 1
+        try tx.countSession(
+          service: service, release: release, at: now, weight: Estimated(weight: 1))
       }
       if plan.counts,
         let installs = try tx.addInstall(installDigest(plan.instance, of: release), to: release),

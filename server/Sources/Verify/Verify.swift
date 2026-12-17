@@ -1,8 +1,8 @@
 public import Domain
 import Foundation
 
-/// The most sessions a release waits for: a crash rate this low needs no more to show a doubling.
-public let maxSessionsToDecide = 5_000
+/// The most sessions a release waits for, as they came: a crash rate this low needs no more to show a doubling.
+public let maxSessionsToDecide = Sampled(records: 5_000)
 /// An app reaches its users over days of review and staged rollout.
 public let adoptionDeadline: Int64 = 14 * 86_400_000_000
 /// A verification looks this often until it decides.
@@ -15,12 +15,14 @@ public struct GroupCount: Equatable, Sendable {
   public var isNew: Bool
   /// A finding of the group was verified: an event of it now is error_returned.
   public var wasVerified: Bool
-  /// In the project's other releases in the window before.
-  public var before: Int
-  /// In the deployed release in the window after.
-  public var after: Int
+  /// Its events in the service's other releases in the window before.
+  public var before: WholeCount
+  /// Its events in the deployed release in the window after.
+  public var after: WholeCount
 
-  public init(group: GroupID, isNew: Bool, wasVerified: Bool, before: Int, after: Int) {
+  public init(
+    group: GroupID, isNew: Bool, wasVerified: Bool, before: WholeCount, after: WholeCount
+  ) {
     self.group = group
     self.isNew = isNew
     self.wasVerified = wasVerified
@@ -108,7 +110,7 @@ public func look(isBaseline: Bool, deployedAt: Timestamp, now: Timestamp, window
   }
   // a verdict before its window's crashes are read would pass a release that crashed
   let isDue =
-    (windows.after.sessions >= need && windows.unread == 0)
+    (windows.after.sessions.sampled >= need && windows.unread == 0)
     || now >= deadline(deployedAt: deployedAt)
   let firstEvents = windows.groups.compactMap(firstEventRegression)
   guard isDue else {
@@ -118,11 +120,11 @@ public func look(isBaseline: Bool, deployedAt: Timestamp, now: Timestamp, window
   if !regressions.isEmpty {
     return .decide(.regressed, evidence(regressions))
   }
-  if windows.after.sessions == 0 {
+  if windows.after.sessions.sampled == .zero {
     return .decide(.inconclusive(reason: .noData), evidence([]))
   }
-  if windows.after.sessions >= need {
-    guard windows.before.sessions >= minSessions else {
+  if windows.after.sessions.sampled >= need {
+    guard windows.before.sessions.sampled >= minSessions else {
       return .decide(.inconclusive(reason: .tooFewBefore), evidence([]))
     }
     let verdict: Verdict =
@@ -134,58 +136,62 @@ public func look(isBaseline: Bool, deployedAt: Timestamp, now: Timestamp, window
 
 /// new_error and error_returned hold at a group's first event, so each look may decide on them.
 func firstEventRegression(_ group: GroupCount) -> Regression? {
-  guard group.after > 0 else { return nil }
+  guard group.after.problems > 0 else { return nil }
   if group.wasVerified {
     return Regression(
-      subject: .group(id: group.group, rule: .errorReturned), before: group.before,
-      after: group.after, expected: 0)
+      subject: .group(id: group.group, rule: .errorReturned), before: group.before.problems,
+      after: group.after.problems, expected: 0)
   }
   if group.isNew {
     return Regression(
-      subject: .group(id: group.group, rule: .newError), before: 0, after: group.after, expected: 0)
+      subject: .group(id: group.group, rule: .newError), before: 0, after: group.after.problems,
+      expected: 0)
   }
   return nil
 }
 
-/// A group's count rose over what its count before predicts, scaled by sessions (+1 smoothed: a group absent before
-/// is not infinitely surprising).
+/// A group's count rose over what its count before predicts over the estimated sessions: its count is whole, as every
+/// problem is sent, so its exposure is the whole's estimate (6.3).
 func errorRates(_ windows: Windows) -> [Regression] {
-  guard windows.before.sessions > 0, windows.after.sessions > 0 else { return [] }
-  return windows.groups.compactMap { group in
-    guard !group.isNew, !group.wasVerified else { return nil }
-    let expected =
-      Double(group.before + 1) / Double(windows.before.sessions) * Double(windows.after.sessions)
-    guard rose(group.after, expected: expected) else { return nil }
-    return Regression(
-      subject: .group(id: group.group, rule: .errorRate), before: group.before,
-      after: group.after, expected: expected)
-  }
-}
-
-/// Crashed sessions rose over the window before's smoothed rate, with `minSessions` on each side.
-func crashRate(_ windows: Windows) -> [Regression] {
-  guard windows.before.sessions >= minSessions, windows.after.sessions >= minSessions else {
+  guard windows.before.sessions.sampled > .zero, windows.after.sessions.sampled > .zero else {
     return []
   }
-  let expected = smoothedRate(windows.before) * Double(windows.after.sessions)
-  guard rose(windows.after.crashed, expected: expected) else { return [] }
-  return [
-    Regression(
-      subject: .crashRate(service: windows.service), before: windows.before.crashed,
-      after: windows.after.crashed,
-      expected: expected)
-  ]
+  return windows.groups.compactMap { group in
+    guard !group.isNew, !group.wasVerified else { return nil }
+    let expected = smoothedExpectation(
+      events: group.before, before: windows.before.sessions.estimated,
+      after: windows.after.sessions.estimated)
+    guard rose(group.after, expected: expected) else { return nil }
+    return Regression(
+      subject: .group(id: group.group, rule: .errorRate), before: group.before.problems,
+      after: group.after.problems, expected: expected.count)
+  }
 }
 
-/// The window before's crash rate, +1 smoothed so a window with no crash still shows a doubling.
-func smoothedRate(_ before: Exposure) -> Double {
-  Double(before.crashed + 1) / Double(max(before.sessions, 1))
+/// Crashed sessions rose over the window before's smoothed rate, with `minSessions` on each side: the sampled
+/// installs' sessions and their crashes, one population (6.3).
+func crashRate(_ windows: Windows) -> [Regression] {
+  let before = windows.before
+  let after = windows.after
+  guard before.sessions.sampled >= minSessions, after.sessions.sampled >= minSessions else {
+    return []
+  }
+  let expected = smoothedExpectation(
+    crashed: before.crashed.sampled, before: before.sessions.sampled, after: after.sessions.sampled)
+  guard rose(after.crashed.sampled, expected: expected) else { return [] }
+  return [
+    Regression(
+      subject: .crashRate(service: windows.service), before: before.crashed.sampled.records,
+      after: after.crashed.sampled.records, expected: expected.count)
+  ]
 }
 
 /// The sessions in which a doubled crash rate would show `roseMinCount` crashes, held between `minSessions` and
 /// `maxSessionsToDecide`; `minSessions` when the window before has too few to give a rate.
-public func sessionsToDecide(before: Exposure) -> Int {
-  guard before.sessions >= minSessions else { return minSessions }
-  let sessions = (Double(roseMinCount) / (roseRatio * smoothedRate(before))).rounded(.up)
-  return min(max(minSessions, Int(min(sessions, Double(maxSessionsToDecide)))), maxSessionsToDecide)
+public func sessionsToDecide(before: Exposure) -> Sampled {
+  guard before.sessions.sampled >= minSessions else { return minSessions }
+  let rate = smoothedRate(crashed: before.crashed.sampled, of: before.sessions.sampled)
+  let sessions = (Double(roseMinCount) / (roseRatio * rate)).rounded(.up)
+  let held = Int(min(sessions, Double(maxSessionsToDecide.records)))
+  return min(max(minSessions, Sampled(records: held)), maxSessionsToDecide)
 }

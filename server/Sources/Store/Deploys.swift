@@ -62,10 +62,13 @@ extension ReadTx {
     func exposure(where condition: SQL) throws -> Exposure {
       let row = try db.row(
         """
-        SELECT COALESCE(SUM(sessions), 0) AS sessions, COALESCE(SUM(crashed), 0) AS crashed
-        FROM session_minutes WHERE \(sql: condition)
+        SELECT \(sql: sessionSums) FROM session_minutes WHERE \(sql: condition)
         """)
-      return Exposure(sessions: try row?["sessions"] ?? 0, crashed: try row?["crashed"] ?? 0)
+      guard let row else {
+        preconditionFailure(
+          "an aggregate without GROUP BY answers one row, of zeros where none matched")
+      }
+      return try Exposure(sums: row)
     }
     return (
       try exposure(

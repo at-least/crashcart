@@ -21,8 +21,8 @@ public func unsettledFix(_ deploys: [FixDeploy], declaredAt: Timestamp) -> [Unse
       why = .decidedBefore
     } else if evidence.unsymbolicated.errors > 0 {
       why = .unsymbolicated(errors: evidence.unsymbolicated.errors)
-    } else if evidence.after.sessions < minSessions {
-      why = .tooFewSessions(evidence.after.sessions)
+    } else if evidence.after.sessions.sampled < minSessions {
+      why = .tooFewSessions(evidence.after.sessions.sampled)
     } else {
       why = .decidedBefore
     }

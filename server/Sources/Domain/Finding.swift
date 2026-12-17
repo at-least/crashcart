@@ -20,7 +20,7 @@ public enum FindingState: Equatable, Sendable, Codable {
 public enum FindingEvidence: Equatable, Sendable, Codable {
   /// A deploy's look found it: the regression, and the deployed release's sessions in that window, which scale its
   /// counts to another.
-  case regression(Regression, deploy: DeployID, sessions: Int)
+  case regression(Regression, deploy: DeployID, sessions: Counted)
   /// The daily pass found a group with events in the last week that no finding named.
   case untracked(Untracked)
 
@@ -86,8 +86,8 @@ public struct UnsettledFix: Equatable, Sendable, Codable {
   public enum Why: Equatable, Sendable, Codable {
     /// Its window held errors that made no group, any of which may be the error the fix was for.
     case unsymbolicated(errors: Int)
-    /// Its window held fewer than `minSessions` sessions.
-    case tooFewSessions(Int)
+    /// Its window held fewer than `minSessions` sessions, as they came.
+    case tooFewSessions(Sampled)
     /// Its verdict came before the fix was declared or its release registered the commit, so it judged no fix.
     case decidedBefore
   }

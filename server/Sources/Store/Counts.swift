@@ -112,12 +112,17 @@ extension WriteTx {
       """) ?? 0
   }
 
-  public func countCrashedSession(_ report: WaitingReport) throws {
+  /// Counts the session the report ended as crashed, with that session's weight, so crashed over sessions is a rate
+  /// whichever of the two is read.
+  public func countCrashedSession(_ report: WaitingReport, weight: Estimated) throws {
     try db.execute(
       """
-      INSERT INTO session_minutes (service_id, release_id, minute, sessions, crashed)
-      VALUES (\(report.serviceID.rawValue), \(report.releaseID.rawValue), \(report.receivedAt.minute), 0, 1)
-      ON CONFLICT DO UPDATE SET crashed = crashed + 1
+      INSERT INTO session_minutes (service_id, release_id, minute, sessions_sampled, sessions_estimated,
+      crashed_sampled, crashed_estimated)
+      VALUES (\(report.serviceID.rawValue), \(report.releaseID.rawValue), \(report.receivedAt.minute), 0, 0, 1,
+      \(weight.weight))
+      ON CONFLICT DO UPDATE SET crashed_sampled = crashed_sampled + 1,
+      crashed_estimated = crashed_estimated + excluded.crashed_estimated
       """)
   }
 

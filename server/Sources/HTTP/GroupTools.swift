@@ -35,7 +35,7 @@ extension Routes {
         }
       } else {
         rows = try await service.sessionHours(slug: slug, window: asked).map {
-          .init(atMs: $0.hour * 3_600_000, sessions: $0.sessions, crashed: $0.crashed)
+          .init(atMs: $0.hour * 3_600_000, exposure: $0.exposure)
         }
       }
     } catch {
@@ -151,27 +151,33 @@ struct GroupsJSON: Encodable {
 }
 
 struct TimelineJSON: Encodable {
-  /// A group's hour has events; a project's has sessions and crashed.
+  /// A group's hour has events; a project's has sessions and crashed, estimated, with what came beside them.
   struct Row: Encodable {
     var atMs: Int64
     var events: Int?
-    var sessions: Int?
-    var crashed: Int?
+    var exposure: ExposureJSON?
 
     init(atMs: Int64, events: Int) {
       self.atMs = atMs
       self.events = events
     }
 
-    init(atMs: Int64, sessions: Int, crashed: Int) {
+    init(atMs: Int64, exposure: Exposure) {
       self.atMs = atMs
-      self.sessions = sessions
-      self.crashed = crashed
+      self.exposure = ExposureJSON(exposure)
     }
 
     enum CodingKeys: String, CodingKey {
-      case events, sessions, crashed
+      case events
       case atMs = "at_ms"
+    }
+
+    func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: CodingKeys.self)
+      try container.encode(atMs, forKey: .atMs)
+      try container.encodeIfPresent(events, forKey: .events)
+      // the exposure's fields sit in the row itself, as a project's hour is nothing else
+      try exposure?.encode(to: encoder)
     }
   }
   var about: About
