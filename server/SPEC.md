@@ -1569,7 +1569,8 @@ What the server or an SDK needs is taken in this order:
     `everyToolCallCountsItsAnswersBytes`.
 27. **The switch.** The first production server of this code, in place of the Go server. Depends on 1-26. The Go
     server runs on the box under this project's former name, crashcart (its unit, its user, /var/lib/crashcart and
-    its domain): those are the Go server's, and the switch stops it and moves them aside before vigil's are made.
+    its domain): vigil's names differ, so the switch stops and disables the Go server's unit and moves none of its
+    files, and going back is starting it again; vigil takes over its domain and port, as the two never run at once.
     - Before it: what told the Go server by a check-in that a scheduled job had run, a database's dump first, is told
       by something else, since a backup that silently stops is the one loss nobody would notice once check-ins go.
     - The server starts on an empty database, by RUNBOOK.md's steps, on the developer's word to deploy; the two never
