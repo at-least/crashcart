@@ -347,7 +347,8 @@ what it deleted in one `warn` line of the same words on both, so one query reads
 payload on iOS, an exit record on Android, and a logged error or a problem operation on both. A `warn` line also says the lines a previous launch left unreadable (a
 last line cut by a kill, a launch file it cannot decode). An iOS executable linked without an LC_UUID ends the app at `start`, as an Info.plist without
 a version or a build, or with an empty one, does: no dSYM could be found for its frames, and vigil refuses a launch
-that names an empty release with 400.
+that names an empty release with 400. An Android app with no `versionName`, or an empty one, throws at `start` for the
+same refusal.
 
 - **One source.** The API is a OneRPC schema under sdk/swift/Schema/v1, plain Swift no target compiles:
   `SendRecords`' and `GetSettings`' inputs and outputs, the types their fields hold, and the error shape

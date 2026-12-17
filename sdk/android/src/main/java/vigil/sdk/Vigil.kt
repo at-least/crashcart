@@ -76,7 +76,7 @@ public object Vigil {
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         val release =
             PlantedRelease(
-                version = cut(pkg.versionName.orEmpty(), MAX_FIELD_CHARS),
+                version = versionOf(pkg.versionName),
                 build = versionCode(pkg).toString(),
             )
         val launch = { installID: String, sampling: Sampling ->
@@ -473,6 +473,18 @@ public object Vigil {
                 lock.release()
             }
         }
+    }
+
+    /**
+     * The release's version, the app's `versionName`: one that is none, or empty, throws at
+     * [start], as vigil refuses a launch that names an empty release, every batch of it.
+     */
+    internal fun versionOf(versionName: String?): String {
+        check(!versionName.isNullOrEmpty()) {
+            "Vigil.start: the app names no versionName, and vigil refuses a launch with an empty " +
+                "version; set versionName in the app's build.gradle defaultConfig"
+        }
+        return cut(versionName, MAX_FIELD_CHARS)
     }
 
     /** PackageInfoCompat.getLongVersionCode without androidx: versionCodeMajor is from API 28 */

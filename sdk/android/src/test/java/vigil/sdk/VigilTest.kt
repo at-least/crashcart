@@ -15,6 +15,15 @@ import vigil.sdk.api.SendRecords
 class VigilTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
 
+    /** vigil refuses a launch that names an empty release: an app with no versionName throws. */
+    @Test
+    fun anEmptyVersionNameThrowsAtStart() {
+        assertEquals("2026.11.14", Vigil.versionOf("2026.11.14"))
+        for (none in listOf(null, "")) {
+            assertThrows(IllegalStateException::class.java) { Vigil.versionOf(none) }
+        }
+    }
+
     @Test
     fun theInstallIdIsKeptAcrossLaunches() {
         val first = Vigil.storedInstallId(File(dir, "vigil"))
