@@ -239,10 +239,9 @@ extension JavaFrame {
   }
 }
 
-/// How many of a report's frames each naming has: `unnamed` counts the frames whose symbol file was there and named
-/// nothing, which the worker's journal line says, so a reader's gap shows in production.
+/// How many of a report's frames each naming but as sent has, as the worker's journal line says them: `unnamed` counts
+/// the frames whose symbol file was there and named nothing, so a reader's gap shows in production.
 public struct Namings: Equatable, Sendable {
-  public var asSent = 0
   public var named = 0
   public var unnamed = 0
   public var unreadable = 0
@@ -254,7 +253,7 @@ public struct Namings: Equatable, Sendable {
     // bounded: the exceptions symbolicate drew, each keeping at most maxFramesPerException frames
     for frame in resolved.exceptions.flatMap(\.frames) {
       switch frame.naming {
-      case .asSent: asSent += 1
+      case .asSent: break
       case .named: named += 1
       case .unnamed: unnamed += 1
       case .unreadable(let file):

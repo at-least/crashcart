@@ -43,6 +43,9 @@ public func identify(_ data: [UInt8], budget: inout WorkBudget) throws(UploadRef
     }
     return [DebugID(kind: .r8Mapping, id: id.rawValue)]
   }
+  guard !slices.isEmpty else {
+    throw .malformed(reason: "the universal Mach-O header names no slice")
+  }
   return try slices.map { slice throws(UploadRefusal) in
     switch (slice.format, slice.debugID) {
     case (.machO, nil): throw .noUUID

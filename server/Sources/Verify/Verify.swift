@@ -1,5 +1,4 @@
 public import Domain
-import Foundation
 
 /// The most sessions sampled a release waits for: a crash rate this low needs no more to show a doubling.
 public let maxSessionsToDecide = Sampled(records: 5_000)

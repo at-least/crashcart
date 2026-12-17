@@ -51,6 +51,15 @@ let mapID = "5cb7076925f9237da96d422c5ca8b86b05a41c0103bed12bbbb794f42b022cf5"
   }
 }
 
+/// A universal header naming no slice answers for no id: storing it would answer 200 for a file that names nothing.
+@Test func aUniversalFileOfNoSliceIsRefused() throws {
+  #expect {
+    try identified([0xCA, 0xFE, 0xBA, 0xBE, 0x00, 0x00, 0x00, 0x00])
+  } throws: { error in
+    if case .malformed = error as? UploadRefusal { true } else { false }
+  }
+}
+
 @Test func aStrippedLibraryIsRefused() throws {
   var library = try read("symbolicate/libcrasher.so")
   let name = Array(".debug_info".utf8)

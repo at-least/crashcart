@@ -211,8 +211,10 @@ public let tools: [Tool] = [
   Tool(
     name: .dismiss, summary: "Dismiss a finding that needs no fix",
     details:
-      "The dismissal holds for its subject: a group's recurrence adds a note, a dismissed error rate "
-      + "reopens only above the rate it was dismissed at, a crash rate's recurrence opens a new finding.",
+      "The dismissal holds for its subject: a group's new or returned errors add a note, and a rise of its error "
+      + "rate reopens it; a dismissed error rate reopens only when the error-rate rule finds it risen above "
+      + "the rate it was dismissed at; "
+      + "a crash rate's recurrence opens a new finding.",
     parameters: [
       findingID,
       Parameter(
