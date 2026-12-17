@@ -161,9 +161,8 @@ func thread(_ tid: UInt64, pc: UInt64 = 0x10, holding more: [UInt8] = []) -> [UI
   #expect(kept(Array("----- pid 4242 at 2026-01-01 -----\n".utf8)) == nil)
 }
 
-/// A tombstone the worker reads is kept stripped, never as it came: a thread other than the crashing one that is no
-/// message is left out, where it once made the whole trace be kept as it came; so is a signal that is no message, which
-/// the worker refuses.
+/// A tombstone the worker reads is kept, stripped: a thread other than the crashing one that is no message is left out,
+/// and the rest kept; so is a signal that is no message, which the worker refuses.
 @Test func aTombstoneThatReadsIsKeptStrippedWhateverItsOtherThreadsHold() throws {
   let secret = Protobuf.message(9, Array("--token=secret".utf8))
   let unreadable: [(String, [UInt8])] = [

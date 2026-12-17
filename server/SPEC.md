@@ -428,7 +428,8 @@ same refusal.
   (Reports' `kept`; Tombstone's `KeptFields`): the signal, the causes, the threads' stacks and registers, the mappings
   and the abort message. A field a later Android writes is left out until it is read and named there, and a signal,
   thread or threads entry that is no message is left out whole, so a tombstone the worker reads is never kept with any
-  of them. An ANR's text dump, every thread's stack, is kept as it came.
+  of them. A native crash's trace that is no tombstone is not stored at all, the record saying why
+  (`trace_left_out`), since it may hold the same. An ANR's text dump, every thread's stack, is kept as it came.
 - Once the API is frozen (stage 27), a released method takes no field more, a `T?` neither, and none is renamed or
   retyped (`generate` refuses each): a new kind of record is a case of its enum, and any other change a method of
   another name, as a release sends what it was built with for years.

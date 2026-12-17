@@ -142,6 +142,19 @@ let stack = """
   #expect(cut.unreadTrace == .notATombstone)
 }
 
+/// A native crash's trace that is no tombstone is not stored, as it may hold the process's logs and memory, which a
+/// kept tombstone leaves out: the kept record says why, and reads as the trace it came with did.
+@Test func aNativeCrashsTraceThatIsNoTombstoneIsLeftOutAndSaysWhy() throws {
+  let cut = exit(reason: 5, trace: try fixture("android/tombstone.pb").prefix(40))
+  var budget = WorkBudget(reading: 40)
+  let keptCut = kept(cut, budget: &budget)
+  #expect(keptCut.trace == nil)
+  #expect(keptCut.traceLeftOut == .notATombstone)
+  #expect(try readReport(.androidExit, body: body(keptCut)).unreadTrace == .notATombstone)
+  let dump = exit(reason: 6, trace: Data("----- pid 4243 at 2026-01-01 -----\n".utf8))
+  #expect(kept(dump, budget: &budget) == dump)
+}
+
 @Test func aKillIsACrashedSessionOnlyWhenTheUserCouldSeeIt() throws {
   let cases: [(AndroidExit, Outcome)] = [
     (exit(reason: 3, importance: 100), .visibleKill),

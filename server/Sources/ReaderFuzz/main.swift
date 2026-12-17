@@ -127,12 +127,12 @@ func read(_ input: Input) {
   case .tombstone:
     var budget = WorkBudget(reading: input.bytes.count)
     let crash = try? readTombstone(input.bytes, budget: &budget)
-    // a tombstone the worker reads is kept stripped, never stored as it came
+    // a tombstone the worker reads is kept, stripped
     var keeping = WorkBudget(reading: input.bytes.count)
     let kept = keptTombstone(input.bytes, budget: &keeping)
     if crash != nil && kept == nil {
       fail(
-        "keptTombstone refused a tombstone readTombstone read, which would be stored as it came; the input is in \(output.path)"
+        "keptTombstone refused a tombstone readTombstone read, whose crash would be stored without its trace; the input is in \(output.path)"
       )
     }
   case .metricKit:

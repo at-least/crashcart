@@ -1,5 +1,5 @@
 public import Budget
-import Domain
+public import Domain
 public import Foundation
 import Tombstone
 
@@ -20,6 +20,10 @@ public struct AndroidExit: Equatable, Sendable, Codable {
   public var pid: Int32
   /// The trace stream as Android wrote it: an ANR's text dump or a native crash's tombstone protobuf.
   public var trace: Data?
+  /// Why ingest did not keep a native crash's trace: one that is no tombstone is not stored, as it may hold what a
+  /// kept tombstone leaves out (the process's logs, open files, command line or memory). Nil where the trace is kept,
+  /// and in every record a batch sends, which `kept` alone sets.
+  public var traceLeftOut: UnreadTrace?
   public var javaStackTrace: String?
 
   public init(
@@ -53,6 +57,7 @@ public struct AndroidExit: Equatable, Sendable, Codable {
     case processName = "process_name"
     case pid
     case trace = "trace_base64"
+    case traceLeftOut = "trace_left_out"
     case javaStackTrace = "java_stack_trace"
   }
 }
@@ -72,15 +77,19 @@ enum ExitReason {
 let importanceVisible: Int32 = 200
 let sigkill: Int32 = 9
 
-/// `exit` as the server keeps it: a native crash's tombstone with only what `keptTombstone` keeps (not the process's
-/// logcat tail, open files, command line or memory), which ingest writes as the body. A trace that is no tombstone (an
-/// ANR's text dump, or bytes whose fields are no protobuf, which `read` refuses too) is kept as it came.
+/// `exit` as the server keeps it, which ingest writes as the body: a native crash's tombstone with only what
+/// `keptTombstone` keeps (not the process's logcat tail, open files, command line or memory), and a native crash's
+/// trace that is no tombstone (bytes whose fields are no protobuf, which `read` refuses too) not at all, but the reason,
+/// in `traceLeftOut`. Any other trace (an ANR's text dump) is kept as it came.
 public func kept(_ exit: AndroidExit, budget: inout WorkBudget) -> AndroidExit {
-  guard exit.reason == ExitReason.crashNative, let trace = exit.trace,
-    let tombstone = keptTombstone(Array(trace), budget: &budget)
-  else { return exit }
+  guard exit.reason == ExitReason.crashNative, let trace = exit.trace else { return exit }
   var kept = exit
-  kept.trace = Data(tombstone)
+  if let tombstone = keptTombstone(Array(trace), budget: &budget) {
+    kept.trace = Data(tombstone)
+  } else {
+    kept.trace = nil
+    kept.traceLeftOut = .notATombstone
+  }
   return kept
 }
 
@@ -100,7 +109,7 @@ func read(_ exit: AndroidExit, budget: inout WorkBudget) throws(Unresolved) -> S
     let lost = [SentException(type: "REASON_CRASH_NATIVE", message: nil, frames: [])]
     guard let trace = exit.trace else {
       return SentReport(
-        outcome: .crash, unreadTrace: .noTombstone, exceptions: lost)
+        outcome: .crash, unreadTrace: exit.traceLeftOut ?? .noTombstone, exceptions: lost)
     }
     do throws(TombstoneError) {
       let crash = try readTombstone(Array(trace), budget: &budget)
