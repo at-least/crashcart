@@ -1,0 +1,100 @@
+https://github.com/at-least/vigil/actions/runs/50079951789
+-- Linux
+Linux, Swift 6.4.3: testdata-scripts server kotlin-sdk swift-sdk; left to macOS: server/tests-on-macos swift-sdk
+it passed
+-- macOS
+server: tests-on-macos failed after 537s: all it printed: /Users/runner/.cache/onegate/failures/vigil-2026-12-17-150319-A025.txt
+the whole output of each program that failed, whose path a line of this note names under /Users/runner/.cache/onegate/failures, is in this run's artifact failures-macOS
+-- its last lines
+�� Test anErrorNoSymbolFileNamesIsAStatusLineForAWeek() recorded an issue at UnsymbolicatedTests.swift:368:2: Caught error: vigil project create shop ran past 30.0 seconds and was stopped
+✘ Test anErrorNoSymbolFileNamesIsAStatusLineForAWeek() failed after 151.586 seconds with 1 issue.
+✘ Test aSessionCountsByItsInstallsRate() failed after 152.469 seconds with 1 issue.
+↳ /// A sampled install's session stands for 1/rate sessions, and its crash for as many crashed ones; an install outside
+↳ /// the sample counts no session, so its crash is its group's and ends no session crash_rate reads.
+✘ Test aReleaseIsDeployedByThreeProductionInstalls() recorded an issue at DeployTests.swift:119:2: Caught error: vigil deploys --project shop --from_ms 0 ran past 30.0 seconds and was stopped
+✘ Test aReleaseIsDeployedByThreeProductionInstalls() failed after 157.152 seconds with 1 issue.
+✔ Test aHaltedRolloutEndsInconclusive() passed after 221.305 seconds.
+✔ Test answersAndRowIdsAreTheSameInTwoProcesses() passed after 222.366 seconds.
+✔ Test aFixRegisteredAfterItsDeploysVerdictIsAStatusLine() passed after 223.028 seconds.
+✔ Test theRunbooksQueriesRunOnADatabaseTheServerMade() passed after 225.215 seconds.
+✔ Test serveGoesOnWhenItsJournalsReaderIsGone() passed after 290.722 seconds.
+✔ Test theIOSAppsReleaseStepAndLaunchReachTheServer() passed after 316.857 seconds.
+✘ Test run with 425 tests in 0 suites failed after 316.866 seconds with 3 issues.
+Note: Some test targets reportwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.
+ed failures:
+  - vigil-serverPackageTests (Swift Testing)
+swift test ended with exit status 1: mend what failed, as each test target's tests were to run and pass, AcceptanceTests 153, BlobsTests 9, BriefTests 6, CxxDemangleTests 17, DebugInfoTests 35, DomainTests 11, FindingsTests 17, GroupingTests 16, HarnessTests 9, IngestTests 26, JournalTests 3, KeepTests 2, ReportsTests 12, RetraceTests 11, SetupTests 4, StoreTests 36, SwiftDemangleTests 19, Symboli
+ReaderFuzz: 2030 inputs, seed 1797519802: none aborted, hung or grew past its bounds
+server: fuzz passed (26s)
+kotlin-sdk: not run here, as it is left to Linux
+Building for debugging...
+[Planning deferred tasks]
+[25 / 42]
+[26 / 43] VigilWire
+[33 / 80]
+[36 / 80]
+[41 / 80]
+[44 / 80]
+[45 / 80]
+[48 / 80]
+[50 / 80]
+[52 / 80]
+[54 / 80]
+[57 / 80]
+[58 / 80]
+[59 / 80]
+[60 / 80]
+[63 / 80] VigilWire
+[70 / 81]
+[70 / 81] VigilSDK
+[74 / 91]
+[79 / 91] VigilSDK
+[80 / 91] VigilSDK
+[86 / 91] VigilWire
+[88 / 91] VigilSDK
+Build complete! (13.18 sec)
+swift-sdk: root-build passed (14s)
+Building for debugging...
+[Computing dependencies]
+[Planning 1 / 211]
+[Planning deferred tasks]
+[42 / 84]
+[43 / 85] VigilWire
+[50 / 122]
+[53 / 122]
+[58 / 122]
+[61 / 122]
+[62 / 122]
+[66 / 122]
+[68 / 122]
+[71 / 122]
+[74 / 122]
+[76 / 122]
+[77 / 122]
+[80 / 122] VigilWire
+[87 / 123]
+[88 / 124]
+[90 / 126] VigilWireServer
+[93 / 136] VigilWireServer
+[100 / 136]
+[102 / 136]
+[103 / 136] VigilWireServer-product
+[105 / 136] VigilSDK
+[106 / 136] VigilSDK
+[113 / 136] VigilSDKTests-product
+[120 / 136]
+[120 / 136] VigilSDK
+[126 / 137]
+[126 / 137] VigilSDKTests-product
+[127 / 143]
+[132 / 143] VigilSDKTests-product
+[133 / 143] VigilSDKTests-product
+[137 / 143] VigilSDKTests-product
+[139 / 143] VigilSDKTests-product
+[141 / 143] VigilSDKTests-product
+Build complete! (20.05 sec)
+swift-sdk: build passed (30s)
+swift-sdk: unit passed (8s)
+swift-sdk: passed root-build build unit
+gate: failed at server/tests-on-macos
+gate: its times are noted on 5e1d105d77ec, refs/notes/gate-times/macos: gate times compares them
