@@ -138,7 +138,7 @@ enum FindingEvidence: Codable {           // what opened it, with the rate it wa
   case untracked(Untracked)                // the daily pass: the subject's week
 }
 enum FindingLogEntry: Codable {
-  case opened(Evidence), openedUntracked(Untracked), note(String), moved(FindingState),
+  case opened(Evidence, deploy: DeployID), openedUntracked(Untracked), note(String), moved(FindingState),
     recurred(Evidence, deploy: DeployID)
 }
 ```

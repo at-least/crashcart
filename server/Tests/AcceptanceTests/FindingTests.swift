@@ -604,10 +604,11 @@ actor DeployRows {
 }
 
 /// A deploy that opened a finding still settled it after another deploy's rate reopened it: its later looks log no
-/// recurrence of the finding it opened itself.
+/// recurrence of the finding it opened itself, and the deploys tool lists the finding under it, as the brief says.
 @Test func aWatchingDeployLogsNoRecurrenceOfTheFindingItOpened() async throws {
   let credentials = Credentials()
   var brief = ""
+  var opened: [String: [Int64]] = [:]
   try await hourly([
     { server in
       let key = try await createProject(server, "shop")
@@ -635,9 +636,14 @@ actor DeployRows {
     { _ in },
     { server in
       brief = try await verb(server, token: await credentials.agent, ["brief", "--id", "1"]).stdout
+      for row in try await deploys(server, token: await credentials.agent) {
+        opened[row.version] = row.findings
+      }
     },
   ])
   let notes = try #require(brief.split(separator: "## Notes").last.map(String.init), "\(brief)")
   #expect(notes.contains("opened by deploy 2's look"), "\(notes)")
+  #expect(opened["2.0"] == [1], "\(opened)")
+  #expect(opened["3.0"]?.contains(1) == false, "\(opened)")
   #expect(!notes.contains("recurred: deploy 2's"), "\(notes)")
 }

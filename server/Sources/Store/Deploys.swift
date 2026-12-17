@@ -100,6 +100,7 @@ extension ReadTx {
       AND json_extract(entry, '$.moved._0.fixed.commit') IS NOT NULL ORDER BY id DESC LIMIT 1))
       FROM findings
       WHERE json_extract(findings.subject, '$.group.id') = groups.id
+      -- not a finding this deploy's own regression stands for (whoever opened it): the group's state before it
       AND COALESCE(json_extract(findings.evidence, '$.regression.deploy'), 0) <> \(deploy.rawValue)
       ORDER BY findings.id DESC LIMIT 1), 0) AS was_verified,
       (SELECT COALESCE(SUM(count), 0) FROM error_minutes WHERE group_id = groups.id
@@ -153,8 +154,8 @@ extension ReadTx {
     try db.rows(
       """
       SELECT deploys.id, services.name AS service, releases.version, releases.build, deploys.at, deploys.range,
-      deploys.verification, (SELECT json_group_array(id) FROM (SELECT findings.id FROM findings
-      WHERE json_extract(findings.evidence, '$.regression.deploy') = deploys.id ORDER BY findings.id))
+      deploys.verification, (SELECT json_group_array(id) FROM (SELECT finding_id AS id FROM finding_log
+      WHERE json_extract(entry, '$.opened.deploy') = deploys.id ORDER BY finding_id))
       AS findings FROM deploys JOIN releases ON releases.id = deploys.release_id
       JOIN services ON services.id = releases.service_id
       WHERE services.project_id = \(project.rawValue)
