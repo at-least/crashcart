@@ -41,7 +41,7 @@ func listed(_ numbers: [String]) -> String {
   return numbers.dropLast().joined(separator: ", ") + " and " + last
 }
 
-/// Why no deploy settled a fix, in the one wording the attention tool and the brief show: the deploys that held its
+/// Why no deploy settled a fix, in the one wording the status tool and the brief show: the deploys that held its
 /// commit, by what kept each from judging it; with none, the question whether the commit ever shipped.
 public func unsettledFixWords(_ unsettled: [UnsettledFix], project: String) -> String {
   guard !unsettled.isEmpty else {

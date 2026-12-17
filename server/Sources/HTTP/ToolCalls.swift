@@ -162,17 +162,17 @@ extension Routes {
     case .deploys:
       return try await deploys(arguments, now: now)
     case .findings:
-      return try await findings(arguments)
+      return try await findings(arguments, now: now)
     case .brief:
       do {
         return Data(try await service.brief(arguments["id"] ?? "").utf8)
       } catch {
         throw words(error)
       }
-    case .fix, .note, .dismiss, .reopen, .escalate:
+    case .fix, .note, .dismiss, .reopen:
       return try await verb(name, arguments, token: token, now: now)
-    case .attention:
-      return try await attention(now: now)
+    case .status:
+      return try await status(now: now)
     }
   }
 

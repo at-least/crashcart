@@ -130,60 +130,30 @@ func findingOne(_ folder: URL) async throws -> String {
   return agent
 }
 
-@Test func aFindingNoAgentTookForADayAsksForAPerson() async throws {
-  try await withFolder { folder in
-    let agent = try await findingOne(folder)
-    try await withServer(in: folder, clockOffsetSeconds: 26 * hourSeconds) { server in
-      try await waitForTheStartPasses(server)
-      #expect(try await attention(server, token: agent).needs.isEmpty)
-    }
-    try await withServer(in: folder, clockOffsetSeconds: 27 * hourSeconds) { server in
-      let asked = try await attention(server, token: agent)
-      #expect(asked.needs.map(\.finding.id) == ["1"])
-      #expect(asked.reasons == ["waiting"])
-    }
-  }
-}
-
-@Test func aFixNeverDeployedAsksForAPerson() async throws {
+@Test func aFixNoDeploySettledIsAStatusLineSayingWhy() async throws {
   try await withFolder { folder in
     let agent = try await findingOne(folder)
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
-      let fixed = try await verb(
-        server, token: agent,
-        ["fix", "--id", "1", "--commit", "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9"])
+      let fixed = try await verb(server, token: agent, ["fix", "--id", "1", "--commit", c9])
       #expect(fixed.end == .exited(0))
     }
     try await withServer(in: folder, clockOffsetSeconds: 6 * daySeconds + 2 * hourSeconds) {
       server in
-      let asked = try await attention(server, token: agent)
-      #expect(asked.needs.isEmpty)
+      let unsettled = try await unsettledFixes(server, token: agent)
+      #expect(unsettled.isEmpty)
     }
     try await withServer(in: folder, clockOffsetSeconds: 7 * daySeconds + 3 * hourSeconds) {
       server in
-      let asked = try await attention(server, token: agent)
-      #expect(asked.reasons == ["staleFix"])
-      #expect(asked.needs.first?.state.commit == "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9")
-    }
-  }
-}
-
-@Test func anEscalationAsksForAPersonAndLeavesTheWorkList() async throws {
-  try await withFolder { folder in
-    let agent = try await findingOne(folder)
-    try await withServer(in: folder, clockOffsetSeconds: 3 * hourSeconds) { server in
-      try await waitForTheStartPasses(server)
-      let escalated = try await verb(
-        server, token: agent, ["escalate", "--id", "1", "--reason", "whose crash is this?"])
-      #expect(escalated.end == .exited(0))
-      #expect(try await listedFindings(server, token: agent).isEmpty)
-      let asked = try await attention(server, token: agent)
-      #expect(asked.reasons == ["escalated"])
-      #expect(asked.needs.first?.reasons.first?.words == "whose crash is this?")
-      // a dismissal ends it
-      try await must(
-        server, token: agent, ["dismiss", "--id", "1", "--reason", "a tester's device"])
-      #expect(try await attention(server, token: agent).needs.isEmpty)
+      let unsettled = try await unsettledFixes(server, token: agent)
+      #expect(unsettled.map(\.finding) == ["1"])
+      #expect(unsettled.first?.project == "shop")
+      #expect(unsettled.first?.commit == c9)
+      // no deploy's release holds the commit: the question is whether it shipped
+      let words = try #require(unsettled.first?.detail)
+      #expect(words.contains("Was it merged and released?"), "\(words)")
+      // it stays work of no one's: the work list lists open findings alone
+      let listed = try await listedFindings(server, token: agent)
+      #expect(listed.isEmpty)
     }
   }
 }
@@ -317,12 +287,17 @@ private func waitForWatchdog(_ notify: FakeNotifySocket, _ count: Int) async thr
   }
 }
 
-/// The reasons a person is asked, of every finding, as the attention tool answers them.
-func askedReasons(_ server: Server, _ credentials: Credentials) async throws -> [String] {
-  try await attention(server, token: await credentials.agent).reasons
+/// The status tool's lines of the fixes no deploy settled.
+func unsettledFixes(_ server: Server, token: String) async throws -> [StatusAnswer.Line] {
+  try await status(server, token: token).lines.filter { $0.line == "unsettledFix" }
 }
 
-@Test func aFixADeployBroughtButCouldNotSettleAsksForAPerson() async throws {
+/// The findings whose fixes no deploy settled, by the status tool.
+func unsettledFindings(_ server: Server, _ credentials: Credentials) async throws -> [String] {
+  try await unsettledFixes(server, token: await credentials.agent).compactMap(\.finding)
+}
+
+@Test func aFixADeployBroughtButCouldNotSettleIsAStatusLine() async throws {
   let credentials = Credentials()
   var asked: [[String]] = []
   try await timeline(
@@ -336,15 +311,18 @@ func askedReasons(_ server: Server, _ credentials: Credentials) async throws -> 
         8 * daySeconds,
         { server in
           // 3.0 still watches, and may yet settle the fix
-          asked.append(try await askedReasons(server, credentials))
+          asked.append(try await unsettledFindings(server, credentials))
         }
       ),
-      (16 * daySeconds, { server in asked.append(try await askedReasons(server, credentials)) }),
+      (
+        16 * daySeconds,
+        { server in asked.append(try await unsettledFindings(server, credentials)) }
+      ),
     ])
-  #expect(asked == [[], ["staleFix"]], "\(asked)")
+  #expect(asked == [[], ["1"]], "\(asked)")
 }
 
-@Test func aFixRegisteredAfterItsDeploysVerdictAsksForAPerson() async throws {
+@Test func aFixRegisteredAfterItsDeploysVerdictIsAStatusLine() async throws {
   let credentials = Credentials()
   var asked: [String] = []
   try await timeline(
@@ -359,9 +337,9 @@ func askedReasons(_ server: Server, _ credentials: Credentials) async throws -> 
           try await registerRelease(server, ci: await credentials.ci, "3.0", [c9, c2])
         }
       ),
-      (9 * daySeconds, { server in asked = try await askedReasons(server, credentials) }),
+      (9 * daySeconds, { server in asked = try await unsettledFindings(server, credentials) }),
     ])
-  #expect(asked == ["staleFix"], "\(asked)")
+  #expect(asked == ["1"], "\(asked)")
 }
 
 @Test func aStaleFixSaysWhichDeploysHeldItAndWhyNoneSettledIt() async throws {
@@ -397,13 +375,13 @@ func askedReasons(_ server: Server, _ credentials: Credentials) async throws -> 
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds + 8 * daySeconds) {
       server in
       try await waitForTheStartPasses(server)
-      let asked = try await attention(server, token: await credentials.agent)
-      let needs = try #require(asked.needs.first?.reasons.first?.unsettled)
+      let lines = try await unsettledFixes(server, token: await credentials.agent)
+      let line = try #require(lines.first?.detail)
       let brief = try await brief(server, token: await credentials.agent, "1")
       let held =
         "Deploys 3 and 4 held the commit, but their windows held unsymbolicated errors, any of which may be "
         + "the error it fixed: crashcart brief --id setup-shop names the missing symbol files."
-      for (surface, text) in [("the attention tool", needs), ("the brief", brief)] {
+      for (surface, text) in [("the status tool", line), ("the brief", brief)] {
         #expect(text.contains(held), "\(surface): \(text)")
         #expect(!text.contains("Was it merged and released?"), "\(surface): \(text)")
       }

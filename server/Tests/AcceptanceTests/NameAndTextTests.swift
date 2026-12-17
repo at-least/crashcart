@@ -17,7 +17,7 @@ import Testing
       #expect(refusal.source?.parameter == "text")
       #expect(refusal.detail.contains("\(limit)"), "\(refusal.detail)")
       for (name, parameter) in [
-        ("dismiss", "reason"), ("escalate", "reason"), ("reopen", "reason"),
+        ("dismiss", "reason"), ("reopen", "reason"),
       ] {
         let past = try await verb(
           server, token: agent,
@@ -32,7 +32,8 @@ import Testing
       // a reason at the limit is answered whole
       let reason = String(repeating: "d", count: limit)
       try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", reason])
-      #expect(try await attention(server, token: agent).dismissed.map(\.reason) == [reason])
+      let dismissed = try await work(server, token: agent, all: true).first { $0.id == "1" }
+      #expect(dismissed?.state?.reason == reason)
       try await must(server, token: agent, ["reopen", "--id", "1", "--reason", "to go on"])
       let byMCP = try await mcpCall(
         server, token: agent,

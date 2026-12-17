@@ -66,4 +66,4 @@ libcrasher.so
 
 ## Next
 
-Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run `crashcart fix --id 7 --commit <its whole SHA>`. If no fix is needed, `crashcart dismiss --id 7 --reason <why>`; if a person must decide, `crashcart escalate --id 7 --reason <what>`.
+Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run `crashcart fix --id 7 --commit <its whole SHA>`. If no fix is needed, `crashcart dismiss --id 7 --reason <why>`.

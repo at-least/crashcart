@@ -55,9 +55,9 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       let agent = [
         (name: "Authorization", value: "Bearer \(try await createToken(server, "daily-agent"))")
       ]
-      #expect(try await server.send(.get, "/api/v1/attention", headers: agent).status == 200)
+      #expect(try await server.send(.get, "/api/v1/status", headers: agent).status == 200)
       try Data().write(to: lever.file)
-      let failed = try await server.send(.get, "/api/v1/attention", headers: agent)
+      let failed = try await server.send(.get, "/api/v1/status", headers: agent)
       #expect(failed.status == 500)
       #expect(try errors(failed.body).map(\.code) == ["UNEXPECTED_ERROR"])
       #expect(!String(decoding: failed.body, as: UTF8.self).contains("failingByLever"))
@@ -73,7 +73,7 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       }
       #expect(failures.isEmpty, "\(failures)")
       try FileManager.default.removeItem(at: lever.file)
-      #expect(try await server.send(.get, "/api/v1/attention", headers: agent).status == 200)
+      #expect(try await server.send(.get, "/api/v1/status", headers: agent).status == 200)
     }
   }
 }

@@ -170,7 +170,7 @@ private func briefFacts(_ id: FindingID, _ tx: ReadTx) throws -> BriefFacts? {
   return BriefFacts(
     brief: Brief(
       id: id, project: project, subject: finding.subject, state: finding.state,
-      escalation: finding.escalation, openedAt: finding.openedAt, opening: opening, group: group,
+      openedAt: finding.openedAt, opening: opening, group: group,
       related: related, earlier: earlier, crashesByGroup: crashesByGroup, ranOn: ranOn,
       samples: [], gaps: gaps,
       log: log.map { LoggedEntry(at: $0.at, author: $0.author, entry: $0.entry) },

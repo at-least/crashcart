@@ -58,15 +58,15 @@ import Testing
   try await withFolder { folder in
     try await withServer(in: folder) { server in
       let token = try await createToken(server, "daily-agent")
-      let location = server.url.absoluteString + "/api/v1/attention"
+      let location = server.url.absoluteString + "/api/v1/status"
       try await withRedirectingAddress(in: folder.appending(path: "redirect"), location: location) {
         redirecting, asked in
         let run = try await redirecting.run(
-          ["attention"], environment: ["CRASHCART_TOKEN=\(token)"])
+          ["status"], environment: ["CRASHCART_TOKEN=\(token)"])
         #expect(run.end == .exited(1), "\(run.stderr)")
         #expect(
           run.stderr.contains("a redirect to \(location), which is not followed"), "\(run.stderr)")
-        #expect(asked() == ["/api/v1/attention"])
+        #expect(asked() == ["/api/v1/status"])
         let calls = try server.journal().filter { $0.contains(#""msg":"tool""#) }
         #expect(calls.isEmpty, "\(calls)")
       }

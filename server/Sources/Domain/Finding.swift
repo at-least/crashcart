@@ -52,17 +52,6 @@ public struct Untracked: Equatable, Sendable, Codable {
   }
 }
 
-/// A person was asked about a finding: why, and when.
-public struct Escalation: Equatable, Sendable, Codable {
-  public var reason: String
-  public var at: Timestamp
-
-  public init(reason: String, at: Timestamp) {
-    self.reason = reason
-    self.at = at
-  }
-}
-
 /// One entry of a finding's log: who moved it with which words is one read.
 public enum FindingLogEntry: Equatable, Sendable, Codable {
   /// A deploy's look opened it, with what the look compared.
@@ -71,12 +60,11 @@ public enum FindingLogEntry: Equatable, Sendable, Codable {
   case openedUntracked(Untracked)
   case note(String)
   case moved(FindingState)
-  case escalated(String)
   /// Its subject came back in the window of `deploy`, which logs it once.
   case recurred(Evidence, deploy: DeployID)
 }
 
-/// A deploy whose release registered a fix's commit, as the fix's person reason reads it.
+/// A deploy whose release registered a fix's commit, as a stale fix's status line reads it.
 public struct FixDeploy: Equatable, Sendable {
   public var deploy: DeployID
   /// When its release was last registered.
@@ -110,11 +98,6 @@ public struct UnsettledFix: Equatable, Sendable, Codable {
   }
 }
 
-/// Why the attention tool names a finding for a person.
-public enum PersonReason: String, Sendable, Codable, CaseIterable {
-  case escalated, waiting, staleFix
-}
-
 public enum Verdict: Equatable, Sendable, Codable {
   case pass
   case regressed
@@ -141,5 +124,4 @@ public enum Refusal: Error, Equatable, Sendable {
   case reopenOfAFindingNotDismissed
   case fixOfAVerifiedFinding
   case dismissalOfADismissedFinding
-  case escalationOfAClosedFinding
 }

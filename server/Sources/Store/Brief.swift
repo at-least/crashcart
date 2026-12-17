@@ -52,7 +52,7 @@ extension ReadTx {
     try db.row(
       """
       SELECT findings.id, findings.project_id, findings.subject, findings.state, findings.evidence,
-      findings.opened_at, findings.escalation, projects.slug FROM findings
+      findings.opened_at, projects.slug FROM findings
       JOIN projects ON projects.id = findings.project_id WHERE findings.id = \(id.rawValue)
       """
     ).map { (try StoredFinding(row: $0), try $0["slug"]) }

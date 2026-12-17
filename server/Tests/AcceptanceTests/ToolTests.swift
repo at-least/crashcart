@@ -117,9 +117,9 @@ import Testing
     #expect(counts.end == .exited(0))
     #expect(
       counts.stdout
-        == "attention  0\nbrief  0\ndeploys  0\ndismiss  0\nescalate  0\nevent  0\nevents  0\nfindings  0\nfix  0\ngroups  0\n"
+        == "brief  0\ndeploys  0\ndismiss  0\nevent  0\nevents  0\nfindings  0\nfix  0\ngroups  0\n"
         + "logs  2  (cli-agent 1, mcp-agent 1)\nnote  0\n"
-        + "projects  1  (cli-agent 1)\nreopen  0\ntimeline  0\n")
+        + "projects  1  (cli-agent 1)\nreopen  0\nstatus  0\ntimeline  0\n")
     let outcomes = try server.journal().filter { $0.contains(#""msg":"tool""#) }
     #expect(outcomes.count == 3)
     let required = outcomes.filter { $0.contains(#""outcome":"PARAMETER_ERROR.REQUIRED""#) }
@@ -157,5 +157,34 @@ import Testing
     #expect(next.about.cut == nil)
     let messages = (page.rows + next.rows).map(\.untrustedMessage)
     #expect(messages == (0..<600).map(String.init))
+  }
+}
+
+/// An agent in a session the developer opens is crashcart's one reader: no tool hands work to a person, asks for one
+/// or speaks of one.
+@Test func noToolAsksForAPerson() async throws {
+  try await withServer { server in
+    let agent = try await createToken(server, "an-agent")
+    let listing = try await server.send(
+      .post, "/mcp", headers: [(name: "Authorization", value: "Bearer \(agent)")],
+      body: Data(#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.utf8))
+    #expect(listing.status == 200)
+    let tools = String(decoding: listing.body, as: UTF8.self).lowercased()
+    #expect(tools.contains(#""name":"status""#), "\(tools)")
+    for word in ["person", "people", "escalat", "attention", "daily agent", "human"] {
+      #expect(!tools.contains(word), "\(word): \(tools)")
+    }
+    let help = try await server.run(["help"])
+    #expect(help.end == .exited(0), "\(help.stderr)")
+    let listed = (help.stdout + help.stderr).lowercased()
+    #expect(listed.contains("status"), "\(listed)")
+    for word in ["person", "escalat", "attention"] {
+      #expect(!listed.contains(word), "\(word): \(listed)")
+    }
+    for removed in ["/api/v1/attention", "/api/v1/findings/escalate"] {
+      let asked = try await server.send(
+        .get, removed, headers: [(name: "Authorization", value: "Bearer \(agent)")])
+      #expect(asked.status == 404, "\(removed)")
+    }
   }
 }

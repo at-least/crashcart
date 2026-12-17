@@ -8,6 +8,13 @@ struct WorkAnswer: Decodable {
   struct Row: Decodable {
     struct State: Decodable {
       var name: String
+      /// A dismissal's words.
+      var reason: String?
+
+      enum CodingKeys: String, CodingKey {
+        case name
+        case reason = "untrusted_reason"
+      }
     }
     struct Gap: Decodable {
       var gap: String
@@ -28,6 +35,8 @@ struct WorkAnswer: Decodable {
     var state: State?
     var gaps: [Gap]?
   }
+  /// How many status lines stand: never the lines themselves.
+  var status: String
   var rows: [Row]
 }
 
@@ -253,12 +262,14 @@ actor WorkRows {
           .end
           == .exited(0))
       #expect(
-        try await verb(server, token: agent, ["escalate", "--id", "1", "--reason", "whose?"]).end
-          == .exited(0))
+        try await verb(
+          server, token: agent,
+          ["fix", "--id", "1", "--commit", "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9"]
+        ).end == .exited(0))
       #expect(try await work(server, token: agent).map(\.id) == ["setup-shop"])
       let all = try await work(server, token: agent, all: true)
       #expect(all.map(\.id) == ["1", "2", "setup-shop"])
-      #expect(all.map(\.state?.name) == ["open", "dismissed", nil])
+      #expect(all.map(\.state?.name) == ["fixed", "dismissed", nil])
     },
   ])
 }
@@ -494,7 +505,7 @@ actor DeployRows {
     for arguments in [
       ["fix", "--commit", "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9"], ["note", "--text", "x"],
       ["dismiss", "--reason", "x"],
-      ["reopen", "--reason", "x"], ["escalate", "--reason", "x"],
+      ["reopen", "--reason", "x"],
     ] {
       let refused = try await verb(server, token: agent, arguments + ["--id", "setup-shop"])
       #expect(refused.end == .exited(2), "\(arguments)")

@@ -365,19 +365,19 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
   #expect(second.findings.count == 1)
 }
 
-@Test func anErrorNoSymbolFileNamesIsANoticeForAWeek() async throws {
+@Test func anErrorNoSymbolFileNamesIsAStatusLineForAWeek() async throws {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
       let agent = try await createToken(server, "daily-agent")
       try await launches(server, key: key, version: "1.0", count: 4)
-      let before = try await attention(server, token: agent).notices.map(\.notice)
+      let before = try await status(server, token: agent).lines.map(\.line)
       #expect(!before.contains("unsymbolicated"), "\(before)")
       // a library whose file was never uploaded crashes once
       try await launches(
         server, key: key, version: "1.0", count: 1, exits: [try nativeCrash(pid: 1)])
-      let after = try await attention(server, token: agent).notices.filter {
-        $0.notice == "unsymbolicated"
+      let after = try await status(server, token: agent).lines.filter {
+        $0.line == "unsymbolicated"
       }
       #expect(after.map(\.project) == ["shop"])
       #expect(after.first?.unsymbolicated?.errors == 1)
@@ -390,7 +390,7 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
     try await withServer(in: folder, clockOffsetSeconds: 8 * daySeconds) { server in
       try await waitForTheStartPasses(server)
       let agent = try await createToken(server, "later-agent")
-      let later = try await attention(server, token: agent).notices.map(\.notice)
+      let later = try await status(server, token: agent).lines.map(\.line)
       #expect(!later.contains("unsymbolicated"), "\(later)")
     }
   }

@@ -186,7 +186,6 @@ let schema: [SQL] = [
     "project_id" INTEGER NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
     "subject" JSONTEXT NOT NULL,
     "state" JSONTEXT NOT NULL,
-    "escalation" JSONTEXT,
     "opened_at" INTEGER NOT NULL,
     "evidence" JSONTEXT NOT NULL
   )

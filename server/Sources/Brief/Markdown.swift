@@ -75,10 +75,6 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
   var out = "# Finding \(brief.id.rawValue) of \(brief.project): \(subjectWords(brief.subject))\n\n"
   out += "\(untrustedNotice)\n\n"
   out += stateText(brief.state, openedAt: brief.openedAt)
-  if let escalation = brief.escalation {
-    out +=
-      "Escalated at \(iso(escalation.at)), a person asked:\n\n\(fenced(cut(escalation.reason)))\n"
-  }
 
   out += "\n## Verdict\n\n"
   switch brief.opening {
@@ -397,8 +393,6 @@ func noteText(_ line: LoggedEntry) -> String {
     return head + "a note:\n\n" + fenced(cut(text))
   case .moved(let state):
     return head + "moved to \(stateWord(state)).\n"
-  case .escalated(let reason):
-    return head + "escalated:\n\n" + fenced(cut(reason))
   case .recurred(let evidence, let deploy):
     return head
       + "recurred: deploy \(deploy.rawValue)'s look at \(iso(evidence.lookedAt)) saw its subject again.\n"
@@ -408,13 +402,11 @@ func noteText(_ line: LoggedEntry) -> String {
 func nextText(_ brief: Brief) -> String {
   let id = brief.id.rawValue
   switch brief.state {
-  case .open where brief.escalation != nil:
-    return "A person was asked: wait for their word, or move it with fix or dismiss once you can.\n"
   case .open:
     return
       "Find the cause in the samples and the suspect commits, fix it, and once the fix is merged run "
       + "`crashcart fix --id \(id) --commit <its whole SHA>`. If no fix is needed, `crashcart dismiss --id \(id) "
-      + "--reason <why>`; if a person must decide, `crashcart escalate --id \(id) --reason <what>`.\n"
+      + "--reason <why>`.\n"
   case .fixed(let commit, _, _):
     return
       "Wait: the first deploy whose release registered \(commit.rawValue) verifies it after \(minSessions) "

@@ -204,30 +204,6 @@ actor Folder {
   }
 }
 
-@Test func aRecurrenceEndsAnEscalation() async throws {
-  let credentials = Credentials()
-  let listed = WorkRows()
-  try await timeline(
-    findingOneOfTwo(credentials) { server in
-      let agent = await credentials.agent
-      try await must(server, token: agent, ["fix", "--id", "1", "--commit", c9])
-      try await must(server, token: agent, ["escalate", "--id", "1", "--reason", "is c9 enough?"])
-      try await registerRelease(server, ci: await credentials.ci, "3.0", [c9, c2])
-      try await launches(
-        server, key: await credentials.key, version: "3.0", count: 100, exits: [crashG(1)])
-    } + [
-      (
-        3 * hourSeconds,
-        { server in
-          await listed.set(try await listedFindings(server, token: await credentials.agent))
-        }
-      )
-    ])
-  // the recurrence reopened it: a move, which ends its escalation, so it is work again
-  #expect(await listed.rows.map(\.id) == ["1"])
-  #expect(await listed.rows.map(\.state?.name) == ["open"])
-}
-
 @Test func aRateThatRisesAgainAfterItsFixIsAFindingOfItsOwn() async throws {
   let credentials = Credentials()
   let listed = WorkRows()

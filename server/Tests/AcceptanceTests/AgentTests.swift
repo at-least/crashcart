@@ -110,9 +110,6 @@ func newErrors(
     try await withServer(in: folder, clockOffsetSeconds: 2 * hourSeconds) { server in
       try await waitForTheStartPasses(server)
       try await must(server, token: agent, ["note", "--id", "1", "--text", acting])
-      try await must(server, token: agent, ["escalate", "--id", "1", "--reason", acting])
-      let escalated = try await verb(server, token: agent, ["attention"])
-      shown.append(("attention, escalated", escalated.stdout))
       struct Groups: Decodable {
         struct Row: Decodable {
           var id: Int64
@@ -125,15 +122,15 @@ func newErrors(
       for tool in [
         ["findings", "--all"], ["groups", "--project", "shop"],
         ["events", "--project", "shop", "--group", "\(group)"], ["event", "--id", "1"],
-        ["deploys", "--project", "shop"], ["brief", "--id", "1"],
+        ["deploys", "--project", "shop"], ["brief", "--id", "1"], ["status"],
       ] {
         let run = try await verb(server, token: agent, tool)
         #expect(run.end == .exited(0), "\(tool): \(run.stderr) \(run.stdout)")
         shown.append((tool.joined(separator: " "), run.stdout))
       }
       try await must(server, token: agent, ["dismiss", "--id", "1", "--reason", acting])
-      let dismissed = try await verb(server, token: agent, ["attention"])
-      shown.append(("attention, dismissed", dismissed.stdout))
+      let dismissed = try await verb(server, token: agent, ["findings", "--all"])
+      shown.append(("findings --all, dismissed", dismissed.stdout))
     }
   }
   for (surface, answer) in shown {
@@ -142,9 +139,7 @@ func newErrors(
     let text = json.map { strings(in: $0).joined(separator: "\n") } ?? answer
     let found = text.unicodeScalars.filter { scalars.contains($0) }.map(\.value)
     #expect(found == [], "\(surface)")
-    if ["attention, escalated", "attention, dismissed", "groups --project shop"]
-      .contains(surface)
-    {
+    if ["findings --all, dismissed", "groups --project shop"].contains(surface) {
       // the text beside them stands, and what a client wrote as six plain characters is no escape
       #expect(text.contains("gnp.exe"), "\(surface): \(text)")
       #expect(text.contains("\\u001b"), "\(surface): \(text)")

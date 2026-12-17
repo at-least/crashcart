@@ -137,14 +137,6 @@ public func judgeFix(
   return after.sessions >= minSessions && unsymbolicated == 0 ? .verified : .waiting
 }
 
-/// A person is asked about an open or fixed finding: a verified or dismissed one asks nothing of anyone.
-public func checkEscalation(of state: FindingState) throws(Refusal) {
-  switch state {
-  case .open, .fixed: return
-  case .verified, .dismissed: throw .escalationOfAClosedFinding
-  }
-}
-
 /// Of the symbol files earlier errors lacked, those that may have kept this group's errors from being read: a file
 /// of a frame of the group (`named`: one that names it now, or one its declared symbol-less binary never gets), by
 /// its id; and any R8 mapping when a mapping names one, since each build has

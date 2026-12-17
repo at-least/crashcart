@@ -6,12 +6,13 @@ import Setup
 import Tools
 
 extension Routes {
-  func findings(_ arguments: Arguments) async throws -> Data {
+  func findings(_ arguments: Arguments, now: Timestamp) async throws -> Data {
     let list: WorkList
     do {
       list = try await service.workList(
         all: arguments["all"] == "true",
-        after: arguments["cursor"].flatMap { Int64($0) }.map(FindingID.init), limit: maxWorkRows)
+        after: arguments["cursor"].flatMap { Int64($0) }.map(FindingID.init), limit: maxWorkRows,
+        now: now)
     } catch {
       throw words(error)
     }
@@ -26,7 +27,7 @@ extension Routes {
     about.cut = list.cutAfter.map {
       "rows stop at \(maxWorkRows) findings: ask again with cursor \($0.rawValue); the setup items come on the last page"
     }
-    return encoded(WorkJSON(about: about, rows: rows))
+    return encoded(WorkJSON(status: statusCount(list.statusLines), about: about, rows: rows))
   }
 
   func verb(_ name: ToolName, _ arguments: Arguments, token: TokenName, now: Timestamp) async throws
@@ -65,12 +66,8 @@ extension Routes {
       return try await moved { () throws(VerbRefusal) in
         try await service.reopen(id, reason: arguments["reason"] ?? "", by: token, now: now)
       }
-    case .escalate:
-      return try await moved { () throws(VerbRefusal) in
-        try await service.escalate(id, reason: arguments["reason"] ?? "", by: token, now: now)
-      }
     case .projects, .logs, .event, .groups, .timeline, .events, .deploys, .findings, .brief,
-      .attention:
+      .status:
       preconditionFailure("run sends only the verbs here")
     }
   }
@@ -107,13 +104,13 @@ extension Routes {
       "the finding is verified: its fix shipped and held; a recurrence opens a new finding"
     case .dismissalOfADismissedFinding:
       "the finding is dismissed already: reopen it first to dismiss it with other words"
-    case .escalationOfAClosedFinding:
-      "the finding is verified or dismissed, so it asks nothing of a person: reopen a dismissed one first"
     }
   }
 }
 
 struct WorkJSON: Encodable {
+  /// How many status lines stand, which the status tool answers: never repeated here.
+  var status: String
   var about: About
   var rows: [WorkRow]
 }
@@ -126,12 +123,10 @@ struct WorkRow: Encodable {
   var rule: String?
   var group: Int64?
   var state: StateJSON?
-  var isEscalated: Bool?
   var gaps: [GapJSON]?
 
   enum CodingKeys: String, CodingKey {
     case id, project, kind, rule, group, state, gaps
-    case isEscalated = "is_escalated"
   }
 
   init(id: String, project: String, kind: String, gaps: [GapJSON]) {
@@ -147,7 +142,6 @@ struct WorkRow: Encodable {
     kind = "finding"
     (rule, group) = ruleAndGroup(of: finding.subject)
     state = StateJSON(finding.state)
-    isEscalated = finding.isEscalated
   }
 }
 

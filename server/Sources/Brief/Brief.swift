@@ -8,7 +8,6 @@ public struct Brief: Equatable, Sendable {
   public var project: String
   public var subject: FindingSubject
   public var state: FindingState
-  public var escalation: Escalation?
   public var openedAt: Timestamp
   public var opening: Opening
   public var group: GroupFacts?
@@ -31,7 +30,7 @@ public struct Brief: Equatable, Sendable {
 
   public init(
     id: FindingID, project: String, subject: FindingSubject, state: FindingState,
-    escalation: Escalation?, openedAt: Timestamp, opening: Opening, group: GroupFacts?,
+    openedAt: Timestamp, opening: Opening, group: GroupFacts?,
     related: [GroupLine], earlier: [EarlierFinding], crashesByGroup: [GroupLine], ranOn: [Share],
     samples: [Sample], gaps: [Gap], log: [LoggedEntry], unsettledFix: [UnsettledFix]
   ) {
@@ -39,7 +38,6 @@ public struct Brief: Equatable, Sendable {
     self.project = project
     self.subject = subject
     self.state = state
-    self.escalation = escalation
     self.openedAt = openedAt
     self.opening = opening
     self.group = group

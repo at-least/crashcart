@@ -77,7 +77,7 @@ func groupBrief(
   let group = GroupID(rawValue: 3)
   return Brief(
     id: FindingID(rawValue: 7), project: "shop", subject: .group(id: group, rule: rule),
-    state: state, escalation: nil, openedAt: time(60), opening: opening,
+    state: state, openedAt: time(60), opening: opening,
     group: GroupFacts(
       id: group, title: "java.lang.IllegalStateException: cart is gone", firstRelease: before,
       byRelease: [(before, 2), (release, 12)], unreadBefore: unreadBefore),
@@ -258,7 +258,6 @@ let briefs: [(name: String, markdown: String)] = {
   let huge = Brief(
     id: FindingID(rawValue: 7), project: "shop", subject: .group(id: group, rule: .newError),
     state: .dismissed(reason: long, by: agent, at: at),
-    escalation: Escalation(reason: long, at: at),
     openedAt: at, opening: .look(wide, lacking, regression),
     group: GroupFacts(
       id: group, title: long, firstRelease: name,
@@ -295,7 +294,7 @@ let briefs: [(name: String, markdown: String)] = {
       Gap.noSymbolFile(version: long, build: long, DebugID(kind: .machO, id: long), binary: nil)
     },
     log: (0..<1_000).map {
-      LoggedEntry(at: time(Int64($0)), author: long, entry: .escalated(long))
+      LoggedEntry(at: time(Int64($0)), author: long, entry: .note(long))
     },
     unsettledFix: [])
   let markdown = render(huge)

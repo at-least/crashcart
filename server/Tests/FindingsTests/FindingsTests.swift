@@ -98,61 +98,10 @@ func judgeFix(_ found: FindingEvidence, after: Exposure, groupEvents: Int) -> Fi
     judgeFix(crashes, after: Exposure(sessions: 100, crashed: 20), groupEvents: 0) == .recurred)
 }
 
-@Test func onlyAnOpenOrFixedFindingIsEscalated() throws {
-  try checkEscalation(of: .open)
-  try checkEscalation(of: .fixed(commit: commit, declaredAt: now, by: agent))
-  #expect(throws: Refusal.escalationOfAClosedFinding) {
-    try checkEscalation(of: .verified(byDeploy: DeployID(rawValue: 4), at: now))
-  }
-  #expect(throws: Refusal.escalationOfAClosedFinding) {
-    try checkEscalation(of: .dismissed(reason: "x", by: agent, at: now))
-  }
-}
-
 let hourMicros: Int64 = 3_600_000_000
-
-func facts(
-  _ state: FindingState, openSince: Timestamp = now, escalation: Escalation? = nil,
-  fixDeploys: [FixDeploy] = []
-) -> PersonFacts {
-  PersonFacts(
-    state: state, openSince: openSince, escalation: escalation, fixDeploys: fixDeploys)
-}
 
 func hours(_ count: Int64) -> Timestamp {
   Timestamp(rawValue: now.rawValue + count * hourMicros)
-}
-
-/// The reasons a person is asked about a finding of `facts` at `now`.
-func reasons(_ facts: PersonFacts, now: Timestamp) -> [PersonReason] {
-  standingReasons(facts, now: now).map(\.reason)
-}
-
-@Test func aFindingNoAgentTookForADayWaitsForAPerson() {
-  #expect(reasons(facts(.open), now: hours(24)) == [])
-  #expect(reasons(facts(.open), now: hours(25)) == [.waiting])
-  // reopened later, it waits a day again, from then
-  #expect(reasons(facts(.open, openSince: hours(40)), now: hours(64)) == [])
-  #expect(reasons(facts(.open, openSince: hours(40)), now: hours(65)) == [.waiting])
-}
-
-@Test func anEscalationAsksForAPersonWhileItStands() {
-  let asked = Escalation(reason: "whose?", at: hours(1))
-  #expect(reasons(facts(.open, escalation: asked), now: hours(1)) == [.escalated])
-  #expect(reasons(facts(.open, escalation: asked), now: hours(30)) == [.escalated])
-  #expect(
-    standingReasons(facts(.open, escalation: asked), now: hours(30)).map(\.since) == [hours(1)])
-  let dismissed = FindingState.dismissed(reason: "x", by: agent, at: now)
-  #expect(reasons(facts(dismissed, escalation: asked), now: hours(30)) == [])
-}
-
-@Test func aFixNoDeploySettledInAWeekIsStale() {
-  let fixed = FindingState.fixed(commit: commit, declaredAt: now, by: agent)
-  #expect(reasons(facts(fixed), now: hours(24 * 7 - 1)) == [])
-  #expect(reasons(facts(fixed), now: hours(24 * 7)) == [.staleFix])
-  let watching = FixDeploy(
-    deploy: DeployID(rawValue: 3), registeredAt: now, verification: .watching(nextLookAt: now))
-  #expect(reasons(facts(fixed, fixDeploys: [watching]), now: hours(24 * 8)) == [])
 }
 
 /// A deploy registered at `registered` hours whose verdict at `looked` hours saw `sessions` and `unsymbolicated`.

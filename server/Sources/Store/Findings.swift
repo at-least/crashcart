@@ -10,10 +10,6 @@ public struct StoredFinding: Equatable, Sendable {
   public var state: FindingState
   public var evidence: FindingEvidence
   public var openedAt: Timestamp
-  /// Set while a person is asked; a fix or a closing ends it.
-  public var escalation: Escalation?
-
-  public var isEscalated: Bool { escalation != nil }
 }
 
 extension StoredFinding {
@@ -22,12 +18,11 @@ extension StoredFinding {
       id: try row.raw("id"), projectID: try row.raw("project_id"),
       subject: try row.json("subject"),
       state: try row.json("state"),
-      evidence: try row.json("evidence"), openedAt: try row.raw("opened_at"),
-      escalation: try row.jsonIfAny("escalation"))
+      evidence: try row.json("evidence"), openedAt: try row.raw("opened_at"))
   }
 }
 
-let findingColumns: SQL = "id, project_id, subject, state, evidence, opened_at, escalation"
+let findingColumns: SQL = "id, project_id, subject, state, evidence, opened_at"
 
 extension ReadTx {
   public func finding(_ id: FindingID) throws -> StoredFinding? {
@@ -110,16 +105,16 @@ extension ReadTx {
     }
   }
 
-  /// Every finding, or those an agent can start (open and not escalated), after `after`, by id, at most `limit`.
+  /// Every finding, or those an agent can start (open), after `after`, by id, at most `limit`.
   public func findings(all: Bool, after: FindingID?, limit: Int) throws
     -> [(StoredFinding, project: String)]
   {
     let started: SQL =
-      all ? "" : "AND json_extract(state, '$.open') IS NOT NULL AND escalation IS NULL"
+      all ? "" : "AND json_extract(state, '$.open') IS NOT NULL"
     return try db.rows(
       """
       SELECT findings.id, findings.project_id, findings.subject, findings.state,
-      findings.evidence, findings.opened_at, findings.escalation, projects.slug FROM findings
+      findings.evidence, findings.opened_at, projects.slug FROM findings
       JOIN projects ON projects.id = findings.project_id
       WHERE findings.id > \(after?.rawValue ?? 0) \(sql: started)
       ORDER BY findings.id LIMIT \(limit)
@@ -129,7 +124,7 @@ extension ReadTx {
 }
 
 extension WriteTx {
-  /// Moves a finding to `state`, logging the move by `author`; any move ends its escalation.
+  /// Moves a finding to `state`, logging the move by `author`.
   public func move(
     _ finding: FindingID, to state: FindingState, by author: String, at now: Timestamp
   )
@@ -137,7 +132,7 @@ extension WriteTx {
   {
     try db.execute(
       """
-      UPDATE findings SET state = \(try storedJSON(state)), escalation = NULL WHERE id = \(finding.rawValue)
+      UPDATE findings SET state = \(try storedJSON(state)) WHERE id = \(finding.rawValue)
       """)
     try log(.moved(state), on: finding, by: author, at: now)
   }
@@ -162,18 +157,6 @@ extension WriteTx {
       INSERT INTO finding_log (finding_id, at, author, entry)
       VALUES (\(finding.rawValue), \(now.rawValue), \(author), \(try storedJSON(entry)))
       """)
-  }
-
-  /// Escalates a finding: it leaves the work list until a fix or a closing.
-  public func escalate(_ finding: FindingID, reason: String, by author: String, at now: Timestamp)
-    throws
-  {
-    try db.execute(
-      """
-      UPDATE findings SET escalation = \(try storedJSON(Escalation(reason: reason, at: now)))
-      WHERE id = \(finding.rawValue)
-      """)
-    try log(.escalated(reason), on: finding, by: author, at: now)
   }
 }
 

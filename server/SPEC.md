@@ -1261,7 +1261,7 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
 
 ## 10. Build order
 
-Stages 1 to 21 are built; 22 to 28 are not. Each stage is gated (`gate test`) and committed alone. A
+Stages 1 to 22 are built; 23 to 28 are not. Each stage is gated (`gate test`) and committed alone. A
 stage names the tests that hold it; an acceptance test is seen failing on a planted mutation before its commit. The
 server's dependencies are these and no other (held by the gate's manifest check, whose list a stage adds a package's
 URL to), each added by the stage that first needs it: zstd's own SwiftPM package
@@ -1394,8 +1394,8 @@ What the server or an SDK needs is taken in this order:
     `aCrashWithNoFrameOfTheAppsOwnIsGroupedAndItsDeployCanPass`,
     `aSymbolFileUnderTheIdOfABinaryTheAppDoesNotShipRenamesNoFrame`,
     `aDiagnosticALaterBuildSendsIsGroupedByItsOwnBuildsBinaries` and
-    `unsymbolicatedCrashesKeepTheirFirstThreeBodiesInARelease`; with the server's notices (19),
-    `anErrorNoSymbolFileNamesIsANoticeForAWeek`; with the verdicts and the admin commands
+    `unsymbolicatedCrashesKeepTheirFirstThreeBodiesInARelease`; with the server's status lines (19),
+    `anErrorNoSymbolFileNamesIsAStatusLineForAWeek`; with the verdicts and the admin commands
     (13-15), `aDeclaredSymbollessBinarysCrashIsAGroupAndItsDeployVerifiesAFix`,
     `aCrashInADeclaredSymbollessBinaryIsAnUntrackedFinding`,
     `aMissingSymbolFilesGapSaysBothWaysOutAndADeclaredBinaryIsNoGap`,
@@ -1445,12 +1445,12 @@ What the server or an SDK needs is taken in this order:
 18. **The Swift SDK** (macOS). The SDK compiles `CrashcartWire` and calls its generated client, `launchStart` and
     plain JSON; the iOS e2e app (e2e/ios) and its release step are made. Depends on 7, 16. Tests: `swift test` in
     sdk/swift, the real sender to a harness server, the iOS e2e of section 8.
-19. **The server's notices and no page.** What no finding holds, decided by `standingNotices` from values, and no
-    page. Depends on 15. Tests: `aProjectThatNeverSentAndOneWithNoDeployAreNotices`, `noPageIsServed`,
-    `aHeadIsAnsweredAsItsGetWithoutTheBody`, `reportsNobodyReadAreNotices`,
+19. **The server's status lines and no page.** What no finding holds, decided by `standingStatus` from values, and no
+    page. Depends on 15. Tests: `aProjectThatNeverSentAndOneWithNoDeployAreStatusLines`, `noPageIsServed`,
+    `aHeadIsAnsweredAsItsGetWithoutTheBody`, `reportsNobodyReadAreStatusLines`,
     `reportsWaitingLessThanTenMinutesAreNoBacklog`, `aSignalIsStaleFromADayOld`,
-    `oneUnsymbolicatedErrorOfTheWeekIsANotice`,
-    `theNoticesStandInOneOrderTheServersFirstThenEachProjects`.
+    `oneUnsymbolicatedErrorOfTheWeekIsAStatusLine`,
+    `theStatusLinesStandInOneOrderTheServersFirstThenEachProjects`.
 20. **The repository's tests in Swift.** What the root Go tests held is Gate's repository checks
     (section 8): no text marks whose decision a sentence is, a symbol file has one name, texts
     point at what exists (paths, the root's documents, and the tests this section names), every ported Swift file is

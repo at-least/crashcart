@@ -21,7 +21,7 @@ func declareVendorBinary(_ server: Server) async throws {
   var states: [String?] = []
   var unsymbolicated: [Int?] = []
   var titles: [String] = []
-  var needs: [AttentionAnswer.Need] = []
+  var unsettled: [StatusAnswer.Line] = []
   try await timeline(
     findingOneOfTwo(credentials) { server in
       try await must(server, token: await credentials.agent, ["fix", "--id", "1", "--commit", c9])
@@ -64,14 +64,16 @@ func declareVendorBinary(_ server: Server) async throws {
           // 3.0's unread error lacked the same file: 4.0's commits are no suspects
           #expect(found.contains("It may be older than its first release"), "\(found)")
           #expect(found.contains("No commit of this deploy is a suspect yet"), "\(found)")
-          needs = try await attention(server, token: agent).needs
+          unsettled = try await status(server, token: agent).lines.filter {
+            $0.line == "unsettledFix"
+          }
         }
       ),
     ])
   #expect(states == ["fixed", "inconclusive", "verified", "open"])
   #expect(unsymbolicated == [1, nil])
   #expect(titles.contains("SIGSEGV: SEGV_MAPERR"), "\(titles)")
-  #expect(needs.isEmpty, "\(needs)")
+  #expect(unsettled.isEmpty, "\(unsettled)")
 }
 
 @Test func aCrashInADeclaredSymbollessBinaryIsAnUntrackedFinding() async throws {
@@ -88,8 +90,8 @@ func declareVendorBinary(_ server: Server) async throws {
       try await waitForTheStartPasses(server)
       let rows = try await listedFindings(server, token: agent)
       #expect(rows.map(\.rule) == ["untracked"])
-      let notices = try await attention(server, token: agent).notices.map(\.notice)
-      #expect(!notices.contains("unsymbolicated"), "\(notices)")
+      let standing = try await status(server, token: agent).lines.map(\.line)
+      #expect(!standing.contains("unsymbolicated"), "\(standing)")
     }
   }
 }

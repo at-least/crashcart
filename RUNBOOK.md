@@ -17,8 +17,8 @@ Caddy :443 ─► crashcart 127.0.0.1:9003 ─┬─► SQLite /var/lib/crashcar
    (crashcart.service)                  └─► files /var/lib/crashcart/blobs/
 ```
 
-- crashcart serves no page and tells no one by itself: the daily agent run reads `crashcart attention` and tells a
-  person what waits on them.
+- crashcart serves no page and tells no one by itself: an agent in a Claude Code session the developer opens pulls
+  from it, `crashcart status` first.
 
 ## Install
 
@@ -323,7 +323,7 @@ An admin command leaves no line of crashcart's: `journalctl -g 'Started \[system
 names each run, outside `-u crashcart`, for as long as the journal is kept.
 
 `/health` answers `ok, N reports waiting` (and `, M failed` when reads failed): near 0 is healthy.
-`crashcart attention` says so once reports wait over 10 minutes.
+`crashcart status` says so (`reportsWaiting`) once reports wait over 10 minutes.
 
 ## Diagnosis: the database
 
@@ -383,7 +383,7 @@ FROM releases WHERE project_id = ?;
 7. Who moved a finding, with which words (`author` is a token's name, or `crashcart`):
 
 ```sql
-SELECT id, project_id, subject, state, escalation, datetime(opened_at/1000000,'unixepoch') FROM findings;
+SELECT id, project_id, subject, state, datetime(opened_at/1000000,'unixepoch') FROM findings;
 SELECT finding_id, datetime(at/1000000,'unixepoch'), author, entry FROM finding_log ORDER BY id;
 ```
 
@@ -447,9 +447,9 @@ Not answerable from the box: why a group opened no untracked finding (the `untra
 that opened; server/SPEC.md section 6.5 says which groups wait: a deploy still watching judges them, or the project
 holds three open).
 
-## Agents' schedule
+## Agents
 
-crashcart is built for an agent run once a day that takes `crashcart findings`, works each brief, and reads
-`crashcart attention` to the person; it is the one way a person hears of what waits on them, as crashcart tells no one.
-None runs yet: no machine starts that agent by itself, so a finding is read when a person asks an agent to, and one
-nobody took is in `crashcart attention`'s `needs` 25 hours after it opened (`waiting`).
+crashcart runs no agent and keeps no schedule: the developer opens a Claude Code session, and its agent pulls
+`crashcart status` (what only the server knows: reports stuck, a project silent or never deployed, a fix no deploy
+settled, a release step's gaps), then `crashcart findings`, each finding's brief, and the verbs. A finding no agent took
+waits in the work list until one does.

@@ -1,8 +1,9 @@
 # crashcart
 
 For agents. crashcart is a post-deploy verifier for iOS and Android apps: after every deploy it answers "did this
-release break anything", and hands each answer to a coding agent as a unit of work. Agents are its users; a person learns
-only what no agent can act on, from the `attention` tool, which the daily agent run reads to them.
+release break anything", and hands each answer to a coding agent as a unit of work. Its one reader is an agent
+in a Claude Code session the developer opens, which pulls through the tools, `crashcart status` first; crashcart tells
+no person anything by itself.
 
 server/SPEC.md is the server's design: the concepts and their names, the API, the data, the rules and why each is what
 it is. This file holds what is beside the server: how an app is set up to send what the rules read, and what the

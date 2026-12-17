@@ -608,10 +608,10 @@ final class QueryEnd: Sendable {
   #expect(!(try await returned([(.newError, verified), (.errorReturned, dismissed)])))
 }
 
-@Test func theAttentionToolsDismissalsAreNewestFirst() async throws {
+@Test func theFixedFindingsAreReadByIdWithTheirCommits() async throws {
   let (store, _) = try await makeStore()
   let agent = TokenName(rawValue: "a")
-  @Sendable func time(_ seconds: Int64) -> Timestamp { now.adding(seconds * 1_000_000) }
+  let commit = try #require(CommitSHA(sha: String(repeating: "c9", count: 20)))
   let read = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
     let ids = try (0..<3).map { _ in
@@ -622,15 +622,17 @@ final class QueryEnd: Sendable {
           installs: GroupInstalls(installs: 3, isAtLeast: false), from: now, to: now),
         by: "crashcart", at: now)
     }
-    // dismissed out of id order, and one before the window
-    for (finding, seconds) in zip(ids, [20, 30, 5] as [Int64]) {
+    // fixed out of id order; the one between them stays open
+    for finding in [ids[2], ids[0]] {
       try tx.move(
-        finding, to: .dismissed(reason: "r", by: agent, at: time(seconds)), by: "a",
-        at: time(seconds))
+        finding, to: .fixed(commit: commit, declaredAt: now, by: agent), by: "a", at: now)
     }
-    return (dismissed: try tx.read.dismissedFindings(since: time(10)).map(\.0.id), ids: ids)
+    return (fixed: try tx.read.fixedFindings(), ids: ids)
   }
-  #expect(read.dismissed == [read.ids[1], read.ids[0]])
+  #expect(read.fixed.map(\.id) == [read.ids[0], read.ids[2]])
+  #expect(read.fixed.map(\.commit) == [commit, commit])
+  #expect(read.fixed.map(\.declaredAt) == [now, now])
+  #expect(read.fixed.allSatisfy { $0.deploys.isEmpty })
 }
 
 /// A crash rate's brief lists the release's crash and hang groups: a logged error ends no session, and an app that
