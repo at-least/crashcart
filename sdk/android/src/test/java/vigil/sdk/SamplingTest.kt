@@ -639,7 +639,7 @@ class SamplingTest {
             attributesOf(apart).map { it.key },
         )
         assertEquals(
-            "by code point, as Swift orders: U+1F600 after U+FFFD, where UTF-16 puts it first",
+            "by code point, as Swift orders scalars: U+1F600 after U+FFFD, where UTF-16 puts it first",
             listOf("\uFFFD", "\uD83D\uDE00"),
             attributesOf(mapOf("\uD83D\uDE00" to "a", "\uFFFD" to "b")).map { it.key },
         )

@@ -80,8 +80,9 @@ internal fun isProblem(operation: OperationRecord, budgets: Map<String, Long>?):
 /**
  * The app's attributes, the first [MAX_ATTRIBUTES] ordered by key, each key and value cut to the
  * bytes vigil takes: a line or an operation stays far under a batch's cap. The order is the key's
- * code points, as the Swift SDK's is (a Swift dictionary keeps no order of its own, and Swift
- * compares a String by its scalars, where a Kotlin String compares by UTF-16 units).
+ * code points as sent, unnormalized, which the Swift SDK compares its keys' scalars by (a Swift
+ * dictionary keeps no order of its own): a Kotlin String compares by UTF-16 units, and a Swift
+ * String with < compares canonically equivalent keys alike.
  */
 internal fun attributesOf(attributes: Map<String, String>): List<Attribute> =
     attributes.entries
