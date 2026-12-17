@@ -89,7 +89,7 @@ extension Routes {
     case .refused(let refusal):
       APIError(status: .conflict, code: .state, detail: words(refusal), parameter: "id")
     case .storage(let error):
-      unexpected(error)
+      .unexpected(cause: error)
     }
   }
 

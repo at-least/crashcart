@@ -78,7 +78,7 @@ extension Routes {
         status: .badRequest, code: .invalid,
         detail: "the body holds no commit: send git log --format=%H -n 1000")
     case .storage(let error):
-      unexpected(error)
+      .unexpected(cause: error)
     }
   }
 

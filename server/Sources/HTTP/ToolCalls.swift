@@ -12,6 +12,8 @@ struct ToolAnswer {
   var body: Data
   /// JSON, but the brief's Markdown.
   var contentType = "application/json"
+  /// A refusal's time to ask again after, which the API's answer says in its header and MCP's in the body alone.
+  var retryAfterSeconds: Int?
 }
 
 /// The most bytes of a verb's body: past any text the tool table takes, so that table's limit is what refuses one.
@@ -63,23 +65,26 @@ extension Routes {
         status: .ok, body: try await run(tool.name, arguments, token: token.name, now: time),
         contentType: tool.name == .brief ? "text/markdown; charset=utf-8" : "application/json")
     } catch {
-      let refusal =
-        error as? APIError
-        ?? APIError(
-          status: .internalServerError, code: .unexpected,
-          detail: "the call failed; the server's journal has the cause")
-      if !(error is APIError) {
-        journal(Unexpected(method: "GET", path: tool.path, error: String(describing: error)))
+      let refusal = error as? APIError ?? .unexpected(cause: String(describing: error))
+      if let cause = refusal.cause {
+        journal(
+          Unexpected(
+            method: tool.method.rawValue, path: tool.path, error: cause,
+            project: arguments["project"], token: token.name.rawValue))
       }
       outcome = refusal.code.rawValue
-      answer = ToolAnswer(status: refusal.status, body: refusal.body)
+      answer = ToolAnswer(
+        status: refusal.status, body: refusal.body, retryAfterSeconds: refusal.retryAfterSeconds)
     }
     // a verb that wrote counted itself in its own transaction; a refused one wrote nothing
     if tool.method == .get || outcome != "ok" {
       do {
         try await service.countToolCall(tool: tool.name.rawValue, token: token.name, now: time)
       } catch {
-        journal(Unexpected(method: "GET", path: tool.path, error: "not counted: \(error)"))
+        journal(
+          Unexpected(
+            method: tool.method.rawValue, path: tool.path, error: "not counted: \(error)",
+            project: arguments["project"], token: token.name.rawValue))
       }
     }
     let duration = ContinuousClock.now - started
@@ -222,14 +227,6 @@ extension Routes {
     }
   }
 
-  /// A failure of the server's, in the journal and answered without its words.
-  func unexpected(_ error: String) -> APIError {
-    journal(Unexpected(method: "GET", path: "tools", error: error))
-    return APIError(
-      status: .internalServerError, code: .unexpected,
-      detail: "the call failed; the server's journal has the cause")
-  }
-
   func words(_ refusal: QueryRefusal) -> APIError {
     switch refusal {
     case .noProject(let slug):
@@ -244,7 +241,7 @@ extension Routes {
     case .fromAfterTo(let from, let to):
       .parameter(.invalid, "from_ms", "from_ms \(from) is after to_ms \(to)")
     case .storage(let error):
-      unexpected(error)
+      .unexpected(cause: error)
     case .timedOut:
       APIError(
         status: .gatewayTimeout, code: .queryTimeout,

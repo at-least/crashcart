@@ -19,10 +19,10 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       #expect(try errors(failing.body).map(\.code) == ["SERVICE_UNAVAILABLE"])
       // the reason is the journal's, never the answer's
       #expect(!String(decoding: failing.body, as: UTF8.self).contains(lever.file.path))
-      let reasons = try server.journal().filter {
-        $0.contains(#""msg":"api: unexpected""#) && $0.contains(#""path":"/health""#)
-      }
+      // one line, the cause's: an `api: refused` beside it would count the failure twice
+      let reasons = try server.journal().filter { $0.contains(#""path":"/health""#) }
       #expect(reasons.count == 1, "\(reasons)")
+      #expect(reasons.first?.contains(#""msg":"api: unexpected""#) == true, "\(reasons)")
       #expect(reasons.first?.contains("failingByLever") == true, "\(reasons)")
       try FileManager.default.removeItem(at: lever.file)
       #expect(try await server.send(.get, "/health").status == 200)
@@ -74,6 +74,58 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       #expect(failures.isEmpty, "\(failures)")
       try FileManager.default.removeItem(at: lever.file)
       #expect(try await server.send(.get, "/api/v1/status", headers: agent).status == 200)
+    }
+  }
+}
+
+@Test func aReleaseTheServerCannotStoreIsJournaledOnceWithItsRoute() async throws {
+  try await withFolder { folder in
+    let lever = lever(in: folder)
+    try await withServer(in: folder, environment: [lever.setting]) { server in
+      _ = try await createProject(server, "shop")
+      let ci = try await createToken(server, "release-step", scope: "ci")
+      try Data("writes".utf8).write(to: lever.file)
+      let failed = try await server.send(
+        .post, "/api/v1/releases?project=shop&service=android&version=1&build=1",
+        headers: [(name: "Authorization", value: "Bearer \(ci)")],
+        body: Data(String(repeating: "a", count: 40).utf8))
+      #expect(failed.status == 500)
+      #expect(try errors(failed.body).map(\.code) == ["UNEXPECTED_ERROR"])
+      // one line, the cause's, of the request's own route: an `api: refused` beside it would count the failure twice
+      let lines = try server.journal().filter { $0.contains(#""path":"/api/v1/releases""#) }
+      #expect(lines.count == 1, "\(lines)")
+      #expect(lines.first?.contains(#""msg":"api: unexpected""#) == true, "\(lines)")
+      #expect(lines.first?.contains(#""method":"POST""#) == true, "\(lines)")
+      #expect(lines.first?.contains("failingByLever") == true, "\(lines)")
+      // whose release step it was, as a refused one's line says
+      #expect(lines.first?.contains(#""token":"release-step""#) == true, "\(lines)")
+      #expect(lines.first?.contains(#""project":"shop""#) == true, "\(lines)")
+      let unrouted = try server.journal().filter { $0.contains(#""path":"tools""#) }
+      #expect(unrouted.isEmpty, "\(unrouted)")
+    }
+  }
+}
+
+@Test func aVerbTheServerCannotStoreIsJournaledWithItsMethodAndPath() async throws {
+  try await withFolder { folder in
+    let lever = lever(in: folder)
+    try await withServer(in: folder, environment: [lever.setting]) { server in
+      _ = try await createProject(server, "shop")
+      let agent = try await createToken(server, "daily-agent")
+      try Data("writes".utf8).write(to: lever.file)
+      let failed = try await server.send(
+        .post, "/api/v1/findings/note",
+        headers: [(name: "Authorization", value: "Bearer \(agent)")],
+        body: Data(#"{"id":"1","text":"x"}"#.utf8))
+      #expect(failed.status == 500, "\(String(decoding: failed.body, as: UTF8.self))")
+      #expect(try errors(failed.body).map(\.code) == ["UNEXPECTED_ERROR"])
+      // the verb's failure and its count's, each of the verb's own route
+      let lines = try server.journal().filter { $0.contains(#""msg":"api: unexpected""#) }
+      #expect(lines.count == 2, "\(lines)")
+      let elsewhere = lines.filter {
+        !$0.contains(#""method":"POST""#) || !$0.contains(#""path":"/api/v1/findings/note""#)
+      }
+      #expect(elsewhere.isEmpty, "\(lines)")
     }
   }
 }
@@ -203,6 +255,12 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
       // the question is not at fault: a shorter window would wait as long
       #expect(refusal.detail.contains("ask it again"), "\(refusal.detail)")
       #expect(busy.stdout.contains(#""retry_after_seconds":10"#), "\(busy.stdout)")
+      // the API's answer says when in its header too, as ingest's 429 does
+      let byAPI = try await server.send(
+        .get, "/api/v1/groups?project=shop",
+        headers: [(name: "Authorization", value: "Bearer \(agent)")])
+      #expect(byAPI.status == 503)
+      #expect(byAPI.header("Retry-After") == "10", "\(byAPI.headers)")
     }
   }
 }

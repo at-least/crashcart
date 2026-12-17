@@ -5,7 +5,7 @@ import VigilWire
 import VigilWireServer
 
 /// What a caller branches on: server/SPEC.md section 5.3's codes.
-enum ErrorCode: String, Encodable, CaseIterable {
+enum ErrorCode: String, Encodable {
   case invalid = "PARAMETER_ERROR.INVALID"
   case illegal = "PARAMETER_ERROR.ILLEGAL"
   case required = "PARAMETER_ERROR.REQUIRED"
@@ -15,7 +15,6 @@ enum ErrorCode: String, Encodable, CaseIterable {
   case notFound = "NOT_FOUND"
   case methodNotAllowed = "METHOD_NOT_ALLOWED"
   case state = "STATE_ERROR"
-  case gone = "GONE"
   case unsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE"
   case unexpected = "UNEXPECTED_ERROR"
   case serviceUnavailable = "SERVICE_UNAVAILABLE"
@@ -35,6 +34,9 @@ struct APIError: Error {
   /// Whose request it was, for the journal's line alone: the token's name, and the project an ingest key is of.
   var token: String?
   var project: String?
+  /// A failure of the server's own, never sent: the one `api: unexpected` line the route that answers it writes, with
+  /// its method and path, which no `words` that makes the refusal knows.
+  var cause: String?
 
   static func parameter(_ code: ErrorCode, _ name: String, _ detail: String) -> APIError {
     APIError(status: .badRequest, code: code, detail: detail, parameter: name)
@@ -53,11 +55,8 @@ struct APIError: Error {
   var body: Data { encoded(errorBody) }
 
   var response: Response {
-    var response = jsonResponse(status, body)
-    if let retryAfterSeconds {
-      response.headers[.retryAfter] = String(retryAfterSeconds)
-    }
-    return response
+    HTTP.response(
+      status, contentType: "application/json", body, retryAfterSeconds: retryAfterSeconds)
   }
 }
 
@@ -110,9 +109,15 @@ func jsonResponse(_ status: HTTPResponse.Status, _ body: Data) -> Response {
   response(status, contentType: "application/json", body)
 }
 
-func response(_ status: HTTPResponse.Status, contentType: String, _ body: Data) -> Response {
+/// A response; one that says when to ask again says it in `Retry-After` too, for a client that reads no body.
+func response(
+  _ status: HTTPResponse.Status, contentType: String, _ body: Data, retryAfterSeconds: Int? = nil
+) -> Response {
   var headers = HTTPFields()
   headers[.contentType] = contentType
+  if let retryAfterSeconds {
+    headers[.retryAfter] = String(retryAfterSeconds)
+  }
   return Response(
     status: status, headers: headers, body: ResponseBody(byteBuffer: ByteBuffer(bytes: body)))
 }
@@ -126,7 +131,7 @@ enum BatchFailure: OneRPCFailure {
   var answer: APIError {
     switch self {
     case .refused(let error): error
-    case .unexpected: .unexpected
+    case .unexpected(let error): .unexpected(cause: String(describing: error))
     }
   }
   var status: Int { Int(answer.status.code) }
@@ -139,9 +144,11 @@ enum BatchFailure: OneRPCFailure {
 
 extension APIError {
   /// The answer to an error of the server's own, whose cause is journaled and not sent.
-  static let unexpected = APIError(
-    status: .internalServerError, code: .unexpected,
-    detail: "the request failed; the server's journal has the cause")
+  static func unexpected(cause: String) -> APIError {
+    APIError(
+      status: .internalServerError, code: .unexpected,
+      detail: "the request failed; the server's journal has the cause", cause: cause)
+  }
 
   /// A request OneRPC's `oneRPCAnswer` answers itself.
   init(_ unanswered: OneRPCUnanswered) {

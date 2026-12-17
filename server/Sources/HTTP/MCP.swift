@@ -30,9 +30,42 @@ enum RPCID: Codable, Equatable {
   }
 }
 
-struct RPCEnvelope: Decodable {
+/// A request's id, left out in a notification.
+struct RPCRequestID: Decodable {
   var id: RPCID?
-  var method: String
+}
+
+/// A request's method, read apart from its id, so a method that does not read is answered with the request's id.
+struct RPCRequestMethod: Decodable {
+  var method: String?
+}
+
+/// The methods answered.
+enum RPCMethod: String, CaseIterable {
+  case initialize
+  case ping
+  case toolsList = "tools/list"
+  case toolsCall = "tools/call"
+}
+
+/// Where a request's JSON did not read, in the request's own keys (`params.arguments.project`), and what was wrong
+/// there: never the decoder's own words, which name the server's types.
+func placeNotRead(_ error: any Error) -> String {
+  func place(_ path: [any CodingKey]) -> String {
+    let keys = path.map { key in key.intValue.map { "[\($0)]" } ?? ".\(key.stringValue)" }.joined()
+    return keys.isEmpty ? "the request" : String(keys.drop { $0 == "." })
+  }
+  switch error as? DecodingError {
+  case .keyNotFound(let key, let context):
+    return "\(place(context.codingPath + [key])) is missing"
+  case .typeMismatch(_, let context), .valueNotFound(_, let context),
+    .dataCorrupted(let context):
+    return "\(place(context.codingPath)) does not read"
+  case nil:
+    return "the request does not read"
+  @unknown default:
+    return "the request does not read"
+  }
 }
 
 struct RPCError: Error, Encodable {
@@ -93,25 +126,60 @@ struct ToolsCallParameters: Decodable {
 
 extension Routes {
   /// Streamable HTTP with one JSON answer per request; no SSE stream.
-  func mcp(_ request: Request) async throws -> Response {
-    let token = try await token(request, scope: .agent)
+  func mcp(_ request: Request, token: APIToken) async throws -> Response {
     let body: Data
     do {
       body = Data(try await request.body.collect(upTo: 1 << 20).readableBytesView)
     } catch is NIOTooManyBytesError {
       throw APIError(status: .badRequest, code: .invalid, detail: "an MCP request is at most 1 MiB")
     }
-    let envelope: RPCEnvelope
+    let shape =
+      #"a request is one JSON object of "jsonrpc": "2.0", an "id" that is a number or a string, and a "method", "#
+      + "one of " + RPCMethod.allCases.map(\.rawValue).joined(separator: ", ")
+    let id: RPCID?
     do {
-      envelope = try JSONDecoder().decode(RPCEnvelope.self, from: body)
+      id = try JSONDecoder().decode(RPCRequestID.self, from: body).id
+    } catch DecodingError.dataCorrupted(let context) where context.codingPath.isEmpty {
+      return rpc(
+        nil,
+        error: RPCError(
+          code: -32_700,
+          message:
+            #"parse error: the body is not JSON: send one JSON-RPC request, {"jsonrpc":"2.0","id":1,"method":"tools/list"}"#
+        ))
     } catch {
-      return rpc(nil, error: RPCError(code: -32_700, message: "parse error: \(error)"))
+      return rpc(
+        nil,
+        error: RPCError(code: -32_600, message: "invalid request: \(placeNotRead(error)): \(shape)")
+      )
     }
-    guard let id = envelope.id else {
+    let named: String?
+    do {
+      named = try JSONDecoder().decode(RPCRequestMethod.self, from: body).method
+    } catch {
+      return rpc(
+        id,
+        error: RPCError(code: -32_600, message: "invalid request: \(placeNotRead(error)): \(shape)")
+      )
+    }
+    guard let named else {
+      // no notification either: one names its method too
+      return rpc(
+        id, error: RPCError(code: -32_600, message: "invalid request: method is missing: \(shape)"))
+    }
+    guard let id else {
       return Response(status: .accepted)
     }
-    switch envelope.method {
-    case "initialize":
+    guard let method = RPCMethod(rawValue: named) else {
+      return rpc(
+        id,
+        error: RPCError(
+          code: -32_601,
+          message: "method not found: \(named): the methods answered are "
+            + RPCMethod.allCases.map(\.rawValue).joined(separator: ", ")))
+    }
+    switch method {
+    case .initialize:
       struct Initialize: Decodable {
         struct Parameters: Decodable {
           var protocolVersion: String?
@@ -124,16 +192,22 @@ extension Routes {
         result: InitializeResult(
           protocolVersion: mcpVersions.first { $0 == asked } ?? mcpVersions[0],
           serverInfo: .init(name: "vigil", version: version), instructions: instructions))
-    case "ping":
+    case .ping:
       return rpc(id, result: Empty())
-    case "tools/list":
+    case .toolsList:
       return rpc(id, result: ToolsList(tools: tools.map(ToolsList.Entry.init)))
-    case "tools/call":
+    case .toolsCall:
       let call: ToolsCallParameters
       do {
         call = try JSONDecoder().decode(ToolsCallParameters.self, from: body)
       } catch {
-        return rpc(id, error: RPCError(code: -32_602, message: "tools/call: \(error)"))
+        return rpc(
+          id,
+          error: RPCError(
+            code: -32_602,
+            message:
+              #"tools/call: \#(placeNotRead(error)): params is {"name": a tool tools/list names, "arguments": an "#
+              + "object whose each value is a string, a number, true or false}"))
       }
       guard let tool = tool(named: call.params.name) else {
         return rpc(
@@ -149,9 +223,6 @@ extension Routes {
         result: CallResult(
           content: [.init(text: String(decoding: answer.body, as: UTF8.self))],
           isError: !(200..<300).contains(Int(answer.status.code))))
-    default:
-      return rpc(
-        id, error: RPCError(code: -32_601, message: "method not found: \(envelope.method)"))
     }
   }
 

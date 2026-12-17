@@ -594,10 +594,9 @@ the fields marks which of them are a client's (`untrusted`).
   empty (zeros read as a quiet hour), where a partial window starts, and what cut it; a window past retention is a
   refusal. A window is `from`/`to`, the last 24 hours when left out, echoed in the head line.
 - **One error shape** everywhere, App Store Connect's: `errors[]` of status, `code`, title, detail, `source.parameter`,
-  and `meta.retry_after_seconds` in the body, since MCP hands a model the body alone. `code` is an enum:
-  `PARAMETER_ERROR.INVALID|ILLEGAL|REQUIRED|OUT_OF_RETENTION`, `NOT_AUTHORIZED`, `FORBIDDEN_ERROR`, `NOT_FOUND`,
-  `METHOD_NOT_ALLOWED`, `STATE_ERROR`, `GONE`, `UNSUPPORTED_MEDIA_TYPE`, `UNEXPECTED_ERROR`, `SERVICE_UNAVAILABLE`,
-  `QUERY_TIMEOUT` (never retried unchanged), `BUSY` (retried after its time). Its privacy thresholds and noise are not
+  and `meta.retry_after_seconds` in the body (and in `Retry-After`), since MCP hands a model the body alone. `code`
+  is an enum, `ErrorCode` in server/Sources/HTTP/Errors.swift, which lists them: `QUERY_TIMEOUT` is never retried
+  unchanged, `BUSY` is retried after its time. Its privacy thresholds and noise are not
   taken: they would hide what debugging needs.
 - Agent reads run on the pool's read-only connections, each interrupted past `queryTimeLimit` (10 s) and answered
   `QUERY_TIMEOUT` (504; the CLI exits 1, as the call was no mistake); a reader in WAL mode never waits on the writer,

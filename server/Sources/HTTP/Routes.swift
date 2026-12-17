@@ -44,7 +44,8 @@ struct Routes: Sendable {
       case (.post, "/v1/batches"):
         return await refuseOldFormat(request)
       case (.post, "/mcp"):
-        return try await mcp(request)
+        let token = try await token(request, scope: .agent)
+        return try await naming(token: token) { try await mcp(request, token: token) }
       case (.post, "/api/v1/symbols"):
         let token = try await token(request, scope: .ci)
         return try await naming(token: token) { try await uploadSymbolFile(request) }
@@ -60,17 +61,16 @@ struct Routes: Sendable {
             try await arguments(of: tool, in: request)
           }
           let answer = await call(tool, arguments, token: token)
-          return response(answer.status, contentType: answer.contentType, answer.body)
+          return response(
+            answer.status, contentType: answer.contentType, answer.body,
+            retryAfterSeconds: answer.retryAfterSeconds)
         }
         throw unrouted(request.method, path)
       }
-    } catch let error as APIError {
-      refused(request, error)
-      return error.response
     } catch {
-      journal(
-        Unexpected(method: request.method.rawValue, path: path, error: String(describing: error)))
-      return APIError.unexpected.response
+      let refusal = error as? APIError ?? .unexpected(cause: String(describing: error))
+      refused(request, refusal)
+      return refusal.response
     }
   }
 
@@ -97,10 +97,10 @@ struct Routes: Sendable {
     do {
       backlog = try await service.backlog()
     } catch {
-      journal(Unexpected(method: "GET", path: "/health", error: String(describing: error)))
       throw APIError(
         status: .serviceUnavailable, code: .serviceUnavailable,
-        detail: "the database does not answer; the server's journal has the cause")
+        detail: "the database does not answer; the server's journal has the cause",
+        cause: String(describing: error))
     }
     let text =
       "ok, \(backlog.waiting) report\(backlog.waiting == 1 ? "" : "s") waiting"
@@ -132,22 +132,31 @@ struct Routes: Sendable {
     return token
   }
 
-  /// Runs `body`; a refusal it throws names `token` and `project` in the journal, so a dropped batch or a refused
-  /// release step is somebody's.
+  /// Runs `body`; a refusal or a failure of the server's it throws names `token` and `project` in the journal, so a
+  /// dropped batch or a refused or failed release step is somebody's.
   func naming<T>(
     token: APIToken? = nil, project: String? = nil, _ body: () async throws -> T
   ) async throws -> T {
     do {
       return try await body()
-    } catch var error as APIError {
-      error.token = error.token ?? token?.name.rawValue
-      error.project = error.project ?? project
-      throw error
+    } catch {
+      var refusal = error as? APIError ?? .unexpected(cause: String(describing: error))
+      refusal.token = refusal.token ?? token?.name.rawValue
+      refusal.project = refusal.project ?? project
+      throw refusal
     }
   }
 
   func refused(_ request: Request, _ error: APIError) {
     let path = request.uri.path
+    let project = error.project ?? request.uri.queryParameters["project"].map(String.init)
+    if let cause = error.cause {
+      journal(
+        Unexpected(
+          method: request.method.rawValue, path: path, error: cause, project: project,
+          token: error.token))
+      return
+    }
     if error.status == .tooManyRequests {
       return
     }
@@ -157,8 +166,7 @@ struct Routes: Sendable {
           ? "ingest: refused" : "api: refused",
         method: request.method.rawValue,
         path: path, status: Int(error.status.code), code: error.code, detail: error.detail,
-        project: error.project ?? request.uri.queryParameters["project"].map(String.init),
-        token: error.token))
+        project: project, token: error.token))
   }
 }
 
@@ -190,4 +198,7 @@ struct Unexpected: JournalEvent {
   var method: String
   var path: String
   var error: String
+  /// As `Refused`'s: the project the key is of or the request named, and the token's name once it was read.
+  var project: String?
+  var token: String?
 }

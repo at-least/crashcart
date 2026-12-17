@@ -230,3 +230,97 @@ import VigilWire
     }
   }
 }
+
+@Test func anOversizedMCPRequestIsJournaledWithItsToken() async throws {
+  try await withServer { server in
+    let agent = try await createToken(server, "daily-agent")
+    let big = try await server.send(
+      .post, "/mcp", headers: [(name: "Authorization", value: "Bearer \(agent)")],
+      body: Data(repeating: UInt8(ascii: " "), count: (1 << 20) + 1))
+    #expect(big.status == 400)
+    let refused = try server.journal().filter {
+      $0.contains(#""msg":"api: refused""#) && $0.contains(#""path":"/mcp""#)
+    }
+    #expect(refused.count == 1, "\(refused)")
+    #expect(refused.first?.contains(#""token":"daily-agent""#) == true, "\(refused)")
+  }
+}
+
+/// A JSON-RPC error answer's id, code and message.
+private func rpcError(_ body: Data) throws -> (id: Int64?, code: Int, message: String) {
+  struct Reply: Decodable {
+    struct Failure: Decodable {
+      var code: Int
+      var message: String
+    }
+    var id: Int64?
+    var error: Failure
+  }
+  let reply = try JSONDecoder().decode(Reply.self, from: body)
+  return (reply.id, reply.error.code, reply.error.message)
+}
+
+/// A request that does not read is answered with JSON-RPC's code for its fault, its id when it had one, and where it
+/// went wrong in the request's own keys, never the server's types.
+@Test func anMCPRequestThatDoesNotReadIsAnsweredWhereItWentWrong() async throws {
+  try await withServer { server in
+    _ = try await createProject(server, "shop")
+    let agent = try await createToken(server, "daily-agent")
+    func sent(_ body: String) async throws -> (id: Int64?, code: Int, message: String) {
+      let answer = try await server.send(
+        .post, "/mcp", headers: [(name: "Authorization", value: "Bearer \(agent)")],
+        body: Data(body.utf8))
+      #expect(answer.status == 200)
+      return try rpcError(answer.body)
+    }
+    let notJSON = try await sent("{")
+    #expect(notJSON.id == nil)
+    #expect(notJSON.code == -32_700)
+    #expect(
+      notJSON.message
+        == #"parse error: the body is not JSON: send one JSON-RPC request, {"jsonrpc":"2.0","id":1,"method":"tools/list"}"#
+    )
+    let noMethod = try await sent(#"{"jsonrpc":"2.0","id":1}"#)
+    #expect(noMethod.id == 1)
+    #expect(noMethod.code == -32_600)
+    #expect(
+      noMethod.message
+        == "invalid request: method is missing: a request is one JSON object of \"jsonrpc\": \"2.0\", an "
+        + "\"id\" that is a number or a string, and a \"method\", one of initialize, ping, tools/list, tools/call"
+    )
+    // a notification with no method is no notification: it is answered, with no id
+    let neither = try await sent(#"{"jsonrpc":"2.0"}"#)
+    #expect(neither.id == nil)
+    #expect(neither.code == -32_600)
+    let numberMethod = try await sent(#"{"jsonrpc":"2.0","id":7,"method":5}"#)
+    #expect(numberMethod.id == 7)
+    #expect(numberMethod.code == -32_600)
+    #expect(
+      numberMethod.message.hasPrefix("invalid request: method does not read: "),
+      "\(numberMethod.message)")
+    // JSON, but no request object: a batch is not taken
+    let list = try await sent("[]")
+    #expect(list.id == nil)
+    #expect(list.code == -32_600)
+    #expect(
+      list.message.hasPrefix("invalid request: the request does not read: "), "\(list.message)")
+    let objectID = try await sent(#"{"jsonrpc":"2.0","id":{},"method":"ping"}"#)
+    #expect(objectID.id == nil)
+    #expect(objectID.code == -32_600)
+    #expect(
+      objectID.message.hasPrefix("invalid request: id does not read: "), "\(objectID.message)")
+    let badArgument = try await sent(
+      #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"groups","arguments":{"project":[]}}}"#
+    )
+    #expect(badArgument.id == 2)
+    #expect(badArgument.code == -32_602)
+    #expect(
+      badArgument.message
+        == "tools/call: params.arguments.project does not read: params is {\"name\": a tool tools/list names, "
+        + "\"arguments\": an object whose each value is a string, a number, true or false}")
+    let noParams = try await sent(#"{"jsonrpc":"2.0","id":3,"method":"tools/call"}"#)
+    #expect(noParams.id == 3)
+    #expect(noParams.code == -32_602)
+    #expect(noParams.message.hasPrefix("tools/call: params is missing: "), "\(noParams.message)")
+  }
+}

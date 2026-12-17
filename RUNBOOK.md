@@ -277,8 +277,9 @@ journalctl -u vigil -o cat | grep -E '"level":"(error|warning)"'
 The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and systemd's own.
 
 **error**: the server or what it depends on failed.
-- `api: unexpected` (`method`, `path`, `error`): a request answered 500. With path `/health` it is the 503: the
-  database's writer does not answer.
+- `api: unexpected` (`method`, `path`, `error`, `token` once read, `project` when the key or the request named one):
+  a request answered 500, the only line of that request. With path `/health` it is the 503: the database's writer
+  does not answer.
 - `worker: failed` (`report`, `file`, `attempts`, `next_try_at_ms`, `error`): a report's body or symbol file could
   not be read; it is tried again by itself. `worker: stopped`: the database failed under the worker; the report stays
   due.
@@ -303,7 +304,7 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
   Expected for months after an app moved to `SendRecords`, and nothing to fix on the box.
 - `api: refused` (`method`, `path`, `status`, `code`, `detail`, `token` once read, `project` when the request named
   one): an agent's or CI's call refused. A release step's missing part that was sent and refused is one of these
-  lines; with none, it was never sent.
+  lines, or an `api: unexpected` one where the server failed; with neither, it was never sent.
 
 **info**: what was stored and decided.
 - `ingest: stored` (`project`, `batch`, `lines`, `operations`, `reports`, `duplicate_reports`, `unreadable`,
