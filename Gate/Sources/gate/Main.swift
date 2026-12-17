@@ -15,15 +15,11 @@ import OneGate
         ]
       },
       commands: [
-        // the API's code from sdk/swift/Schema/v1, and the tombstone's from Android's tombstone.proto when what it is
-        // generated from changed (that one needs protoc and the network)
+        // the API's code from sdk/swift/Schema/v1
         Command("generate") { _, _ in
           try run([
             "swift", "run", "--package-path", "Gate", "--build-system", "native", "GenerateAPI",
           ])
-          if try attempt(["scripts/tombstone-fresh.sh"]).end != .exited(0) {
-            try run(["scripts/tombstone-proto.sh"])
-          }
         },
         // the binary the box runs, bin/vigil-linux-amd64, built and then started once on a database its init
         // made; not part of `gate test`, which builds the debug configuration alone: a release build after a change

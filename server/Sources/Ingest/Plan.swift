@@ -1,3 +1,4 @@
+import Budget
 import Crypto
 public import Domain
 public import Foundation
@@ -243,7 +244,10 @@ public func plan(_ batch: API.SendRecords.Input) throws(IngestRefusal) -> Ingest
       operations.append(try planned(operation, place: place))
     case .androidExit(let exit):
       let stored = try stored(exit, parameter: "records[\(place)].androidExit")
-      reports.append(planExit(kept(stored), instance: instance, launchRelease: release))
+      // the trace's own size: a tombstone's fields are a step each, at least 2 bytes apart
+      var budget = WorkBudget(reading: stored.trace?.count ?? 0)
+      reports.append(
+        planExit(kept(stored, budget: &budget), instance: instance, launchRelease: release))
     case .metricKitDiagnostic(let diagnostic):
       reports.append(planDiagnostic(diagnostic.payloadJSON, launchRelease: release))
     case .loggedError(let logged):

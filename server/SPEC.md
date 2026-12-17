@@ -68,8 +68,8 @@ None of these can be redesigned; the design takes them as they are.
   id); a dSYM's DWARF file found by LC_UUID; an unstripped ELF library found by its GNU build id. A name is right when
   R8's retrace, the NDK's llvm-symbolizer, c++filt, atos or swift-demangle gives it; their answers are recorded in the
   testdata by the scripts beside it.
-- **The tombstone schema**: Android's `tombstone.proto` (platform/system/core/debuggerd/proto), at Android 14's
-  release tag, under Apache 2.0 (THIRD_PARTY_NOTICES.md names it).
+- **The tombstone schema**: the field numbers of Android's `tombstone.proto` (platform/system/core/debuggerd/proto, at
+  the tag android-14.0.0_r1) that the Tombstone reader reads, named where it reads them; none of the file is copied.
 - **The Swift server ecosystem's APIs**: swift-log's `LogHandler`, which every logger call reaches with its level,
   message, metadata and its call's `file` (`#fileID` form), `function` and `line`; and swift-distributed-tracing's
   `Tracer` and `Instrument` (`InstrumentationSystem.bootstrap`), whose spans Hummingbird's `TracingMiddleware` and
@@ -423,9 +423,12 @@ same refusal.
 - `traceBase64` is the exit record's trace stream as Android wrote it; only the server decodes a tombstone, so
   neither SDK carries a protobuf library. A native crash's tombstone carries more than its crash: debuggerd writes in
   the process's logcat tail (`log_buffers`), its open files' paths (`open_fds`), its command line and the memory beside
-  each thread's registers (`memory_dump`), any of which may hold a user's data. Ingest drops those four before the
-  body is written (Reports' `kept`), keeping the signal, the causes, the threads' stacks and registers, the mappings
-  and the abort message; an ANR's text dump, every thread's stack, is kept as it came.
+  each thread's registers (`memory_dump`) or beside the fault (the signal's `fault_adjacent_metadata`), any of which
+  may hold a user's data. Ingest keeps of it only the fields of Android 14's `tombstone.proto` that are none of those
+  (Reports' `kept`; Tombstone's `KeptFields`): the signal, the causes, the threads' stacks and registers, the mappings
+  and the abort message. A field a later Android writes is left out until it is read and named there, and a signal,
+  thread or threads entry that is no message is left out whole, so a tombstone the worker reads is never kept with any
+  of them. An ANR's text dump, every thread's stack, is kept as it came.
 - Once the API is frozen (stage 27), a released method takes no field more, a `T?` neither, and none is renamed or
   retyped (`generate` refuses each): a new kind of record is a case of its enum, and any other change a method of
   another name, as a release sends what it was built with for years.
@@ -785,8 +788,11 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - A symbol file is parsed once for a report, with no cache between reports (measured under a second for a real 87 MB
   mapping; a synthesized 75 MB one of long members takes 3.3 s in release). An obfuscated JVM
   stack is retraced by the map id its frames carry as their file name; an address in a Mach-O or ELF symbol file is
-  named by DebugInfo; Swift and C++ names are demangled by SwiftDemangle and CxxDemangle; a tombstone is decoded with
-  swift-protobuf's types generated from `tombstone.proto`. Innermost frame first everywhere. A Java stack or an ANR
+  named by DebugInfo; Swift and C++ names are demangled by SwiftDemangle and CxxDemangle; a tombstone is read by the
+  Tombstone target's own reader of protobuf's wire format, which reads the fields it uses (the tid, the signal, the
+  abort message, the threads, the mappings' build ids and load biases) and steps over the others unread, as a field of
+  another wire type than `tombstone.proto` gives it; a string it reads that is no UTF-8 and a group (proto3 has none,
+  and debuggerd writes none) are no tombstone. `keptTombstone` copies what it keeps as it came. Innermost frame first everywhere. A Java stack or an ANR
   dump is read up to 1,024 frames an exception (the JVM's MaxJavaStackTraceDepth) and 64 causes, and only a cause's
   first `... N more` copies frames, so what a report allocates grows with its bytes and no faster.
 - The worker reads the symbol files of the app's own binaries alone (a Java frame's mapping; a native frame's
@@ -1129,21 +1135,22 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
    owned by `serve`. Held by Swift 6's strict concurrency.
 10. **Deep recursion on input from outside.** A Swift stack overflow kills the process. Every recursive reader has a
     length and a depth bound that throws: the demanglers, DebugInfo (`maxResolveFunctionDepth` 32, its trees walked
-    without recursion), swift-protobuf's `messageDepthLimit` for a tombstone. A tree's release is not one `deinit` frame
+    without recursion), a tombstone's reader, which descends only into the messages it reads, so its depth is tombstone.proto's. A tree's release is not one `deinit` frame
     per level: CxxDemangle stores its tree in an arena (one array addressed by index), and SwiftDemangle's value nodes
     hand their children to a loop as they go. The readers run on the cooperative pool (8 MiB a thread on Linux, the
     stack limit's default); SwiftDemangle and CxxDemangle are built optimized in every configuration, since an
     unoptimized printer's frame is tens of kilobytes: the stack a test measures is the server's. A MetricKit payload's
     frames nest as JSON, which Foundation's JSONDecoder refuses past 512 levels: a crashed thread deeper than 253
-    frames leaves its payload `raw(notAMetricKitPayload)`, and no coder of JSON is written here. A tombstone is
-    decoded with `messageDepthLimit` 10, twice its deepest message. Held by tests of the
-    deepest input each reader accepts and one level more, run on the pool. The bounds were measured against Linux's
+    frames leaves its payload `raw(notAMetricKitPayload)`, and no coder of JSON is written here. A tombstone's
+    reader refuses a group, which no tombstone holds, rather than nest with it, held by a group refused at the depth of
+    one and of a million. The other readers' bounds are held by tests of the deepest input each accepts and one level
+    more, run on the pool. The bounds were measured against Linux's
     8 MiB thread stacks (the deepest accepted names use 384 KiB in SwiftDemangle and 384 KiB in CxxDemangle, which a
     test holds on a thread of that size): before a static musl build or a macOS run is relied on, whose threads' stacks
     are smaller, they are measured again there or the work moves to a thread of a set stack size.
     What a reader allocates or loops over grows with its input's bytes and no faster, so a crafted input is refused
     rather than aborting or stalling the worker or the upload. Every reader entry they call (`SymbolFile`, `makeTable`,
-    a table's `locations`, `SymbolFile.slices`, `Mapping(parsing:)`, `MapID(mapping:)`, `readTombstone`, `Reports.read`,
+    a table's `locations`, `SymbolFile.slices`, `Mapping(parsing:)`, `MapID(mapping:)`, `readTombstone`, `keptTombstone`, `Reports.read`, `Reports.kept`,
     `symbolicate`, `identify`, and `Remapper`, a mapping's lookups) takes a `WorkBudget` (the `Budget` target) of the
     bytes it allocates for what it reads (a section's copy, an inflated section, a decoded name) and the steps of its
     loops: `WorkBudget(reading:)` gives `baseBytes` (64 MiB) and `baseSteps` (16 Mi), and `bytesPerByteRead` (16) and
@@ -1168,7 +1175,8 @@ Each was met in the Go server this one replaces or in the Swift ports, but 16, w
     `maxFramesPerException` (1,024) frames. Held by a test of each bound, and of each input once crafted to abort or
     hang a reader (`CraftedInputs`, which the readers' tests build), and by the gate: a swift-syntax check refuses a
     `for`, `while` or `repeat` loop in DebugInfo, Retrace, Reports, Symbolicate or the Tombstone reader whose body does
-    not open with a plain `try budget.step(…)` (DebugInfo's `try budget.draw(…)`, of steps), so every turn draws, and a
+    not open with a plain `try budget.step(…)` (DebugInfo's and the Tombstone reader's `try budget.draw(…)`, of steps),
+    so every turn draws, and a
     for-in with a `where` clause or a case pattern, whose filtered turns skip the body; either stands with `// bounded:
     <why its bound is a constant or already drawn>` among the comments before it, and a marked loop that also draws is
     refused, so the marker cannot outlive the draw. A draw of a literal 0 is no draw, and a draw whose count comes to
@@ -1364,8 +1372,7 @@ URL to), each added by the stage that first needs it: zstd's own SwiftPM package
 (3), swift-syntax (6, in Gate alone), OneRPC (7, in Gate alone, which generates the API's code), OneSQLite (8), swift-collections (where an ordered accumulator is first written),
 Hummingbird 2, swift-http-types and swift-nio (named for the types of Hummingbird's and AsyncHTTPClient's answers that
 HTTP and Outbound read), swift-argument-parser and swift-crypto (SHA-256 of a
-token and a diagnostic; Apple's, already built for AsyncHTTPClient) (9), swift-protobuf
-(11), AsyncHTTPClient (9, in Outbound); zlib
+token and a diagnostic; Apple's, already built for AsyncHTTPClient) (9), AsyncHTTPClient (9, in Outbound); zlib
 is the system's (3); swift-log, the language's own logging API, through which Hummingbird and NIO log, in Journal, HTTP
 and the executable's entry alone.
 
@@ -1373,7 +1380,7 @@ What the server or an SDK needs is taken in this order:
 
 1. What the language or the platform has built in: Foundation's Codable, the platform's zlib, and an SDK's HTTP
    client (URLSession on Apple platforms, where it is the mature one; HttpURLConnection on Android).
-2. Else the package published by the format's or the language's own project: swift-protobuf, swift-argument-parser,
+2. Else the package published by the format's or the language's own project: swift-argument-parser,
    swift-collections, swift-syntax, swift-log, kotlinx.serialization, zstd's own SwiftPM package, and outbound HTTP (the CLI's
    calls to the server, the test harness's) by AsyncHTTPClient, the Swift Server Workgroup's client
    on SwiftNIO, the same on Linux and macOS: on Linux URLSession is FoundationNetworking, a separate implementation
@@ -1387,7 +1394,9 @@ What the server or an SDK needs is taken in this order:
    routes and turns a request into a call with the server's own values and a result into a response, as only Store
    imports OneSQLite. NIO's types stay in HTTP and Outbound: an import is internal unless it says `public`, so the compiler
    refuses one in a declaration Outbound exports.
-4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand.
+4. A coder or decoder of a standard format (JSON, protobuf, zlib, zstd) is never written by hand, but for one: the
+   Tombstone target reads protobuf's wire format itself, for the dozen fields of `tombstone.proto` it reads and the
+   messages `keptTombstone` walks, since a package and its generated code for them would be most of the target.
 5. The API between the SDKs and the server is the owner's OneRPC (github.com/at-least/OneRPC, at an exact tag, in
    Gate alone): both sides' types and calls are generated from one schema, sdk/swift/Schema/v1, so neither side's
    code can drift from the other's, and what it generates is plain Codable and kotlinx.serialization, which rules 1 and
@@ -1469,16 +1478,14 @@ What the server or an SDK needs is taken in this order:
     Depends on 1, 9. Tests: `eachKindOfSymbolFileIsFoundByItsId`, `aMappingWithoutAMapIdIsRefused`,
     `aSymbolFileDeclaredPastTheLimitIsRefusedUnread`,
     `aDeletedProjectTakesItsFilesAndItsKeys`.
-11. **Reports read and symbolicated.** `Tombstone` (`tombstone.proto` pinned to one AOSP tag, the generated Swift
-    committed, regenerated by scripts/tombstone-proto.sh naming that tag, protoc's and protoc-gen-swift's versions; its
-    last line records its inputs' hash, the .proto's and the script's, which the gate compares, so it needs neither
-    protoc nor the network; the gate's Dictionary check leaves protoc-gen-swift's output alone, where a proto map is
-    one), `Reports` (an exit record's crash, hang or kill; the ANR dump's main thread;
+11. **Reports read and symbolicated.** `Tombstone` (its own reader of protobuf's wire format for the dozen fields
+    of `tombstone.proto` it reads, at one AOSP tag: a package and its generated code for them would be most of the
+    target), `Reports` (an exit record's crash, hang or kill; the ANR dump's main thread;
     a MetricKit diagnostic's crashed thread), `Symbolicate` (pure, given the symbol files' bytes), the worker, which
     logs how many frames had a symbol file and still got no name (so a reader's gap shows in production) and names
     each file that was there and did not parse (`unreadable_files`, an upload to make again), and the
-    `event` tool. Depends on 2, 3, 10. Tests: recorded tombstones, ANR dumps and the iPhone payload; a too-deep
-    tombstone; `aReportLeftWaitingByAStopIsSymbolicatedAtStart`, `aLateSymbolFileLeavesStoredReportsAlone`,
+    `event` tool. Depends on 2, 3, 10. Tests: recorded tombstones, ANR dumps and the iPhone payload; a tombstone
+    holding a group; `aReportLeftWaitingByAStopIsSymbolicatedAtStart`, `aLateSymbolFileLeavesStoredReportsAlone`,
     `anEventIsItsBodyBesideItsFrames`, `aReportWaitsWhileTheDatabaseFailsAndIsReadOnceItAnswers`.
 12. **Grouping and counts.** `Grouping`, `Keep`, the counts and debug ids in the worker's transaction, crashed sessions,
     and the `groups`, `timeline` and `events` tools. Depends on 11. Tests: `aLaunchIsOneSessionWhateverItsBatches`,

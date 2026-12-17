@@ -25,7 +25,7 @@ public enum Role {
     "https://github.com/apple/swift-argument-parser.git",
     "https://github.com/swift-server/async-http-client.git",
     "https://github.com/apple/swift-crypto.git",
-    "https://github.com/apple/swift-protobuf.git", "https://github.com/apple/swift-log.git",
+    "https://github.com/apple/swift-log.git",
   ]
   /// The one package server/Package.swift takes by path: the Swift SDK's, for VigilWire and VigilWireServer.
   public static let serverPackageFolder = "/sdk/swift"

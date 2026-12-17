@@ -39,8 +39,6 @@ let package = Package(
     .package(url: "https://github.com/swift-server/async-http-client.git", exact: "1.37.1"),
     // SHA-256 of a token and of a diagnostic: Apple's package, already built for AsyncHTTPClient
     .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.2.0"),
-    // the tombstone's types, generated from Android's tombstone.proto by scripts/tombstone-proto.sh
-    .package(url: "https://github.com/apple/swift-protobuf.git", exact: "1.43.0"),
     // the language's own logging API, through which Hummingbird and NIO log; Journal writes its records as JSON lines
     .package(url: "https://github.com/apple/swift-log.git", exact: "1.18.0"),
   ],
@@ -84,15 +82,14 @@ let package = Package(
     .target(
       name: "Ingest",
       dependencies: [
-        "Domain", "Reports", .product(name: "VigilWire", package: "swift"),
+        "Budget", "Domain", "Reports", .product(name: "VigilWire", package: "swift"),
         .product(name: "Crypto", package: "swift-crypto"),
       ],
       swiftSettings: strict),
     .testTarget(
       name: "IngestTests",
       dependencies: [
-        "Ingest", "Domain", "Reports", "Tombstone",
-        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
+        "Ingest", "Domain", "Reports", "CraftedInputs",
         .product(name: "VigilWire", package: "swift"),
       ],
       swiftSettings: strict),
@@ -190,13 +187,11 @@ let package = Package(
       swiftSettings: strict),
     .target(
       name: "Tombstone",
-      dependencies: ["Budget", .product(name: "SwiftProtobuf", package: "swift-protobuf")],
-      exclude: ["tombstone.proto"], swiftSettings: strict),
+      dependencies: ["Budget"], swiftSettings: strict),
     .testTarget(
       name: "TombstoneTests",
       dependencies: [
         "Tombstone", "Budget", "CraftedInputs",
-        .product(name: "SwiftProtobuf", package: "swift-protobuf"),
       ],
       swiftSettings: strict),
     .target(

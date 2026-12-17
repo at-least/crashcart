@@ -1,4 +1,4 @@
-import Budget
+public import Budget
 import Domain
 public import Foundation
 import Tombstone
@@ -72,12 +72,12 @@ enum ExitReason {
 let importanceVisible: Int32 = 200
 let sigkill: Int32 = 9
 
-/// `exit` as the server keeps it: a native crash's tombstone without what `keptTombstone` leaves out (the process's
-/// logcat tail, open files, command line and memory dumps), which ingest drops before the body is written. A trace that
-/// is no tombstone (an ANR's text dump, or bytes `read` will find unreadable) is kept as it came.
-public func kept(_ exit: AndroidExit) -> AndroidExit {
+/// `exit` as the server keeps it: a native crash's tombstone with only what `keptTombstone` keeps (not the process's
+/// logcat tail, open files, command line or memory), which ingest writes as the body. A trace that is no tombstone (an
+/// ANR's text dump, or bytes whose fields are no protobuf, which `read` refuses too) is kept as it came.
+public func kept(_ exit: AndroidExit, budget: inout WorkBudget) -> AndroidExit {
   guard exit.reason == ExitReason.crashNative, let trace = exit.trace,
-    let tombstone = keptTombstone(Array(trace))
+    let tombstone = keptTombstone(Array(trace), budget: &budget)
   else { return exit }
   var kept = exit
   kept.trace = Data(tombstone)

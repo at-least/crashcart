@@ -126,7 +126,15 @@ func read(_ input: Input) {
       sharing: maxBytes)
   case .tombstone:
     var budget = WorkBudget(reading: input.bytes.count)
-    _ = try? readTombstone(input.bytes, budget: &budget)
+    let crash = try? readTombstone(input.bytes, budget: &budget)
+    // a tombstone the worker reads is kept stripped, never stored as it came
+    var keeping = WorkBudget(reading: input.bytes.count)
+    let kept = keptTombstone(input.bytes, budget: &keeping)
+    if crash != nil && kept == nil {
+      fail(
+        "keptTombstone refused a tombstone readTombstone read, which would be stored as it came; the input is in \(output.path)"
+      )
+    }
   case .metricKit:
     var budget = WorkBudget(reading: input.bytes.count)
     _ = try? Reports.read(.metricKitDiagnostic, body: Data(input.bytes), budget: &budget)

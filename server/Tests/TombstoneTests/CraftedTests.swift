@@ -10,5 +10,6 @@ import Testing
   let trace = Crafted.tombstone(frames: 100_000, mappings: 100_000)
   var budget = WorkBudget(reading: trace.count)
   #expect(try readTombstone(trace, budget: &budget).frames.count == 100_000)
-  #expect(budget.stepsSpent == 200_000)
+  // a field a step (the frames', their fields', the mappings' and theirs): a scan would be 10^10
+  #expect(budget.stepsSpent < 1_000_000)
 }

@@ -1,12 +1,10 @@
+import CraftedInputs
 import Domain
 import Foundation
 import Ingest
 import Reports
-import SwiftProtobuf
 import Testing
 import VigilWire
-
-@testable import Tombstone
 
 func at(_ milliseconds: Int64) -> Date {
   Date(timeIntervalSince1970: Double(milliseconds) / 1000)
@@ -138,15 +136,14 @@ extension API.SendRecords.Input {
 /// does not keep; an ANR's text dump is stored as it came.
 @Test func aNativeCrashsTombstoneIsStoredWithoutTheProcesssLogs() throws {
   var batch = androidBatch()
-  var log = LogMessage()
-  log.message = "user 42 signed in with password hunter2"
-  var buffer = LogBuffer()
-  buffer.name = "main"
-  buffer.logs = [log]
-  var tombstone = Tombstone()
-  tombstone.logBuffers = [buffer]
+  // a tombstone of a tid and a logcat tail (log_buffers, 18: a buffer's name, 1, and a message, 2, whose text is 7)
+  let tid = Protobuf.varint(6, 7)
+  let logs = Protobuf.message(
+    18,
+    Protobuf.message(1, Array("main".utf8))
+      + Protobuf.message(2, Protobuf.message(7, Array("password hunter2".utf8))))
   let dump = Data("----- pid 4243 at 2026-01-01 -----\n".utf8)
-  let trace = Data(try tombstone.serializedBytes() as [UInt8]).base64EncodedString()
+  let trace = Data(tid + logs).base64EncodedString()
   try batch.changeExit(1) {
     $0.reason = 5
     $0.traceBase64 = trace
@@ -156,7 +153,7 @@ extension API.SendRecords.Input {
     try JSONDecoder().decode(AndroidExit.self, from: $0.body).trace
   }
   let keptTrace = try #require(stored.first ?? nil, "the native crash's stored trace")
-  #expect(try Tombstone(serializedBytes: keptTrace).logBuffers.isEmpty)
+  #expect(Array(keptTrace) == tid)
   #expect(stored.last == dump)
 }
 

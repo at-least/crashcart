@@ -54,7 +54,7 @@ public let maxFramesPerException = 1_024
 public enum UnreadTrace: String, Equatable, Sendable, Codable, CaseIterable {
   /// The record holds no trace: Android's buffer of tombstones was overwritten.
   case noTombstone
-  /// The trace is not a tombstone's protobuf, or nests past the depth a tombstone has.
+  /// The trace is not a tombstone's protobuf, or holds a group, which no tombstone has.
   case notATombstone
   /// The tombstone names no signal, or no thread with its tid.
   case noCrashingThread

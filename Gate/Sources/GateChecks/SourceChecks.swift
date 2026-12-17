@@ -105,10 +105,6 @@ private final class Checker: SyntaxVisitor {
   }
 
   var isSource: Bool { !file.isTest }
-  /// protoc-gen-swift's output, held by its regeneration: a proto `map` is a Dictionary there.
-  var isProtocGenerated: Bool {
-    file.path.hasSuffix(".pb.swift") && file.text.hasPrefix("// DO NOT EDIT.\n")
-  }
   var isDecision: Bool { isSource && Role.decisionTargets.contains(file.target) }
   /// swift-log is the libraries' (Hummingbird's, NIO's): Journal writes their records, HTTP hands Hummingbird its
   /// Logger, and the executable's entry bootstraps it; the server's own lines are journal(_:)'s typed events.
@@ -326,7 +322,7 @@ private final class Checker: SyntaxVisitor {
   /// A loop of a reader whose turns do not each draw a step from its budget, and that does not say why its bound
   /// needs none; or one that says so and draws too, whose marker would hide a later loss of the draw.
   func refuseUnbudgeted(_ loop: some StmtSyntaxProtocol, body: CodeBlockSyntax) {
-    guard isSource, Role.budgetedReaders.contains(file.target), !isProtocGenerated else { return }
+    guard isSource, Role.budgetedReaders.contains(file.target) else { return }
     let holder = loop.parent?.as(LabeledStmtSyntax.self).map(Syntax.init) ?? Syntax(loop)
     let isMarked = holder.leadingTrivia.contains(where: isBoundedMarker)
     let forIn = loop.as(ForStmtSyntax.self)
@@ -341,8 +337,8 @@ private final class Checker: SyntaxVisitor {
       refuse(
         loop,
         "\(file.target) reads input from outside, and each turn of its for, while and repeat loops draws a step "
-          + "from the reader's WorkBudget: open the loop's body with `try budget.step()` (DebugInfo's "
-          + "`try budget.draw()`), the budget being a local or parameter named `budget`"
+          + "from the reader's WorkBudget: open the loop's body with `try budget.step()` (DebugInfo's and "
+          + "Tombstone's `try budget.draw()`), the budget being a local or parameter named `budget`"
           + (filters
             ? "; a for-in with a where clause or a case pattern skips the body on some turns, so filter with a "
               + "guard after the draw"
@@ -375,7 +371,7 @@ private final class Checker: SyntaxVisitor {
   /// In a budgeted reader: a closure that iterates input as a loop does, unless its statement says why its bound needs
   /// no draw, and a budget the reader makes for itself rather than takes from its caller.
   func refuseUnbudgetedCall(_ node: FunctionCallExprSyntax, called: String?) {
-    guard isSource, Role.budgetedReaders.contains(file.target), !isProtocGenerated else { return }
+    guard isSource, Role.budgetedReaders.contains(file.target) else { return }
     let isMethod = node.calledExpression.is(MemberAccessExprSyntax.self)
     let iterates =
       (isMethod && (called == "forEach" || called == "reduce"))
@@ -651,7 +647,6 @@ private final class Checker: SyntaxVisitor {
 
   /// Once per holder: a declaration such as `var counts: [K: V] = [:]` is one finding.
   func refuseUnordered(_ node: some SyntaxProtocol, kind: String = "Dictionary") {
-    guard !isProtocGenerated else { return }
     let holder = self.holder(of: node)
     guard markedHolders.insert(holder.id).inserted else { return }
     if holder.leadingTrivia.contains(where: isLookupMarker) { return }

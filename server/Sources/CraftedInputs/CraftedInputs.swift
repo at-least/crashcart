@@ -219,17 +219,20 @@ public enum Crafted {
   /// A tombstone whose crashing thread has `frames` frames and whose process has `mappings` mappings with a build id,
   /// none of them the frames'.
   public static func tombstone(frames: Int, mappings: Int) -> [UInt8] {
-    var thread = varint(1, 7)
+    var thread = Protobuf.varint(1, 7)
     for i in 0..<frames {
-      thread += message(
-        4, varint(1, UInt64(i)) + message(6, Array("libx.so".utf8)) + message(8, Array("aa".utf8)))
+      thread += Protobuf.message(
+        4,
+        Protobuf.varint(1, UInt64(i)) + Protobuf.message(6, Array("libx.so".utf8))
+          + Protobuf.message(8, Array("aa".utf8)))
     }
     var mapped: [UInt8] = []
     for i in 0..<mappings {
-      mapped += message(17, message(8, Array("b\(i)".utf8)) + varint(9, 0x1000))
+      mapped += Protobuf.message(
+        17, Protobuf.message(8, Array("b\(i)".utf8)) + Protobuf.varint(9, 0x1000))
     }
-    return varint(6, 7) + message(10, message(2, Array("SIGSEGV".utf8)))
-      + message(16, varint(1, 7) + message(2, thread)) + mapped
+    return Protobuf.varint(6, 7) + Protobuf.message(10, Protobuf.message(2, Array("SIGSEGV".utf8)))
+      + Protobuf.message(16, Protobuf.varint(1, 7) + Protobuf.message(2, thread)) + mapped
   }
 }
 
@@ -350,20 +353,27 @@ private func compressedZeros(_ count: Int) -> [UInt8] {
   return out
 }
 
-private func varint(_ field: UInt64, _ value: UInt64) -> [UInt8] {
-  encodeVarint(field << 3) + encodeVarint(value)
-}
-
-private func message(_ field: UInt64, _ body: [UInt8]) -> [UInt8] {
-  encodeVarint(field << 3 | 2) + encodeVarint(UInt64(body.count)) + body
-}
-
-private func encodeVarint(_ value: UInt64) -> [UInt8] {
-  var value = value
-  var bytes: [UInt8] = []
-  while value >= 0x80 {
-    bytes.append(UInt8(value & 0x7f) | 0x80)
-    value >>= 7
+/// Protobuf's wire format (protobuf.dev/programming-guides/encoding), as a crafted tombstone is written: written
+/// here apart from the Tombstone target's own writer, so a test's bytes do not come from the code it tests.
+public enum Protobuf {
+  /// A protobuf varint field: its tag, then its value.
+  public static func varint(_ field: UInt64, _ value: UInt64) -> [UInt8] {
+    encodeVarint(field << 3) + encodeVarint(value)
   }
-  return bytes + [UInt8(value)]
+
+  /// A protobuf length-delimited field (a string, bytes or a message): its tag, its length, then its body.
+  public static func message(_ field: UInt64, _ body: [UInt8]) -> [UInt8] {
+    encodeVarint(field << 3 | 2) + encodeVarint(UInt64(body.count)) + body
+  }
+
+  /// A protobuf varint's bytes, 7 bits each, low first.
+  public static func encodeVarint(_ value: UInt64) -> [UInt8] {
+    var value = value
+    var bytes: [UInt8] = []
+    while value >= 0x80 {
+      bytes.append(UInt8(value & 0x7f) | 0x80)
+      value >>= 7
+    }
+    return bytes + [UInt8(value)]
+  }
 }
