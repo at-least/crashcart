@@ -6,9 +6,8 @@ import Synchronization
 /// The SQLite file, the one way to it: a write is one transaction (`write`), a read one snapshot (`read`).
 public final class Store: Sendable {
   private let database: SQLiteDatabase
-  /// The tests' lever on a database that fails under a running server: while a file is at this path, every write
-  /// throws `StoreError.failingByLever` before it reaches SQLite, and every read too unless the file's text is
-  /// `writes`, a writer that fails beside readers that answer.
+  /// The tests' lever on a database that fails, is slow, or holds its writes under a running server, while a file is at
+  /// this path: its text picks which, as `leverText` says.
   private let failingWhileFileAt: String?
   private let writesBegun = Mutex(0)
 

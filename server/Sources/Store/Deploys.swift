@@ -26,7 +26,6 @@ public struct GroupWindowCount: Equatable, Sendable {
 
 /// What a deploy's range is computed from.
 public struct RangeInputs: Equatable, Sendable {
-  public var release: ReleaseID
   /// The release's registered commits, newest first; nil when it was never registered.
   public var commits: [CommitSHA]?
   /// Whether a deploy came before it in the service.
@@ -134,7 +133,7 @@ extension ReadTx {
     guard
       let row = try db.row(
         """
-        SELECT deploys.release_id, releases.commits, deploys.previous_id IS NOT NULL AS has_previous,
+        SELECT releases.commits, deploys.previous_id IS NOT NULL AS has_previous,
         (SELECT previous.commits FROM deploys AS before
         JOIN releases AS previous ON previous.id = before.release_id
         WHERE before.id = deploys.previous_id) AS previous_commits
@@ -142,7 +141,7 @@ extension ReadTx {
         """)
     else { throw StoreError.noDeploy(deploy) }
     return RangeInputs(
-      release: try row.raw("release_id"), commits: try commits(try row["commits"]),
+      commits: try commits(try row["commits"]),
       hasPrevious: try row["has_previous"],
       previousCommits: try commits(try row["previous_commits"]))
   }

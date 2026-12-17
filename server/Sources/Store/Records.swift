@@ -20,11 +20,6 @@ extension SQLiteRow {
     try decoded(T.self, try self[column])
   }
 
-  /// Nil for NULL.
-  func jsonIfAny<T: Decodable>(_ column: String) throws -> T? {
-    try (self[column] as String?).map { try decoded(T.self, $0) }
-  }
-
   private func known<T>(_ value: T?, _ column: String) throws -> T {
     guard let value else {
       throw StoreError.unknownValue(column: column, type: "\(T.self)")

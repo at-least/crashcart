@@ -10,13 +10,6 @@ public struct LookedAt: Equatable, Sendable {
   public var look: Look
   /// The findings its verdict opened.
   public var opened: [FindingID]
-  /// The fixed findings it verified or reopened, with where each went.
-  public var moved: [(FindingID, FindingState)]
-
-  public static func == (a: LookedAt, b: LookedAt) -> Bool {
-    a.deploy == b.deploy && a.look == b.look && a.opened == b.opened
-      && a.moved.map(\.0) == b.moved.map(\.0) && a.moved.map(\.1) == b.moved.map(\.1)
-  }
 }
 
 /// What one due deploy's look did.
@@ -136,10 +129,10 @@ private func lookAt(_ deploy: DueDeploy, now: Timestamp, tx: WriteTx) throws -> 
     }
   }
   guard case .decide = look else {
-    return LookedAt(deploy: deploy.id, look: look, opened: opened, moved: [])
+    return LookedAt(deploy: deploy.id, look: look, opened: opened)
   }
-  let moved = try judgeFixes(of: deploy, evidence: evidence, groups: groups, now: now, tx: tx)
-  return LookedAt(deploy: deploy.id, look: look, opened: opened, moved: moved)
+  try judgeFixes(of: deploy, evidence: evidence, groups: groups, now: now, tx: tx)
+  return LookedAt(deploy: deploy.id, look: look, opened: opened)
 }
 
 /// What a verdict's regression does to the findings of its subject: an open or fixed one notes it, a verified one is
@@ -181,11 +174,10 @@ private func settle(
 /// Judges each fixed finding whose commit this deploy's release holds, on this deploy's window after.
 private func judgeFixes(
   of deploy: DueDeploy, evidence: Evidence, groups: [GroupWindowCount], now: Timestamp, tx: WriteTx
-) throws -> [(FindingID, FindingState)] {
+) throws {
   // the build holds the fix only when its own registered commits do: a range says what changed since the previous
   // deploy, and an old build deployed after a newer one holds none of the newer one's commits
   let held = try tx.read.registeredCommits(of: deploy.releaseID) ?? []
-  var moved: [(FindingID, FindingState)] = []
   for finding in try tx.read.fixedFindings(service: deploy.serviceID) {
     guard case .fixed(let commit, _, _) = finding.state, held.contains(commit) else { continue }
     var groupEvents = WholeCount(problems: 0)
@@ -208,9 +200,7 @@ private func judgeFixes(
     }
     let state = try next(finding.state, event, now: now)
     try tx.move(finding.id, to: state, by: vigil, at: now)
-    moved.append((finding.id, state))
   }
-  return moved
 }
 
 /// The author of what vigil itself writes in a finding's log.

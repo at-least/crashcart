@@ -72,7 +72,6 @@ public struct LogsCursor: Equatable, Sendable {
 }
 
 public struct LogsAnswer: Equatable, Sendable {
-  public var window: Window
   public var lines: [LogLine]
   /// The answer stopped at `limit` lines: where the next page starts.
   public var cutAt: LogsCursor?
@@ -138,11 +137,11 @@ extension Service {
         atMilliseconds: $0.at.milliseconds, instance: $0.instance, version: $0.version,
         build: $0.build, severity: $0.severity, message: $0.message)
     }
-    guard let cut else { return LogsAnswer(window: window, lines: lines, cutAt: nil) }
+    guard let cut else { return LogsAnswer(lines: lines, cutAt: nil) }
     // the next page starts at the first line not shown, past the lines at its time this page and those before it
     // showed: of the first skip + limit lines, those not before that time
     return LogsAnswer(
-      window: window, lines: lines,
+      lines: lines,
       cutAt: LogsCursor(fromMilliseconds: cut.next.milliseconds, skip: skip + limit - cut.before))
   }
 

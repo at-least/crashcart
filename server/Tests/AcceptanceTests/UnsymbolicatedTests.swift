@@ -457,3 +457,20 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
   #expect(new.contains("The commits the deploy brought, newest first:\n\n- \(c9)"), "\(new)")
   #expect(!new.contains("No commit of this deploy is a suspect yet"))
 }
+
+/// A crash of a release no install of which reached the server (an exit record of the release before an update) names
+/// its file in the setup item as the launch's own release's crash does: a release any production report named is
+/// production's.
+@Test func aSetupGapNamesTheFileOfAReleaseOnlyAReportNamed() async throws {
+  try await withServer { server in
+    let key = try await createProject(server, "shop")
+    let agent = try await createToken(server, "daily-agent")
+    var exit = try nativeCrash(pid: 1)
+    exit.releaseVersion = "1.0"
+    exit.releaseBuild = "1.0"
+    try await launches(server, key: key, version: "2.0", count: 4, exits: [exit])
+    let listed = try await work(server, token: agent, all: true)
+    #expect(listed.map(\.id) == ["setup-shop"])
+    #expect((listed.first?.gaps ?? []).compactMap(\.debugID) == [libcrasher])
+  }
+}

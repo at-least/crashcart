@@ -547,6 +547,9 @@ actor DeployRows {
       let error = try #require(try errors(Data(refused.stdout.utf8)).first)
       #expect(error.code == "STATE_ERROR")
       #expect(error.detail.contains("leaves the list when the missing symbol file is uploaded"))
+      #expect(
+        error.detail.contains("vigil-admin binary declare shop <binary> --reason"),
+        "\(error.detail)")
     }
     #expect(try await work(server, token: agent).map(\.id) == ["setup-shop"])
     let unknown = try await verb(

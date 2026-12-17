@@ -453,7 +453,7 @@ let launch = ReportLaunch(
         releaseID: release,
         instance: "i\(index)", receivedAt: now, kind: .androidExit, blobKey: "r\(index)",
         launch: launch, attempts: 0)
-      return try tx.countError(report, in: group).inRelease
+      return try tx.countError(report, in: group)
     }
   }
   #expect(counted == Array(1...installsPerHour + 1))
@@ -947,4 +947,24 @@ final class QueryEnd: Sendable {
   }
   // the reopening deploy logs its recurrence where it reopens, which settles it then
   #expect(settled == [true, false, false])
+}
+
+/// A debug launch's report, still waiting for the worker, holds no production deploy's verdict back: it counts toward
+/// no rule, and only a production launch's unread report is counted.
+@Test func aWaitingDebugReportIsNoUnreadReportOfItsRelease() async throws {
+  let (store, _) = try await makeStore()
+  let unread = try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    var debug = launch
+    debug.counts = false
+    for (key, launch) in [("debug", debug), ("production", launch)] {
+      _ = try tx.insertReport(
+        service: service, release: release, instance: "i", at: now, kind: .androidExit,
+        dedupeKey: key, loggedAt: nil, blobKey: "reports/\(key)", launch: launch)
+    }
+    return try tx.read.unreadReports(release: release, since: now.adding(-60_000_000))
+  }
+  #expect(unread == 1)
 }

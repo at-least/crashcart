@@ -242,12 +242,14 @@ extension ReadTx {
     try db.value("SELECT COUNT(*) FROM reports WHERE next_try_at IS NOT NULL") ?? 0
   }
 
-  /// The release's reports since `since` the worker has not read, or whose read failed.
+  /// The release's reports since `since` the worker has not read, or whose read failed, of production launches: a
+  /// debug launch's report counts toward no rule, so its read holds no verdict back.
   public func unreadReports(release: ReleaseID, since: Timestamp) throws -> Int {
     try db.value(
       """
       SELECT COUNT(*) FROM reports WHERE release_id = \(release.rawValue) AND received_at >= \(since.rawValue)
       AND (symbolication = \(sql: waitingLiteral) OR next_try_at IS NOT NULL)
+      AND json_extract(launch, '$.counts')
       """) ?? 0
   }
 }

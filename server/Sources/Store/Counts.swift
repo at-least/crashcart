@@ -25,13 +25,6 @@ public enum StoreError: Error, Equatable, Sendable {
   case unknownValue(column: String, type: String)
 }
 
-/// What one error adds to its group's counts, in the worker's transaction.
-public struct CountedError: Sendable {
-  public var group: GroupID
-  /// The group's reports in the report's release, this one counted.
-  public var inRelease: Int
-}
-
 extension WriteTx {
   /// The group of the fingerprint, adding it with `release` as the release of its first production report.
   public func group(
@@ -52,7 +45,9 @@ extension WriteTx {
     return id
   }
 
-  public func countError(_ report: WaitingReport, in group: GroupID) throws -> CountedError {
+  /// Adds the error to its group's counts, in the worker's transaction; answers the group's reports in the report's
+  /// release, this one counted.
+  public func countError(_ report: WaitingReport, in group: GroupID) throws -> Int {
     try db.execute(
       """
       UPDATE reports SET group_id = \(group.rawValue) WHERE id = \(report.id.rawValue)
@@ -93,7 +88,7 @@ extension WriteTx {
         SELECT events FROM group_releases WHERE group_id = \(group.rawValue)
         AND release_id = \(report.releaseID.rawValue)
         """) ?? 0
-    return CountedError(group: group, inRelease: inRelease)
+    return inRelease
   }
 
   /// Counts an error that made no group for its release, with the symbol files it lacked, sorted; answers the

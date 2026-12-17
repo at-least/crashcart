@@ -31,7 +31,8 @@ private struct Payload: Decodable {
   var crashDiagnostics: [CrashDiagnostic]?
 }
 
-func readDiagnostic(_ body: Data, budget: inout WorkBudget) throws(Unresolved) -> SentReport {
+/// No budget is drawn: JSONDecoder bounds the payload's nesting, and the one loop walks a path of it.
+func readDiagnostic(_ body: Data) throws(Unresolved) -> SentReport {
   let payload: Payload
   do {
     payload = try JSONDecoder().decode(Payload.self, from: body)

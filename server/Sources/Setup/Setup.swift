@@ -80,7 +80,7 @@ extension Gap {
   }
 }
 
-/// The admin command that declares `binary` symbol-less, as a gap's step and a refusal say it.
+/// The admin command that declares `binary` symbol-less, as a gap's step and the setup item's refusal say it.
 public func declareCommand(project slug: String, binary: String) -> String {
   "vigil-admin binary declare \(slug) \(binary) --reason <why it has no symbol file>"
 }

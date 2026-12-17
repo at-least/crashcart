@@ -57,7 +57,7 @@ public func read(_ kind: ReportKind, body: Data, budget: inout WorkBudget) throw
     }
     return try read(exit, budget: &budget)
   case .metricKitDiagnostic:
-    return try readDiagnostic(body, budget: &budget)
+    return try readDiagnostic(body)
   case .loggedError:
     guard let logged = try? JSONDecoder().decode(LoggedError.self, from: body) else {
       throw .notALoggedError

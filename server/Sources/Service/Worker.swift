@@ -145,9 +145,9 @@ extension Service {
       let group = try tx.group(
         service: report.serviceID, fingerprint: key.fingerprint, title: key.title,
         outcome: key.outcome, release: report.releaseID)
-      let counted = try tx.countError(report, in: group)
+      let reportsInRelease = try tx.countError(report, in: group)
       keeps = keepsBody(
-        reportsInRelease: counted.inRelease,
+        reportsInRelease: reportsInRelease,
         keptThisHour: try tx.read.keptBodies(of: group, inHourOf: report.receivedAt) - 1)
     }
     if !keeps {
