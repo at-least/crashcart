@@ -233,7 +233,7 @@ window's rows, never the table's.
   error's `count` feeds none (5.1): `error_minutes(group,
   release, minute, count)`, `group_releases(group, release, events)`, `unsymbolicated_minutes(release, minute, missing
   JSON, count)` (the unsymbolicated errors, by the sorted symbol files each lacked), `group_installs(group, hour,
-  instance)` capped at `InstallsPerHour`, `group_shares(group, dimension, value, count)` over `os_version` and
+  instance)` capped at `installsPerHour`, `group_shares(group, dimension, value, count)` over `os_version` and
   `device_model`, `operation_minutes(service, release, name, origin, minute, count, failed, over_budget, durations JSON, problems)`
   (`count`, `failed`, `over_budget` and `durations`, a histogram of fixed buckets, `durationBuckets`, by weight, from
   which a percentile is read, over the sampled operations alone, the rate rules' population, one row an origin
@@ -898,7 +898,7 @@ installs.
   whoever fills the gap to read. The keep rule is a pure function of the counts.
 - Rules and counts read only the aggregates, never report, line or operation rows, so a sweep cannot make a group look
   resolved: `group_releases` is never swept, or a swept count would read as new and open a false new_error.
-- Distinct installs are an exact set of up to `InstallsPerHour` (10) per group and hour, said as "at least" past it:
+- Distinct installs are an exact set of up to `installsPerHour` (10) per group and hour, said as "at least" past it:
   no rule needs more than a small exact count, so no HyperLogLog.
 - Reports, bodies, lines, operations, batches and their counts (the count minutes, the installs' hours, `tool_days`)
   are kept 30 days (`keptDays`, which the apps' privacy labels declare); rows from the start of that day, by their
@@ -924,17 +924,18 @@ installs.
   which a baseline has.
 - An app's verification first looks an hour after its deploy (at the deploy its release has three installs), then
   hourly, and decides
-  when the release has `sessionsToDecide` sampled sessions and every report of its window after is read (a waiting or failed
-  report's crash is not yet counted, and a verdict without it would pass a release that crashed), or at
-  `AdoptionDeadline`
+  when the release has `sessionsToDecide` sampled sessions and every production launch's report of its window after is read (a
+  waiting or failed report's crash is not yet counted, and a verdict without it would pass a release that crashed; a
+  debug launch's report counts toward no rule, so it holds nothing back), or at
+  `adoptionDeadline`
   (14 days), since an app reaches users over days of review and staged rollout. `sessionsToDecide` is the sessions
-  in which a doubled crash rate would show 5 crashes, `ceil(5 / (2 × smoothedRate))`, held between `MinSessions` (100)
+  in which a doubled crash rate would show 5 crashes, `ceil(5 / (2 × smoothedRate))`, held between `minSessions` (100)
   and 5,000, counted as sampled, not by weight: the test's power is in what was sampled, so a low rate makes a deploy
   decide later; waiting dilutes the early bias, since a crash ends a session at once and a healthy one ends when the
   user leaves. The window before is as long as the window after, over the service's other releases. A halted rollout
   ends inconclusive at the deadline unless a rule found a regression. No data is `inconclusive`, never `pass`.
 - A server's verification looks hourly too, and decides at `ServerWindow` (24 hours, a guess, measured on no app: one day's cycle of its
-  traffic) after its deploy, when every report of its window is read; its exposure is its sampled root operations,
+  traffic) after its deploy, when every production launch's report of its window is read; its exposure is its sampled root operations,
   with `MinRoots` (1,000, a guess, measured on no app) of them on each side for a pass. A server's next deploy ends a window still
   watching, decided on what it holds, but for `volume` (below).
 - A look counts whole minutes: the window after runs from the deploy's minute to the look's, or to the deadline's for
@@ -984,7 +985,7 @@ installs.
   - `error_rate`: a group's count `rose` over what its count in the window before predicts, `(before + 1) /
     exposure_before × exposure_after` (+1 smoothed, so a group absent before is not infinitely surprising).
   - `crash_rate`, an app's alone: crashed sessions `rose` over `(crashed_before + 1) / sessions_before ×
-    sessions_after` (+1 smoothed, so a window with no crash still shows a doubling), with at least `MinSessions` on
+    sessions_after` (+1 smoothed, so a window with no crash still shows a doubling), with at least `minSessions` on
     each side.
   - `failure_rate`: an operation's failures `rose` over the sum, over its origins, of `(failed_before + 1) /
     count_before × count_after`, its sampled operations on each side, so each term is one population (6.3); an
@@ -1009,7 +1010,7 @@ installs.
   service's sessions say nothing of another's errors. A fixed finding is judged at each decided verification of a
   deploy of its subject's service whose release's own registered commits hold its commit (an old build deployed after a newer one holds none of the newer
   one's commits, whatever the ranges say; an unregistered release judges no fix), on that deploy's window after:
-  - A crash or hang group's event at all is a recurrence, and `MinSessions` sessions sampled without one verify it,
+  - A crash or hang group's event at all is a recurrence, and `minSessions` sessions sampled without one verify it,
     a group's fix as a crash rate's: the test's power is in what was sampled, so a low rate verifies later, never falsely.
   - A rate-like subject (a logged error's group, `error_rate`, `crash_rate`, `failure_rate`) is verified when its rate
     falls under a fifth of the rate the finding was opened at, or under the rate before the regression where that is
@@ -1020,7 +1021,7 @@ installs.
     it, each on the rule's own minimum.
   - Any of these in a window with unsymbolicated errors verifies no fix: any of those may be the error the fix was
     for, though a recurrence the window shows still reopens one. Too little exposure, or such a window, leaves it fixed
-    for the next deploy, and `status` says one no deploy settles as an `unsettledFix`: past `FixStaleAfter` with no
+    for the next deploy, and `status` says one no deploy settles as an `unsettledFix`: past `fixStaleAfter` with no
     deploy holding its commit still watching, whether none holds it, one decided on too little exposure or on a
     window with unsymbolicated errors, or one was registered after its verdict, which judged no fix. Its words say
     which: each decided deploy whose release registered the commit is an `UnsettledFix` (the deploy, and
@@ -1061,7 +1062,7 @@ installs.
   lacks: a service's unsymbolicated errors of the last week are a status line from the first (`unsymbolicated`),
   naming the files they lacked and the setup item's brief. It is computed when read, as the setup gaps are, and leaves
   once the week holds none; it opens no finding.
-- `FixStaleAfter` is 7 days: a fix no deploy has settled by then was likely merged under another commit or never
+- `fixStaleAfter` is 7 days: a fix no deploy has settled by then was likely merged under another commit or never
   merged, or its deploy could not judge it.
 
 ### 6.6 Periodic work

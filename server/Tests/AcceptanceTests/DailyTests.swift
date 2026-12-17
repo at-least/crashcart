@@ -307,7 +307,7 @@ func unsettledFindings(_ server: Server, _ credentials: Credentials) async throw
     findingOneOfTwo(credentials) { server in
       try await must(server, token: await credentials.agent, ["fix", "--id", "1", "--commit", c9])
       try await registerRelease(server, ci: await credentials.ci, "3.0", [c9, c2])
-      // fewer than MinSessions: 3.0 holds c9 and decides at its deadline without settling it
+      // fewer than minSessions: 3.0 holds c9 and decides at its deadline without settling it
       try await launches(server, key: await credentials.key, version: "3.0", count: 60)
     } + [
       (

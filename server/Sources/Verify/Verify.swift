@@ -39,8 +39,8 @@ public struct Windows: Equatable, Sendable {
   public var after: Exposure
   /// The groups with events in the deployed release in the window after.
   public var groups: [GroupCount]
-  /// The deployed release's reports in the window after the worker has not read, or whose read failed: their crashes
-  /// are not yet in the counts.
+  /// The deployed release's reports of production launches in the window after the worker has not read, or whose read
+  /// failed: their crashes are not yet in the counts.
   public var unread: Int
   /// The deployed release's errors in the window after that made no group.
   public var unsymbolicated: Unsymbolicated

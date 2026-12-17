@@ -110,7 +110,7 @@ public enum InconclusiveReason: String, Sendable, Codable, CaseIterable {
   case baseline
   /// The window held no session.
   case noData
-  /// `AdoptionDeadline` passed before the release had the sessions to decide.
+  /// `adoptionDeadline` passed before the release had the sessions to decide.
   case deadline
   /// The release had the sessions, but the window before had fewer than `minSessions`: its crash rate was compared
   /// with nothing, so no pass can be claimed.
