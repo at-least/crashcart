@@ -20,6 +20,15 @@ private func names(_ pointers: [(line: Int, text: String)]) -> [String] {
   #expect(pathPointers(in: Array(text.utf8)).map(\.line) == [1, 1, 1, 2, 2, 2, 2])
 }
 
+@Test func aPathUnderTheGateDebianOrGitHubsFolderIsAPointer() {
+  let text =
+    "Gate/Dockerfile, debian/section.sh and .github/workflows/gate.yml; not OneGate/Sources"
+  #expect(
+    names(pathPointers(in: Array(text.utf8))) == [
+      "Gate/Dockerfile", "debian/section.sh", ".github/workflows/gate.yml",
+    ])
+}
+
 @Test func aGlobAPlaceholderABuildProductAndAnotherRootsPathAreNoPointers() {
   let text = """
     server/Sources/*/Main.swift, server/testdata/{a,b}.txt, server/Tests/<target>/, scripts/$name.sh,

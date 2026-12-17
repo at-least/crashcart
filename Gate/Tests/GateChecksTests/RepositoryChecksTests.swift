@@ -73,6 +73,12 @@ private func repositoryWithOneName() -> [RepositoryFile] {
     findings.dropFirst(2).first?.message.hasPrefix("says \"deb" + "ug\n// fi" + "le\"") == true)
 }
 
+@Test func theOtherNameOfASymbolFileOverADocCommentsLinesIsRefused() {
+  let said = "/// the app's deb" + "ug\n/// fi" + "les are uploaded"
+  let files = repositoryWithOneName() + [RepositoryFile(path: "sdk/A.swift", text: said)]
+  #expect(otherSymbolFileNames(files).map(\.place) == ["sdk/A.swift:1"])
+}
+
 @Test func theCheckOfASymbolFilesNameSaysItReadsTooLittle() {
   #expect(otherSymbolFileNames(repositoryWithOneName()) == [])
   #expect(
@@ -220,6 +226,38 @@ private let gradle = """
     gradleDependencies(withoutIt, path: "build.gradle").map(\.message) == [
       "takes kotlinx-serialization-json 0 times, want once: the SDK encodes its batches with it"
     ])
+}
+
+@Test func aSecondDependenciesBlockIsRead() {
+  let second =
+    gradle + "\n\ndependencies {\n    implementation('com.squareup.okhttp3:okhttp:4.12.0') {\n"
+    + "        exclude group: 'org.jetbrains.kotlin'\n    }\n}\n"
+  #expect(
+    gradleDependencies(second, path: "build.gradle").map(\.message) == [
+      "takes `implementation('com.squareup.okhttp3:okhttp:4.12.0') {`: remove it, since an app gets the SDK "
+        + "with no dependency but kotlinx-serialization-json"
+    ])
+  #expect(gradleDependencies(second, path: "build.gradle").map(\.place) == ["build.gradle:16"])
+  let oneLine = gradle + "\ndependencies { implementation 'com.squareup.okhttp3:okhttp:4.12.0' }\n"
+  #expect(gradleDependencies(oneLine, path: "build.gradle").map(\.place) == ["build.gradle:14"])
+}
+
+@Test func aPluginAppliedInAnotherSpellingIsRead() {
+  #expect(
+    gradleDependencies(
+      gradle.replacing("id 'com.android.library'", with: "id(\"com.android.library\")"),
+      path: "build.gradle") == [])
+  let applied = gradle + "\napply plugin: 'com.google.gms.google-services'\n"
+  #expect(
+    gradleDependencies(applied, path: "build.gradle").map(\.message) == [
+      "applies the plugins id 'com.android.library', id 'org.jetbrains.kotlin.plugin.serialization', "
+        + "apply plugin: 'com.google.gms.google-services', want com.android.library then "
+        + "org.jetbrains.kotlin.plugin.serialization alone: a plugin is a dependency of the app's build"
+    ])
+  let parenthesized = gradle.replacing(
+    "    id 'org.jetbrains", with: "    id('com.google.gms.google-services')\n    id 'org.jetbrains"
+  )
+  #expect(gradleDependencies(parenthesized, path: "build.gradle").count == 1)
 }
 
 @Test func theAndroidSDKAppliesItsTwoPluginsAlone() {

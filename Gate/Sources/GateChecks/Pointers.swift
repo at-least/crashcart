@@ -1,8 +1,8 @@
 /// The repository's folders a path in a text is read under: a folder that is gone (`acceptance`, `cmd`, `internal` and
 /// `migrations`, the earlier server's, and `.githooks`) stays here, so a text still naming a path under it is refused.
 let pointerRoots = [
-  "acceptance", "cmd", "deploy", "e2e", "internal", "migrations", "scripts", "sdk", "server",
-  ".githooks",
+  "acceptance", "cmd", "debian", "deploy", "e2e", "Gate", "internal", "migrations", "scripts",
+  "sdk", "server", ".github", ".githooks",
 ]
 
 /// A path or a test server/SPEC.md names of a stage not built yet.

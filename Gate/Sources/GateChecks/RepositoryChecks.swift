@@ -184,9 +184,12 @@ private func otherNameEnd(_ bytes: [UInt8], from start: Int) -> Int? {
   {
     at += 1
   }
-  // the mark that opens a comment's next line
+  // the mark that opens a comment's next line, a doc comment's `///` among them
   if bytes.holds("//", at: at) {
     at += 2
+    while at < bytes.count, bytes[at] == UInt8(ascii: "/") {
+      at += 1
+    }
   } else if at < bytes.count, bytes[at] == UInt8(ascii: "#") || bytes[at] == UInt8(ascii: "*") {
     at += 1
   }
@@ -399,10 +402,13 @@ private func missingManifest(_ path: String, _ whose: String) -> Finding {
       + "the repository's root")
 }
 
+/// The Android SDK's dependencies, in every top-level `dependencies {` block (Gradle takes them all), each a line of
+/// the block's own, and the plugins it applies, by `id` in any spelling or by `apply`.
 func gradleDependencies(_ gradle: String, path: String) -> [Finding] {
   var findings: [Finding] = []
   let lines = numberedLines(gradle)
-  guard let open = lines.firstIndex(where: { $0.text == "dependencies {" }) else {
+  let opens = lines.indices.filter { lines[$0].text.wholeMatch(of: #/dependencies\b.*/#) != nil }
+  guard !opens.isEmpty else {
     return [
       Finding(
         place: path,
@@ -414,19 +420,38 @@ func gradleDependencies(_ gradle: String, path: String) -> [Finding] {
   let serialization =
     #/implementation 'org\.jetbrains\.kotlinx:kotlinx-serialization-json:[0-9.]+'/#
   var taken = 0
-  for line in lines[(open + 1)...] {
-    if line.text.hasPrefix("}") { break }
-    let words = line.text.drop { $0 == " " || $0 == "\t" }
-    if words.isEmpty || words.hasPrefix("testImplementation ") || words.hasPrefix("//") { continue }
-    if words.wholeMatch(of: serialization) != nil {
-      taken += 1
+  for open in opens {
+    guard lines[open].text.wholeMatch(of: #/dependencies\s*\{\s*/#) != nil else {
+      findings.append(
+        finding(
+          path, lines[open].number,
+          "opens a dependencies block as `\(lines[open].text)`, which the check of the Android SDK's dependencies "
+            + "does not read: write `dependencies {` alone on its line and each dependency on a line of its own"
+        ))
       continue
     }
-    findings.append(
-      finding(
-        path, line.number,
-        "takes `\(words)`: remove it, since an app gets the SDK with no dependency but "
-          + "kotlinx-serialization-json"))
+    // the braces open at the start of each line: 1 is the block's own, more a dependency's own block
+    var depth = 1
+    for line in lines[(open + 1)...] {
+      let isTheBlocks = depth == 1
+      depth += line.text.count { $0 == "{" } - line.text.count { $0 == "}" }
+      if depth <= 0 { break }
+      let words = line.text.drop { $0 == " " || $0 == "\t" }
+      if !isTheBlocks || words.isEmpty || words.hasPrefix("testImplementation ")
+        || words.hasPrefix("//")
+      {
+        continue
+      }
+      if words.wholeMatch(of: serialization) != nil {
+        taken += 1
+        continue
+      }
+      findings.append(
+        finding(
+          path, line.number,
+          "takes `\(words)`: remove it, since an app gets the SDK with no dependency but "
+            + "kotlinx-serialization-json"))
+    }
   }
   if taken != 1 {
     findings.append(
@@ -436,9 +461,10 @@ func gradleDependencies(_ gradle: String, path: String) -> [Finding] {
           "takes kotlinx-serialization-json \(taken) times, want once: the SDK encodes its batches with "
           + "it"))
   }
-  let plugins = lines.map(\.text).filter { $0.wholeMatch(of: #/\s*id\s.*/#) != nil }
-  let wanted = ["'com.android.library'", "'org.jetbrains.kotlin.plugin.serialization'"]
-  if plugins.count != wanted.count || !zip(plugins, wanted).allSatisfy({ $0.contains($1) }) {
+  let plugins = lines.map(\.text).filter { $0.wholeMatch(of: #/\s*(?:id|apply)\b.*/#) != nil }
+  let pluginID = #/['"]([^'"]+)['"]/#
+  let wanted = ["com.android.library", "org.jetbrains.kotlin.plugin.serialization"]
+  if plugins.map({ $0.firstMatch(of: pluginID).map { String($0.output.1) } }) != wanted {
     findings.append(
       Finding(
         place: path,
