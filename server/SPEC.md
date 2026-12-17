@@ -378,8 +378,8 @@ same refusal.
   or span id that is not the lowercase hex digits of its length, or a line's trace id without its span id or the
   reverse, a line's `contextOf` that names no report or operation of the batch, or one a sampled launch sends (it sends every record of itself), a line or a `launchStart` of a launch outside the sample that is no
   problem's context (it would count where it was never sampled), a count under 1 or a negative duration, a threshold
-  or an outcome it does not know, each naming its field's path; it skips a line of a severity it does not know,
-  counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key
+  or an outcome or a logged error's severity it does not know, each naming its field's path; it skips a line of a
+  severity it does not know, counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key
   it does not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a
   refusal. A batch without a field the schema does not write `T?`, or of a platform or a record of no known kind, is a
   400 too, OneRPC's, which names the field; a body that is wrong as a whole, or that holds a fraction or a number past
@@ -747,7 +747,7 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
 - 429 (`BUSY`, retry after 1 s) past 200 requests a second per project, from an actor `serve` owns; the first refusal
   of a second is logged.
 - A report's release is the one it names (an exit record's planted release, a diagnostic's own version and build),
-  and the launch's when it names none.
+  and the launch's when it names none (a version or a build left out or empty).
 - A production batch or settings call adds its install to `release_installs`; the third distinct install (`LiveInstalls` = 3) makes the
   app's release a deploy at that moment, registered or not, whether those installs are sampled or not: every install
   names each release it runs once, in `GetSettings` (5.1), which writes nothing past a release's third install. Three, because the developer's own device and the first testers

@@ -629,3 +629,53 @@ func operation(
   bad.build = ""
   #expect(throws: IngestRefusal.empty(parameter: "build")) { try plan(bad) }
 }
+
+/// An empty version or build names no release, as one left out does: `POST /api/v1/releases` could never register it.
+@Test func anExitRecordsEmptyReleaseIsTheLaunchs() throws {
+  for (version, build) in [("", ""), ("1.3.9", ""), ("", "211")] {
+    var batch = androidBatch()
+    try batch.changeExit(1) {
+      $0.releaseVersion = version
+      $0.releaseBuild = build
+    }
+    let planned = try plan(batch)
+    #expect(
+      planned.reports.map(\.release) == [planned.release, planned.release], "\(version) \(build)")
+  }
+}
+
+@Test func aDiagnosticsEmptyReleaseIsTheLaunchs() throws {
+  for (version, build) in [("", ""), ("1.3.9", ""), ("", "200")] {
+    var batch = iosBatch()
+    let payload =
+      #"{"crashDiagnostics":[{"diagnosticMetaData":{"appVersion":"\#(version)","appBuildVersion":"\#(build)"}}]}"#
+    batch.records = [.metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: payload))]
+    let planned = try plan(batch)
+    #expect(planned.reports.map(\.release) == [planned.release], "\(version) \(build)")
+  }
+  // a later diagnostic that names its release is the payload's
+  var batch = iosBatch()
+  let payload =
+    #"{"crashDiagnostics":[{"diagnosticMetaData":{"appVersion":"","appBuildVersion":""}}],"#
+    + #""hangDiagnostics":[{"diagnosticMetaData":{"appVersion":"1.3.9","appBuildVersion":"200"}}]}"#
+  batch.records = [.metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: payload))]
+  #expect(try plan(batch).reports.map(\.release) == [ReleaseName(version: "1.3.9", build: "200")])
+}
+
+/// A severity this server does not know is refused as a word it does not know, naming those it does, as the launch's
+/// threshold is: whether it is under the threshold is not known.
+@Test func aLoggedErrorOfAnUnknownSeverityIsRefusedNamingTheKnownOnes() throws {
+  var batch = iosBatch()
+  batch.records = [
+    loggedError(
+      API.LogSeverity(rawValue: "critical"),
+      site: .swift(API.SwiftSite(fileID: "Shop/A.swift", function: "f()", line: 1)))
+  ]
+  #expect(
+    throws: IngestRefusal.unknownWord(
+      parameter: "records[0].loggedError.severity", value: "critical",
+      known: ["info", "warn", "error", "fatal"])
+  ) {
+    try plan(batch)
+  }
+}

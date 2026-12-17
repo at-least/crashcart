@@ -147,7 +147,8 @@ public enum IngestRefusal: Error, Equatable, Sendable {
   case outsideTheSample(parameter: String)
   /// A launch's first batch from an install not sampled, which counts no session.
   case sessionOutsideTheSample(parameter: String)
-  /// A word of a closed set (a threshold, an outcome) this server does not know: what it would mean is not known.
+  /// A word of a closed set (a threshold, an outcome, a logged error's severity) this server does not know: what it
+  /// would mean is not known.
   case unknownWord(parameter: String, value: String, known: [String])
 }
 
@@ -413,7 +414,12 @@ private func stored(_ exit: API.AndroidExit, parameter: String) throws(IngestRef
 private func stored(_ logged: API.LoggedError, threshold: Severity, parameter: String)
   throws(IngestRefusal) -> LoggedError
 {
-  guard let severity = Severity(rawValue: logged.severity.rawValue), severity >= threshold else {
+  guard let severity = Severity(rawValue: logged.severity.rawValue) else {
+    throw .unknownWord(
+      parameter: "\(parameter).severity", value: logged.severity.rawValue,
+      known: API.LogSeverity.known.map(\.rawValue))
+  }
+  guard severity >= threshold else {
     throw .underTheThreshold(
       parameter: "\(parameter).severity", severity: logged.severity.rawValue,
       threshold: threshold.rawValue)
@@ -451,13 +457,17 @@ private func encoded(_ value: some Encodable) -> Data {
   }
 }
 
+/// The release a report names itself, nil when it names none: a version or a build left out or empty, which no
+/// registration could name either.
+private func named(version: String?, build: String?) -> ReleaseName? {
+  guard let version, let build, !version.isEmpty, !build.isEmpty else { return nil }
+  return ReleaseName(version: version, build: build)
+}
+
 private func planExit(_ exit: AndroidExit, instance: String, launchRelease: ReleaseName)
   -> PlannedReport
 {
-  var release = launchRelease
-  if let version = exit.releaseVersion, let build = exit.releaseBuild {
-    release = ReleaseName(version: version, build: build)
-  }
+  let release = named(version: exit.releaseVersion, build: exit.releaseBuild) ?? launchRelease
   let body: Data
   do {
     body = try OneRPCWire.encoder.encode(exit)
@@ -489,14 +499,10 @@ private struct DiagnosticPayload: Decodable {
       crashDiagnostics, hangDiagnostics, cpuExceptionDiagnostics, diskWriteExceptionDiagnostics,
       appLaunchDiagnostics,
     ].compactMap { $0 }.flatMap { $0 }
-    for diagnostic in all {
-      if let version = diagnostic.diagnosticMetaData?.appVersion,
-        let build = diagnostic.diagnosticMetaData?.appBuildVersion
-      {
-        return ReleaseName(version: version, build: build)
-      }
-    }
-    return nil
+    return all.lazy.compactMap {
+      named(
+        version: $0.diagnosticMetaData?.appVersion, build: $0.diagnosticMetaData?.appBuildVersion)
+    }.first
   }
 }
 
