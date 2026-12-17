@@ -40,7 +40,8 @@ kotlin {
     // not fail its build.
 }
 
-// `gate test` runs gradlew -q, which names no failed test by itself
+// `gate test` runs gradlew -q, which names no failed test by itself; a run by hand as the gate runs it is
+// `gate gradle sdk/android testDebugUnitTest`
 tasks.withType(Test).configureEach {
     testLogging {
         quiet {
