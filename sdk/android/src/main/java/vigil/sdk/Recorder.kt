@@ -550,7 +550,6 @@ internal class Recorder(
         trimWhileUnsent()
     }
 
-    /** Keeps [settings] as answered now to [answered]'s release, for the next launch to send by. */
     /** Keeps [settings] for the next launch, answered now to the running launch's release. */
     private fun keep(settings: Settings) {
         KeptSettings.write(
