@@ -52,6 +52,9 @@ internal class Recorder(
     private var nextSendAtMs = 0L
     private var stopped = false
 
+    /** Whether the queue opened: from then on `operations.running` holds this launch's alone. */
+    private var opened = false
+
     /** Whether this launch asks vigil for its settings, which [start] reads from [kept]. */
     private var settingsDue = false
 
@@ -102,15 +105,17 @@ internal class Recorder(
     private fun halt(cause: Exception) {
         stopped = true
         System.err.println("vigil stopped recording: $cause")
-        // the operations still running will end unrecorded: left on disk, the next launch would
-        // send those the app ended as not ended; a disk that refuses this too leaves them
-        runCatching { queue.forgetRunning() }
+        // the operations this launch began will end unrecorded: left on disk, the next launch
+        // would send those the app ended as not ended; a disk that refuses this too leaves them.
+        // Before its queue opened, the file is the launch before's, which the next one records
+        if (opened) runCatching { queue.forgetRunning() }
     }
 
     fun start() {
         executor.execute {
             run {
                 val left = queue.open(launch, nowMs = now(), pid = pid)
+                opened = true
                 settingsDue =
                     kept?.due(version = launch.version, build = launch.build, nowMs = now()) ?: true
                 if (left.unreadableLines > 0) {
@@ -545,9 +550,10 @@ internal class Recorder(
         const val MAX_LINES_PER_BATCH = 500
 
         /**
-         * The most operations running at once: a guess, measured on no app. Each holds at most
-         * [MAX_ATTRIBUTES] attributes of [MAX_NAME_BYTES] and [MAX_VALUE_BYTES], so the next
-         * launch's batch of those never ended stays under [BATCH_LIMIT_BYTES].
+         * The most operations running at once: a guess, measured on no app. It bounds
+         * `operations.running`, which each end writes again; the next launch sends each one never
+         * ended in a batch of its own, which [MAX_ATTRIBUTES] attributes of [MAX_NAME_BYTES] and
+         * [MAX_VALUE_BYTES] keep under [BATCH_LIMIT_BYTES] however JSON escapes them.
          */
         const val MAX_RUNNING_OPERATIONS = 100
         /**

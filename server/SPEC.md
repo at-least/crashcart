@@ -295,7 +295,7 @@ one tag for both platforms). `start` never fails the app: a disk failure stops r
 none of whether or not they could be deleted, said in that line alone; a line logged before `start` is dropped with one line; a failed send is
 reported once per failure streak. What the device does never fails the app; one mistake in the app's own code
 does, at its first run: a second `start` ends the app (Android throws IllegalStateException, iOS traps), since a second
-recorder on the queue would seal the first's lines and count a second session. Only a disk that cannot be written stops recording: an `install_id` file that cannot
+recorder on the queue would seal the first's lines and count a second session. Only a disk that cannot be written stops recording (a file of the SDK's it cannot delete, too, where one left would be sent again: the operations running): an `install_id` file that cannot
 be read as a lowercase UUID (empty, cut, a directory in its place) is replaced by a new id on both platforms, said in
 a `warn` line, `vigil.install status=unreadable_id action=new_install`, since the server refuses a launch that
 names none and stopping would stop every later launch. One process records, the app's own: an Android app's other

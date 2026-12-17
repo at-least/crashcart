@@ -478,10 +478,21 @@ class SamplingTest {
         assertEquals(5_000L, notEnded.durationMs)
         assertEquals(listOf("still paying"), outside.single().logs.map { it.message })
 
+        second.begin("pay", emptyMap())
         second.begin("sync", emptyMap())
         executors.last().submit {}.get()
         executors.last().shutdownNow()
         launch(pid = 3).tickNow()
+        // a batch each: together they could pass the cap
+        assertEquals(
+            listOf(listOf("pay"), listOf("sync")),
+            sentNow()
+                .filter { it.operations.isNotEmpty() }
+                .takeLast(2)
+                .map { batch ->
+                    batch.operations.map { it.name }
+                },
+        )
         val sampled = sentNow().last { it.operations.isNotEmpty() }
         assertEquals(true, sampled.launch.sampled)
         assertEquals(listOf("sync"), sampled.operations.map { it.name })
@@ -577,6 +588,30 @@ class SamplingTest {
         assertEquals(emptyList<String>(), sentNow().flatMap { it.operations }.map { it.name })
         assertEquals("é".repeat(64), cutBytes("é".repeat(65), MAX_NAME_BYTES))
         assertEquals("a" + "é".repeat(63), cutBytes("a" + "é".repeat(64), MAX_NAME_BYTES))
+    }
+
+    /**
+     * A launch stopped by its disk before its queue opened leaves the operations the launch before
+     * never ended: the next launch records them.
+     */
+    @Test
+    fun aLaunchStoppedBeforeItsQueueOpenedLeavesTheNotEndedToTheNext() {
+        val first = launch(pid = 1)
+        first.begin("checkout", emptyMap())
+        first.log(Severity.INFO, "paying", null, null)
+        executors.last().submit {}.get()
+        executors.last().shutdownNow()
+        // the next open seals the line into the ring first, which a directory in its place refuses
+        val ring = File(dir, "ring.lines")
+        ring.delete()
+        File(ring, "in the way").mkdirs()
+        launch(pid = 2).drain(5_000)
+        assertTrue("the ring's way cleared", ring.deleteRecursively())
+        launch(pid = 3).tickNow()
+        assertEquals(
+            listOf("checkout" to "not ended"),
+            sentNow().flatMap { it.operations }.map { it.name to it.reason },
+        )
     }
 
     /**

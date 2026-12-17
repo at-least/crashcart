@@ -135,8 +135,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     /**
      * Records each operation the launch before began and never ended as `failed("not ended")`,
      * under [underTheLaunchBefore], its duration running to the last line the device kept if that
-     * came after its start, else 0: under a sampled launch as a batch of its operations, else as
-     * problems, one a name with how many, each with the lines before it.
+     * came after its start, else 0: under a sampled launch as a batch each, else as problems, one a
+     * name with how many, each with the lines before it.
      */
     private fun recordNotEnded() {
         val notEnded =
@@ -155,8 +155,11 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
                 begun.record(Vigil.Outcome.Failed(NOT_ENDED), durationMs, count = 1)
             }
             if (under.sampled) {
-                // problems: a trim counts them with the reports, as it does a problem's batch
-                writeBatch(reports = records.map { BatchRecord.operation(it) }, under = under)
+                // a batch each, as a problem's is: together they could pass the cap, and a trim
+                // counts them with the reports
+                for (record in records) {
+                    writeBatch(reports = listOf(BatchRecord.operation(record)), under = under)
+                }
             } else {
                 for (same in records.groupBy { it.name }.values) {
                     val first = same.first().copy(count = same.size.toLong())
