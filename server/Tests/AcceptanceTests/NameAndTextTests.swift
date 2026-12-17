@@ -75,7 +75,7 @@ import VigilHarness
     let key = try await createProject(server, "shop")
     let ci = try await createToken(server, "release-step", scope: "ci")
     let agent = try await createToken(server, "daily-agent")
-    #expect(try await sendBatch(server, key: key, Data("{}".utf8)).status == 400)
+    #expect(try await sendRecords(server, key: key, Data("{}".utf8)).status == 400)
     let upload = try await server.send(
       .post, "/api/v1/symbols?project=shop",
       headers: [(name: "Authorization", value: "Bearer \(ci)")], body: Data("no symbol file".utf8))

@@ -6,7 +6,7 @@ import VigilWire
 /// An error the app logged at a Swift site of its own, as the SDK sends it the first time a launch logs one there.
 func loggedError(_ message: String, line: Int) -> API.LoggedError {
   API.LoggedError(
-    at: at(runStartMilliseconds - 30_000), severity: .error, message: message,
+    at: at(runStartMilliseconds - 30_000), severity: .error, message: message, count: 1,
     site: .swift(API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: line)))
 }
 
@@ -73,7 +73,7 @@ func loggedError(_ message: String, line: Int) -> API.LoggedError {
           ],
         logged: [
           API.LoggedError(
-            at: at(loggedAt), severity: .error, message: "payment declined offline",
+            at: at(loggedAt), severity: .error, message: "payment declined offline", count: 1,
             site: .swift(
               API.SwiftSite(fileID: "Shop/Checkout.swift", function: "pay(for:)", line: 12)))
         ],

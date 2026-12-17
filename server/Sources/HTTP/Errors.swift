@@ -117,7 +117,7 @@ func response(_ status: HTTPResponse.Status, contentType: String, _ body: Data) 
     status: status, headers: headers, body: ResponseBody(byteBuffer: ByteBuffer(bytes: body)))
 }
 
-/// What `SendBatch`'s handler throws: a refusal answered as it is, or an error of the server's, which the route throws on
+/// What `SendRecords`' and `GetSettings`' handler throws: a refusal answered as it is, or an error of the server's, which the route throws on
 /// for `Routes.serve` to journal and answer once, as it does every route's.
 enum BatchFailure: OneRPCFailure {
   case refused(APIError)
@@ -149,7 +149,7 @@ extension APIError {
     case .noSuchMethod(let path):
       self.init(
         status: .notFound, code: .notFound,
-        detail: "\(path) is no method: the SDKs send \(sendBatchPath)")
+        detail: "\(path) is no method: the SDKs send \(sendRecordsPath) and \(getSettingsPath)")
     case .wrongVerb(let method, let allowed):
       self.init(
         status: .methodNotAllowed, code: .methodNotAllowed,

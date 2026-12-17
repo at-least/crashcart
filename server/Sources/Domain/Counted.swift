@@ -33,6 +33,11 @@ public struct Estimated: Equatable, Sendable, Codable {
     self.weight = weight
   }
 
+  /// The weight of one record sampled at `rate`, which stands for 1/rate records.
+  public init(sampledAt rate: SamplingRate) {
+    self.weight = 1 / rate.rawValue
+  }
+
   // stored as a bare number inside a deploy's verification and a finding's evidence
   public init(from decoder: any Decoder) throws {
     weight = try decoder.singleValueContainer().decode(Double.self)

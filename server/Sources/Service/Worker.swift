@@ -97,7 +97,7 @@ extension Service {
       return try settle(waiting, resolved, symbolless: symbolless, tx: tx)
     case .unresolved(let id, let reason):
       try tx.setSymbolication(.raw(reason), of: id)
-      try tx.dropBody(of: id)
+      try tx.dropBodyAndContext(of: id)
       return true
     case .failed(let id, let failed, _):
       try tx.setSymbolication(.failed(failed), of: id)
@@ -120,7 +120,7 @@ extension Service {
     _ report: WaitingReport, _ resolved: Resolved, symbolless: [String], tx: WriteTx
   ) throws -> Bool {
     guard report.launch.counts else {
-      try tx.dropBody(of: report.id)
+      try tx.dropBodyAndContext(of: report.id)
       return true
     }
     let ids = appDebugIDs(
@@ -128,9 +128,9 @@ extension Service {
     if !ids.isEmpty {
       try tx.addDebugIDs(ids, to: report.releaseID)
     }
-    if resolved.outcome.crashesItsSession {
-      // the apps' wire sends no rate yet, so every install is sampled and the session the report ended weighs 1
-      try tx.countCrashedSession(report, weight: Estimated(weight: 1))
+    // an install outside the sample counted no session, so its crash ends none: crash_rate reads the sampled alone
+    if resolved.outcome.crashesItsSession, let rate = report.launch.sampledAt {
+      try tx.countCrashedSession(report, weight: Estimated(sampledAt: rate))
     }
     let keeps: Bool
     switch grouped(resolved, appBinaries: report.launch.appBinaries, symbolless: symbolless) {
@@ -151,7 +151,7 @@ extension Service {
         keptThisHour: try tx.read.keptBodies(of: group, inHourOf: report.receivedAt) - 1)
     }
     if !keeps {
-      try tx.dropBody(of: report.id)
+      try tx.dropBodyAndContext(of: report.id)
     }
     return !keeps
   }

@@ -18,7 +18,8 @@ struct Routes: Sendable {
 
   /// The routes of one fixed path, the tools' apart, which the table holds: another method on one is answered 405.
   static let routes: [(method: HTTPRequest.Method, path: String)] = [
-    (.get, "/health"), (.post, sendBatchPath), (.post, "/mcp"), (.post, "/api/v1/symbols"),
+    (.get, "/health"), (.post, sendRecordsPath), (.post, getSettingsPath), (.post, "/mcp"),
+    (.post, "/api/v1/symbols"),
     (.post, "/api/v1/releases"), (.post, "/v1/batches"),
   ]
 
@@ -38,7 +39,7 @@ struct Routes: Sendable {
       switch (request.method, path) {
       case (.get, "/health"):
         return try await health()
-      case (.post, sendBatchPath):
+      case (.post, sendRecordsPath), (.post, getSettingsPath):
         return try await ingest(request)
       case (.post, "/v1/batches"):
         return await refuseOldFormat(request)
@@ -152,7 +153,8 @@ struct Routes: Sendable {
     }
     journal(
       Refused(
-        msg: path == sendBatchPath ? "ingest: refused" : "api: refused",
+        msg: path == sendRecordsPath || path == getSettingsPath
+          ? "ingest: refused" : "api: refused",
         method: request.method.rawValue,
         path: path, status: Int(error.status.code), code: error.code, detail: error.detail,
         project: error.project ?? request.uri.queryParameters["project"].map(String.init),

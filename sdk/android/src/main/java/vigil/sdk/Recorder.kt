@@ -12,7 +12,7 @@ import vigil.sdk.api.AndroidExit
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
 import vigil.sdk.api.Launch
-import vigil.sdk.api.Log
+import vigil.sdk.api.LogLine
 import vigil.sdk.api.LogSite
 import vigil.sdk.api.LoggedError
 
@@ -187,6 +187,8 @@ internal class Recorder(
                             at = Instant.fromEpochMilliseconds(at),
                             severity = severity.wire,
                             message = cut(message, MAX_MESSAGE_CHARS),
+                            // sent at the site's first line, before a later one could be counted
+                            count = 1,
                             site = LogSite.jvm(site),
                         )
                     // one past the cap is said at the next send, as a batch of lines is
@@ -213,10 +215,11 @@ internal class Recorder(
         val text =
             if (throwable == null) message else message + "\n" + throwable.stackTraceToString()
         queue.append(
-            Log(
+            LogLine(
                 at = Instant.fromEpochMilliseconds(at),
                 severity = severity.wire,
                 message = cut(text, MAX_MESSAGE_CHARS),
+                attributes = emptyList(),
             ),
         )
         if (queue.pendingLines >= MAX_LINES_PER_BATCH || queue.pendingBytes >= SEAL_BYTES) {

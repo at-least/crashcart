@@ -68,7 +68,8 @@ public enum Outcome: String, Equatable, Sendable, Codable, CaseIterable {
   /// A death that failed nobody: the app left, the user stopped it, Android reclaimed a process nobody saw; or a
   /// diagnostic that is no crash.
   case other
-  /// An error the app logged at `error` or `fatal`: an error, grouped by where it was logged, that ends no session.
+  /// An error the app logged at or above its launch's threshold: an error, grouped by where it was logged, that ends
+  /// no session.
   case loggedError
 }
 
@@ -211,11 +212,18 @@ public struct ReportLaunch: Equatable, Sendable, Codable {
   public var deviceModel: String
   /// iOS: the bundle's binaries, since a MetricKit frame names its binary but not whose it is.
   public var appBinaries: [String]
+  /// The rate the install was sampled at; nil when it was not in the sample, so a crash it sends ends no session
+  /// counted: crash_rate reads the sampled installs alone.
+  public var sampledAt: SamplingRate?
 
-  public init(counts: Bool, osVersion: String, deviceModel: String, appBinaries: [String]) {
+  public init(
+    counts: Bool, osVersion: String, deviceModel: String, appBinaries: [String],
+    sampledAt: SamplingRate?
+  ) {
     self.counts = counts
     self.osVersion = osVersion
     self.deviceModel = deviceModel
     self.appBinaries = appBinaries
+    self.sampledAt = sampledAt
   }
 }

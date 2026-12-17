@@ -96,7 +96,7 @@ func send(
     try exits.map { try makeBatch(exits: [$0], install: install) }
     + diagnostics.map { try makeBatch(diagnostics: [$0], install: install) }
   for batch in batches {
-    let response = try await sendBatch(server, key: key, batch)
+    let response = try await sendRecords(server, key: key, batch)
     guard response.status == 200 else {
       throw HarnessError(description: "a batch: \(response.status)")
     }
@@ -112,7 +112,7 @@ func send(
     let line = log(runStartMilliseconds, .info, "x")
     for start in [true, false, false] {
       #expect(
-        try await sendBatch(
+        try await sendRecords(
           server, key: key, makeBatch(start: start, logs: [line], install: install)
         ).status == 200)
     }
@@ -125,8 +125,8 @@ func send(
     let key = try await createProject(server, "shop")
     let token = try await createToken(server, "daily-agent")
     let batch = try makeBatch(start: true)
-    #expect(try await sendBatch(server, key: key, batch).status == 200)
-    #expect(try await sendBatch(server, key: key, batch).status == 200)
+    #expect(try await sendRecords(server, key: key, batch).status == 200)
+    #expect(try await sendRecords(server, key: key, batch).status == 200)
     #expect(try await sessions(server, token: token) == (1, 0))
   }
 }
@@ -139,7 +139,7 @@ func send(
     for environment in [API.Environment.debug, API.Environment(rawValue: "a later SDK's word")] {
       let batch = try makeBatch(
         start: true, exits: [javaCrash(pid: 1, message: "x")], environment: environment)
-      #expect(try await sendBatch(server, key: key, batch).status == 200)
+      #expect(try await sendRecords(server, key: key, batch).status == 200)
     }
     try await waitForTheWorker(server)
     let timeline = try await ask(server, token: token, ["timeline", "--project", "shop"])

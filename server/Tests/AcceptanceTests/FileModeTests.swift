@@ -13,7 +13,7 @@ private func mode(_ path: String) throws -> Int {
   try await withFolder { folder in
     try await withServer(in: folder) { server in
       let key = try await createProject(server, "shop")
-      let sent = try await sendBatch(
+      let sent = try await sendRecords(
         server, key: key,
         // a report's body is a file; a line is a row
         try makeBatch(

@@ -85,6 +85,11 @@ public object Vigil {
                 osVersion = cut(Build.VERSION.RELEASE.orEmpty(), MAX_FIELD_CHARS),
                 deviceModel = cut(Build.MODEL.orEmpty(), MAX_FIELD_CHARS),
                 platform = Platform.android(AndroidBuild(r8MapID = r8MapId())),
+                // every launch is sampled at the rate 1 until the SDK keeps the settings vigil
+                // answers (stage 23's sampling): a service set to a lower rate refuses these
+                sampled = true,
+                rate = 1.0,
+                threshold = LogSeverity.error,
             )
         }
         val dir = File(context.noBackupFilesDir, "vigil")

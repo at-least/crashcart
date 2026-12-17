@@ -472,14 +472,14 @@ actor DeployRows {
       executableUUID: try #require(UUID(uuidString: uuid)), appBinaries: ["MXProbe"])
     let other = API.Platform.ios(executableUUID: UUID(), appBinaries: ["MXProbe"])
     #expect(
-      try await sendBatch(
+      try await sendRecords(
         server, key: probeKey, makeBatch(environment: .debug, platform: other)
       )
       .status == 200)
-    #expect(try await sendBatch(server, key: probeKey, makeBatch(platform: ios)).status == 200)
+    #expect(try await sendRecords(server, key: probeKey, makeBatch(platform: ios)).status == 200)
     // the worker adds a library a native crash's frames name in the app's own folder
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
+      try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
         == 200)
     try await waitForTheWorker(server)
     let gaps = try await work(server, token: agent).filter { $0.kind == "setup" }
@@ -499,7 +499,7 @@ actor DeployRows {
     let key = try await createProject(server, "shop")
     let agent = try await createToken(server, "daily-agent")
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
+      try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
         == 200)
     try await waitForTheWorker(server)
     #expect(try await work(server, token: agent).map(\.id) == ["setup-shop"])

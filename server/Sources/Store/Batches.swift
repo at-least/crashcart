@@ -19,9 +19,9 @@ extension WriteTx {
       """) > 0
   }
 
-  /// The project's service of the name, adding it with the initial settings: a service is made by the first record
+  /// The project's service of the name, with its settings, adding it with the initial ones: a service is made by the first record
   /// or registration that names it, its kind told by its name (`ServiceKind(named:)`).
-  public func ensureService(project: ProjectID, name: String) throws -> ServiceID {
+  public func ensureService(project: ProjectID, name: String) throws -> StoredService {
     try db.execute(
       """
       INSERT INTO services (project_id, name, kind, settings)
@@ -32,7 +32,7 @@ extension WriteTx {
     guard let held = try read.service(project: project, name: name) else {
       preconditionFailure("the service was inserted or held in this transaction")
     }
-    return held.id
+    return held
   }
 
   /// The release's id, adding the release, and the debug ids it did not hold yet.
@@ -116,36 +116,108 @@ extension WriteTx {
       """)
   }
 
-  /// Stores a batch's lines as rows, each at its own time by the instance's clock.
-  public func insertLines(
-    _ lines: [Line], service: ServiceID, release: ReleaseID, instance: String,
-    receivedAt: Timestamp
+  /// Stores a line as a row at its own time by the instance's clock, with its weight: 1/rate for a sampled install's,
+  /// 0 for one sent as a problem's context (`contextOf`), which counts nothing.
+  public func insertLine(
+    _ line: Line, weight: Estimated, contextOf: StoredContext?, service: ServiceID,
+    release: ReleaseID, instance: String, receivedAt: Timestamp
   ) throws {
-    for line in lines {
-      try db.execute(
-        """
-        INSERT INTO lines (service_id, release_id, instance, at, received_at, severity, message)
-        VALUES (\(service.rawValue), \(release.rawValue), \(instance),
-        \(line.at.rawValue), \(receivedAt.rawValue),
-        \(line.severity.rawValue), \(line.message))
-        """)
-    }
+    let (report, operation): (ReportID?, OperationID?) =
+      switch contextOf {
+      case .report(let id)?: (id, nil)
+      case .operation(let id)?: (nil, id)
+      case nil: (nil, nil)
+      }
+    try db.execute(
+      """
+      INSERT INTO lines (service_id, release_id, instance, at, received_at, severity, message, attributes,
+      trace_id, span_id, weight, context_of_report, context_of_operation)
+      VALUES (\(service.rawValue), \(release.rawValue), \(instance), \(line.at.rawValue), \(receivedAt.rawValue),
+      \(line.severity.rawValue), \(line.message), \(try storedJSON(line.attributes)), \(line.span?.traceID),
+      \(line.span?.spanID), \(weight.weight), \(report?.rawValue), \(operation?.rawValue))
+      """)
   }
 
-  /// Stores a report waiting for the worker, or answers false when its dedupe key is stored already. `loggedAt` is a
-  /// logged error's own time, the client's.
+  /// Stores an operation with its weight and whether its install was sampled, or answers nil when its trace's span
+  /// is stored already. An app's operation is a root, and its origin the app's own service.
+  public func insertOperation(
+    _ operation: StoredOperationInput, service: ServiceID, release: ReleaseID, instance: String,
+    receivedAt: Timestamp
+  ) throws -> OperationID? {
+    let id: Int64? = try db.value(
+      """
+      INSERT INTO operations (service_id, release_id, instance, trace_id, span_id, parent_span_id, name,
+      started_at, received_at, duration_us, outcome, reason, attributes, count, weight, sampled,
+      origin_service_id, is_root)
+      VALUES (\(service.rawValue), \(release.rawValue), \(instance), \(operation.span.traceID),
+      \(operation.span.spanID), \(operation.parentSpanID), \(operation.name), \(operation.startedAt.rawValue),
+      \(receivedAt.rawValue), \(operation.durationMicroseconds), \(operation.outcome.rawValue),
+      \(operation.reason), \(try storedJSON(operation.attributes)), \(operation.count), \(operation.weight.weight),
+      \(operation.sampled), \(operation.origin.rawValue), \(operation.isRoot))
+      ON CONFLICT (trace_id, span_id) DO NOTHING RETURNING id
+      """)
+    return id.map(OperationID.init(rawValue:))
+  }
+
+  /// Stores a report waiting for the worker, answering its id, or nil when its dedupe key is stored already.
+  /// `loggedAt` is a logged error's own time, the client's.
   public func insertReport(
     service: ServiceID, release: ReleaseID, instance: String, at now: Timestamp, kind: ReportKind,
     dedupeKey: String, loggedAt: Timestamp?, blobKey: String, launch: ReportLaunch
-  ) throws -> Bool {
-    try db.execute(
+  ) throws -> ReportID? {
+    let id: Int64? = try db.value(
       """
       INSERT INTO reports (service_id, release_id, instance, received_at, kind, dedupe_key,
       logged_at, blob_key, symbolication, launch)
       VALUES (\(service.rawValue), \(release.rawValue), \(instance), \(now.rawValue), \(kind.rawValue),
       \(dedupeKey), \(loggedAt?.rawValue), \(blobKey), \(sql: waitingLiteral), \(try storedJSON(launch)))
-      ON CONFLICT (dedupe_key) DO NOTHING
-      """) > 0
+      ON CONFLICT (dedupe_key) DO NOTHING RETURNING id
+      """)
+    return id.map(ReportID.init(rawValue:))
+  }
+}
+
+/// The stored problem a line was sent as the context of.
+public enum StoredContext: Equatable, Sendable {
+  case report(ReportID)
+  case operation(OperationID)
+}
+
+/// An operation as it is stored: what the batch said of it, with what ingest decided of its weight.
+public struct StoredOperationInput: Equatable, Sendable {
+  public var name: String
+  public var span: SpanRef
+  public var parentSpanID: String?
+  public var startedAt: Timestamp
+  public var durationMicroseconds: Int64
+  public var outcome: OperationOutcome
+  public var reason: String?
+  public var attributes: [Attribute]
+  public var count: Int
+  public var weight: Estimated
+  public var sampled: Bool
+  public var origin: ServiceID
+  public var isRoot: Bool
+
+  public init(
+    name: String, span: SpanRef, parentSpanID: String?, startedAt: Timestamp,
+    durationMicroseconds: Int64, outcome: OperationOutcome, reason: String?,
+    attributes: [Attribute], count: Int, weight: Estimated, sampled: Bool, origin: ServiceID,
+    isRoot: Bool
+  ) {
+    self.name = name
+    self.span = span
+    self.parentSpanID = parentSpanID
+    self.startedAt = startedAt
+    self.durationMicroseconds = durationMicroseconds
+    self.outcome = outcome
+    self.reason = reason
+    self.attributes = attributes
+    self.count = count
+    self.weight = weight
+    self.sampled = sampled
+    self.origin = origin
+    self.isRoot = isRoot
   }
 }
 

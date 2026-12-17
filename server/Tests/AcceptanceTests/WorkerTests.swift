@@ -41,7 +41,7 @@ import VigilWire
       appBinaries: ["MXProbe"])
     for body in [payload, elsewhere] {
       let batch = try makeBatch(diagnostics: [body], platform: ios)
-      #expect(try await sendBatch(server, key: key, batch).status == 200)
+      #expect(try await sendRecords(server, key: key, batch).status == 200)
     }
     try await waitForTheWorker(server)
     let groups = try await ask(server, token: token, ["groups", "--project", "probe"]).rows

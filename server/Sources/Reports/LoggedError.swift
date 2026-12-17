@@ -6,15 +6,18 @@ public import Domain
 public struct LoggedError: Equatable, Sendable, Codable {
   /// The client's time of the line.
   public var atMilliseconds: Int64
-  /// `error` or `fatal`.
+  /// At or above the threshold its launch sent it at.
   public var severity: Severity
   public var message: String
+  /// How many times its site logged at or above the threshold in the launch: shown, counted in nothing.
+  public var count: Int
   public var site: Site
 
-  public init(atMilliseconds: Int64, severity: Severity, message: String, site: Site) {
+  public init(atMilliseconds: Int64, severity: Severity, message: String, count: Int, site: Site) {
     self.atMilliseconds = atMilliseconds
     self.severity = severity
     self.message = message
+    self.count = count
     self.site = site
   }
 
@@ -42,7 +45,7 @@ public struct LoggedError: Equatable, Sendable, Codable {
 
   private enum CodingKeys: String, CodingKey {
     case atMilliseconds = "at_ms"
-    case severity, message, site
+    case severity, message, count, site
   }
 }
 

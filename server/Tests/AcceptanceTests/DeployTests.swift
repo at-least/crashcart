@@ -66,17 +66,17 @@ func deploys(_ server: Server, token: String, _ project: String = "shop") async 
 /// Sends a batch of the release from an install, again a second of the server's clock later when the rate limit answers
 /// 429.
 func sendRelease(
-  _ server: Server, key: String, version: String, start: Bool = false, logs: [API.Log] = [],
+  _ server: Server, key: String, version: String, start: Bool = false, logs: [API.LogLine] = [],
   exits: [API.AndroidExit] = [], diagnostics: [String] = [], logged: [API.LoggedError] = [],
   install: UUID, platform: API.Platform = .android(r8MapID: nil)
 ) async throws {
   let batch = try makeBatch(
     start: start, logs: logs, exits: exits, diagnostics: diagnostics, logged: logged,
     install: install, platform: platform, version: version, build: version)
-  var response = try await sendBatch(server, key: key, batch)
+  var response = try await sendRecords(server, key: key, batch)
   if response.status == 429 {
     try server.clock.advance(seconds: 1)
-    response = try await sendBatch(server, key: key, batch)
+    response = try await sendRecords(server, key: key, batch)
   }
   guard response.status == 200 else {
     throw HarnessError(description: "a batch of \(version): \(response.status)")
@@ -124,7 +124,7 @@ func kill(pid: Int32) -> API.AndroidExit {
       try await sendRelease(server, key: key, version: "1.0", install: UUID())
     }
     let debug = try makeBatch(environment: .debug, version: "1.0", build: "1.0")
-    #expect(try await sendBatch(server, key: key, debug).status == 200)
+    #expect(try await sendRecords(server, key: key, debug).status == 200)
     #expect(try await deploys(server, token: token).isEmpty)
     try await sendRelease(server, key: key, version: "1.0", install: UUID())
     let rows = try await deploys(server, token: token)

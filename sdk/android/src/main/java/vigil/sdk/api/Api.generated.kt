@@ -356,7 +356,7 @@ internal data class AndroidBuild(
     @SerialName("r8MapID") public val r8MapID: String? = null,
 )
 
-/** What the launch that sealed the batch ran. */
+/** What the launch that sealed the batch ran, and the settings it sent by. */
 @Serializable
 internal data class Launch(
     /** A lowercase UUID the SDK keeps for the install. */
@@ -367,14 +367,62 @@ internal data class Launch(
     @SerialName("osVersion") public val osVersion: String,
     @SerialName("deviceModel") public val deviceModel: String,
     @SerialName("platform") public val platform: Platform,
+    /** Whether the install is in the sample, decided at `rate`. An install with no settings yet is not. */
+    @SerialName("sampled") @Serializable(with = OneRPCBooleanSerializer::class) public val sampled: Boolean,
+    /** The rate the install was sampled at, which its sampled records weigh the inverse of. */
+    @SerialName("rate") @Serializable(with = OneRPCDoubleSerializer::class) public val rate: Double,
+    /** The threshold the launch's logged errors were sent at. */
+    @SerialName("threshold") public val threshold: LogSeverity,
 )
 
-/** A line the app logged through the SDK. */
+/** A key the app names and its value. */
 @Serializable
-internal data class Log(
+internal data class Attribute(
+    @SerialName("key") public val key: String,
+    @SerialName("value") public val value: String,
+)
+
+/**
+ * A line the app logged through the SDK. A sampled install sends every line; one not sampled sends a line only as
+ * a problem's context.
+ */
+@Serializable
+internal data class LogLine(
     @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant,
     @SerialName("severity") public val severity: LogSeverity,
     @SerialName("message") public val message: String,
+    @SerialName("attributes") public val attributes: List<Attribute>,
+    /** The operation the line was logged in, when one ran: 32 lowercase hex digits. */
+    @SerialName("traceID") public val traceID: String? = null,
+    /** 16 lowercase hex digits. */
+    @SerialName("spanID") public val spanID: String? = null,
+    /**
+     * The place in `records` of the problem (a report or an operation) the line is sent as the context of: it counts
+     * nothing.
+     */
+    @SerialName("contextOf") @Serializable(with = OneRPCLongSerializer::class) public val contextOf: Long? = null,
+)
+
+/**
+ * A named piece of the app's work, `Vigil.operation` to its `end`: a sampled install sends each; one not sampled
+ * sends a failed one, or one past its budget, once a launch for its name.
+ */
+@Serializable
+internal data class Operation(
+    @SerialName("name") public val name: String,
+    /** 32 lowercase hex digits. */
+    @SerialName("traceID") public val traceID: String,
+    /** 16 lowercase hex digits. */
+    @SerialName("spanID") public val spanID: String,
+    @SerialName("parentSpanID") public val parentSpanID: String? = null,
+    @SerialName("start") @Serializable(with = OneRPCTimeSerializer::class) public val start: kotlin.time.Instant,
+    @SerialName("durationMs") @Serializable(with = OneRPCLongSerializer::class) public val durationMs: Long,
+    @SerialName("outcome") public val outcome: OperationOutcome,
+    /** Why it failed: nil when it did not. */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("attributes") public val attributes: List<Attribute>,
+    /** How many times the operation was sent for in the launch: a failure sent once a launch counts the rest here. */
+    @SerialName("count") @Serializable(with = OneRPCLongSerializer::class) public val count: Long,
 )
 
 /** An `ApplicationExitInfo` record, with the Java stack the SDK kept for its pid. */
@@ -432,16 +480,35 @@ internal data class JVMSite(
 )
 
 /**
- * An error the app logged through the SDK at `error` or `fatal`: sent once a launch for each site, so a loop that logs
- * one error a hundred times is one report. The line itself is among the batch's `logs` too.
+ * An error the app logged through the SDK at or above the launch's `threshold`: sent once a launch for each site, so
+ * a loop that logs one error a hundred times is one report. The line itself is a line record too.
  */
 @Serializable
 internal data class LoggedError(
     @SerialName("at") @Serializable(with = OneRPCTimeSerializer::class) public val at: kotlin.time.Instant,
-    /** `error` or `fatal`: the server refuses another. */
+    /** At or above the launch's `threshold`: the server refuses one under it. */
     @SerialName("severity") public val severity: LogSeverity,
     @SerialName("message") public val message: String,
+    /** How many times the site logged at or above the threshold in the launch: shown, and counted in nothing. */
+    @SerialName("count") @Serializable(with = OneRPCLongSerializer::class) public val count: Long,
     @SerialName("site") public val site: LogSite,
+)
+
+@Serializable
+internal data class OperationBudget(
+    @SerialName("operation") public val operation: String,
+    @SerialName("milliseconds") @Serializable(with = OneRPCLongSerializer::class) public val milliseconds: Long,
+)
+
+/** The service's settings, which `service set` writes: the SDK samples, logs and times by them. */
+@Serializable
+internal data class Settings(
+    /** The share of installs that send what is no problem, in (0, 1]. */
+    @SerialName("rate") @Serializable(with = OneRPCDoubleSerializer::class) public val rate: Double,
+    /** A line at or above it is a logged error. */
+    @SerialName("threshold") public val threshold: LogSeverity,
+    /** By operation name, each once: an operation that runs longer is a problem. */
+    @SerialName("budgets") public val budgets: List<OperationBudget>,
 )
 
 /** The parameter the error is about. */
@@ -499,6 +566,18 @@ internal value class LogSeverity(public val rawValue: String) {
 
         /** Every constant above, in the schema's order. */
         public val known: List<LogSeverity> = listOf(info, warn, error, fatal)
+    }
+}
+
+@JvmInline
+@Serializable
+internal value class OperationOutcome(public val rawValue: String) {
+    public companion object {
+        public val ok: OperationOutcome = OperationOutcome("ok")
+        public val failed: OperationOutcome = OperationOutcome("failed")
+
+        /** Every constant above, in the schema's order. */
+        public val known: List<OperationOutcome> = listOf(ok, failed)
     }
 }
 
@@ -607,39 +686,47 @@ internal sealed interface LogSite {
 }
 
 /**
- * What the platform kept of a process's end, or of a hang; or an error the app logged, the first time its launch
- * logged one at that site.
+ * One of the batch's records: a line, an operation, or a report of what the platform kept of a process's end or of
+ * a hang, or of an error the app logged (sent the first time its launch logged one at that site).
  */
-@Serializable(with = Report.OneRPCCases::class)
-internal sealed interface Report {
-    public data class androidExit(public val value: AndroidExit) : Report
+@Serializable(with = BatchRecord.OneRPCCases::class)
+internal sealed interface BatchRecord {
+    public data class line(public val value: LogLine) : BatchRecord
 
-    public data class metricKitDiagnostic(public val value: MetricKitDiagnostic) : Report
+    public data class operation(public val value: Operation) : BatchRecord
 
-    public data class loggedError(public val value: LoggedError) : Report
+    public data class androidExit(public val value: AndroidExit) : BatchRecord
+
+    public data class metricKitDiagnostic(public val value: MetricKitDiagnostic) : BatchRecord
+
+    public data class loggedError(public val value: LoggedError) : BatchRecord
 
     /** An object of one key, its case's name; one with none of them or two is refused. */
-    public object OneRPCCases : KSerializer<Report> {
+    public object OneRPCCases : KSerializer<BatchRecord> {
         override val descriptor: SerialDescriptor =
-            buildClassSerialDescriptor("Report") {
+            buildClassSerialDescriptor("BatchRecord") {
+                element("line", serializer<LogLine>().descriptor)
+                element("operation", serializer<Operation>().descriptor)
                 element("androidExit", serializer<AndroidExit>().descriptor)
                 element("metricKitDiagnostic", serializer<MetricKitDiagnostic>().descriptor)
                 element("loggedError", serializer<LoggedError>().descriptor)
             }
 
-        override fun serialize(encoder: Encoder, value: Report) {
+        override fun serialize(encoder: Encoder, value: BatchRecord) {
             encoder.encodeStructure(descriptor) {
                 when (value) {
-                    is Report.androidExit -> encodeSerializableElement(descriptor, 0, serializer<AndroidExit>(), value.value)
-                    is Report.metricKitDiagnostic -> encodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>(), value.value)
-                    is Report.loggedError -> encodeSerializableElement(descriptor, 2, serializer<LoggedError>(), value.value)
+                    is BatchRecord.line -> encodeSerializableElement(descriptor, 0, serializer<LogLine>(), value.value)
+                    is BatchRecord.operation -> encodeSerializableElement(descriptor, 1, serializer<Operation>(), value.value)
+                    is BatchRecord.androidExit -> encodeSerializableElement(descriptor, 2, serializer<AndroidExit>(), value.value)
+                    is BatchRecord.metricKitDiagnostic -> encodeSerializableElement(descriptor, 3, serializer<MetricKitDiagnostic>(), value.value)
+                    is BatchRecord.loggedError -> encodeSerializableElement(descriptor, 4, serializer<LoggedError>(), value.value)
                 }
             }
         }
 
-        override fun deserialize(decoder: Decoder): Report =
+        override fun deserialize(decoder: Decoder): BatchRecord =
             decoder.decodeStructure(descriptor) {
-                var read: Report? = null
+                var read: BatchRecord? = null
                 var first = CompositeDecoder.DECODE_DONE
                 var hasAnother = false
                 while (true) {
@@ -657,25 +744,26 @@ internal sealed interface Report {
                 read?.takeUnless { hasAnother } ?: decoder.literal { null }
             }
 
-        private fun CompositeDecoder.decodeCase(index: Int): Report =
+        private fun CompositeDecoder.decodeCase(index: Int): BatchRecord =
             when (index) {
-                0 -> Report.androidExit(decodeSerializableElement(descriptor, 0, serializer<AndroidExit>()))
-                1 -> Report.metricKitDiagnostic(decodeSerializableElement(descriptor, 1, serializer<MetricKitDiagnostic>()))
-                else -> Report.loggedError(decodeSerializableElement(descriptor, 2, serializer<LoggedError>()))
+                0 -> BatchRecord.line(decodeSerializableElement(descriptor, 0, serializer<LogLine>()))
+                1 -> BatchRecord.operation(decodeSerializableElement(descriptor, 1, serializer<Operation>()))
+                2 -> BatchRecord.androidExit(decodeSerializableElement(descriptor, 2, serializer<AndroidExit>()))
+                3 -> BatchRecord.metricKitDiagnostic(decodeSerializableElement(descriptor, 3, serializer<MetricKitDiagnostic>()))
+                else -> BatchRecord.loggedError(decodeSerializableElement(descriptor, 4, serializer<LoggedError>()))
             }
     }
 }
 
-internal object SendBatch {
+internal object SendRecords {
     @Serializable
     public data class Input(
         /** A lowercase UUID the SDK gives the batch when it seals it: a batch sent again is stored once. */
         @SerialName("batchID") public val batchID: String,
         @SerialName("launch") public val launch: Launch,
-        /** The launch's first batch: the server counts a session by it. */
+        /** The launch's first batch, sent by a sampled install alone: the server counts a session by it. */
         @SerialName("launchStart") @Serializable(with = OneRPCBooleanSerializer::class) public val launchStart: Boolean,
-        @SerialName("logs") public val logs: List<Log>,
-        @SerialName("reports") public val reports: List<Report>,
+        @SerialName("records") public val records: List<BatchRecord>,
     )
 
     /**
@@ -686,16 +774,46 @@ internal object SendBatch {
     public data class Output(
         /** The stored batch's. */
         @SerialName("batchID") public val batchID: String,
+        @SerialName("settings") public val settings: Settings,
+    )
+}
+
+internal object GetSettings {
+    @Serializable
+    public data class Input(
+        /** A lowercase UUID the SDK keeps for the install. */
+        @SerialName("installID") public val installID: String,
+        @SerialName("version") public val version: String,
+        @SerialName("build") public val build: String,
+        @SerialName("environment") public val environment: Environment,
+        @SerialName("platform") public val platform: Platform,
+    )
+
+    @Serializable
+    public data class Output(
+        @SerialName("settings") public val settings: Settings,
     )
 }
 
 /**
- * A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
- * `batchID`).
+ * A batch of one launch's records, sent with the project's `app` ingest key: answered once stored, or once stored
+ * before (the same `batchID`).
  */
-internal suspend fun OneRPCSignedInTransport.sendBatch(input: SendBatch.Input): SendBatch.Output =
+internal suspend fun OneRPCSignedInTransport.sendRecords(input: SendRecords.Input): SendRecords.Output =
     answer(
-        send(OneRPCRequest(OneRPCVerb.POST, "SendBatch", body(input, "SendBatch", serializer<SendBatch.Input>()))),
-        "SendBatch",
-        serializer<SendBatch.Output>(),
+        send(OneRPCRequest(OneRPCVerb.POST, "SendRecords", body(input, "SendRecords", serializer<SendRecords.Input>()))),
+        "SendRecords",
+        serializer<SendRecords.Output>(),
+    )
+
+/**
+ * What an install is to send by, asked at `start` when its last answer is older than a day or was given to another
+ * release. It names the release the install runs: a production install's call counts it among the release's
+ * installs, which can make the release a deploy.
+ */
+internal suspend fun OneRPCSignedInTransport.getSettings(input: GetSettings.Input): GetSettings.Output =
+    answer(
+        send(OneRPCRequest(OneRPCVerb.POST, "GetSettings", body(input, "GetSettings", serializer<GetSettings.Input>()))),
+        "GetSettings",
+        serializer<GetSettings.Output>(),
     )

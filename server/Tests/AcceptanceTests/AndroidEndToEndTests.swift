@@ -113,7 +113,7 @@
           // two installs of 1.0 (1) besides the emulator's, which deploys it
           for _ in 0..<2 {
             let start = try makeBatch(start: true, version: "1.0", build: "1")
-            #expect(try await sendBatch(server, key: key, start).status == 200)
+            #expect(try await sendRecords(server, key: key, start).status == 200)
           }
 
           // a new install: Android forgets an uninstalled app's exit records, so the run reads this build's alone

@@ -14,12 +14,12 @@ import VigilWire
     let cases: [(RequestMethod, String, [(name: String, value: String)], Data?, Int, String)] = [
       (.get, "/nowhere", [], nil, 404, "NOT_FOUND"),
       (.post, "/health", [], nil, 405, "METHOD_NOT_ALLOWED"),
-      (.get, "/v1/SendBatch", [], nil, 405, "METHOD_NOT_ALLOWED"),
-      (.post, "/v1/SendBatch", [], Data("{}".utf8), 401, "NOT_AUTHORIZED"),
-      (.post, "/v1/SendBatch", bearer("not-a-key"), Data("{}".utf8), 401, "NOT_AUTHORIZED"),
-      (.post, "/v1/SendBatch", bearer(key), Data("{".utf8), 400, "PARAMETER_ERROR.INVALID"),
+      (.get, "/v1/SendRecords", [], nil, 405, "METHOD_NOT_ALLOWED"),
+      (.post, "/v1/SendRecords", [], Data("{}".utf8), 401, "NOT_AUTHORIZED"),
+      (.post, "/v1/SendRecords", bearer("not-a-key"), Data("{}".utf8), 401, "NOT_AUTHORIZED"),
+      (.post, "/v1/SendRecords", bearer(key), Data("{".utf8), 400, "PARAMETER_ERROR.INVALID"),
       (
-        .post, "/v1/SendBatch", bearer(key) + [(name: "Content-Encoding", value: "br")],
+        .post, "/v1/SendRecords", bearer(key) + [(name: "Content-Encoding", value: "br")],
         Data("{}".utf8),
         415, "UNSUPPORTED_MEDIA_TYPE"
       ),
@@ -133,7 +133,7 @@ import VigilWire
     let token = try await createToken(server, "daily-agent")
     let at = runStartMilliseconds - 1_000
     let lines = (0..<600).map { log(at, .info, "\($0)") }
-    #expect(try await sendBatch(server, key: key, makeBatch(logs: lines)).status == 200)
+    #expect(try await sendRecords(server, key: key, makeBatch(logs: lines)).status == 200)
     struct Page: Decodable {
       struct About: Decodable { var cut: String? }
       struct Row: Decodable {
@@ -172,9 +172,10 @@ import VigilWire
       (0..<300).map { log(early, .info, "\($0)") } + (300..<1_200).map { log(late, .info, "\($0)") }
     let install = UUID()
     #expect(
-      try await sendBatch(server, key: key, makeBatch(logs: lines, install: install)).status == 200)
+      try await sendRecords(server, key: key, makeBatch(logs: lines, install: install)).status
+        == 200)
     let others = (0..<100).map { log(early, .info, "another install's \($0)") }
-    #expect(try await sendBatch(server, key: key, makeBatch(logs: others)).status == 200)
+    #expect(try await sendRecords(server, key: key, makeBatch(logs: others)).status == 200)
     struct Page: Decodable {
       struct About: Decodable { var cut: String? }
       struct Row: Decodable {

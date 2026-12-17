@@ -4,17 +4,16 @@
 // A field added to a batch is written `T?`: installed apps do not send it, and a batch without any other is refused.
 import Foundation
 
-/// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
-/// `batchID`).
-enum SendBatch: SignedIn {
+/// A batch of one launch's records, sent with the project's `app` ingest key: answered once stored, or once stored
+/// before (the same `batchID`).
+enum SendRecords: SignedIn {
   struct Input {
     /// A lowercase UUID the SDK gives the batch when it seals it: a batch sent again is stored once.
     var batchID: String
     var launch: Launch
-    /// The launch's first batch: the server counts a session by it.
+    /// The launch's first batch, sent by a sampled install alone: the server counts a session by it.
     var launchStart: Bool
-    var logs: [Log]
-    var reports: [Report]
+    var records: [BatchRecord]
   }
 
   /// What tells vigil's answer from a 200 of something in front of it, which an SDK must not take for a stored batch:
@@ -22,10 +21,44 @@ enum SendBatch: SignedIn {
   struct Output {
     /// The stored batch's.
     var batchID: String
+    var settings: Settings
   }
 }
 
-/// What the launch that sealed the batch ran.
+/// What an install is to send by, asked at `start` when its last answer is older than a day or was given to another
+/// release. It names the release the install runs: a production install's call counts it among the release's
+/// installs, which can make the release a deploy.
+enum GetSettings: SignedIn {
+  struct Input {
+    /// A lowercase UUID the SDK keeps for the install.
+    var installID: String
+    var version: String
+    var build: String
+    var environment: Environment
+    var platform: Platform
+  }
+
+  struct Output {
+    var settings: Settings
+  }
+}
+
+/// The service's settings, which `service set` writes: the SDK samples, logs and times by them.
+struct Settings {
+  /// The share of installs that send what is no problem, in (0, 1].
+  var rate: Double
+  /// A line at or above it is a logged error.
+  var threshold: LogSeverity
+  /// By operation name, each once: an operation that runs longer is a problem.
+  var budgets: [OperationBudget]
+}
+
+struct OperationBudget {
+  var operation: String
+  var milliseconds: Int64
+}
+
+/// What the launch that sealed the batch ran, and the settings it sent by.
 struct Launch {
   /// A lowercase UUID the SDK keeps for the install.
   var installID: String
@@ -35,6 +68,12 @@ struct Launch {
   var osVersion: String
   var deviceModel: String
   var platform: Platform
+  /// Whether the install is in the sample, decided at `rate`. An install with no settings yet is not.
+  var sampled: Bool
+  /// The rate the install was sampled at, which its sampled records weigh the inverse of.
+  var rate: Double
+  /// The threshold the launch's logged errors were sent at.
+  var threshold: LogSeverity
 }
 
 /// The platform the launch ran on, with what only its builds have.
@@ -61,32 +100,74 @@ enum Environment: String {
   case debug, production
 }
 
-/// A line the app logged through the SDK.
-struct Log {
+/// One of the batch's records: a line, an operation, or a report of what the platform kept of a process's end or of
+/// a hang, or of an error the app logged (sent the first time its launch logged one at that site).
+enum BatchRecord {
+  case line(LogLine)
+  case operation(Operation)
+  case androidExit(AndroidExit)
+  case metricKitDiagnostic(MetricKitDiagnostic)
+  case loggedError(LoggedError)
+}
+
+/// A line the app logged through the SDK. A sampled install sends every line; one not sampled sends a line only as
+/// a problem's context.
+struct LogLine {
   var at: Date
   var severity: LogSeverity
   var message: String
+  var attributes: [Attribute]
+  /// The operation the line was logged in, when one ran: 32 lowercase hex digits.
+  var traceID: String?
+  /// 16 lowercase hex digits.
+  var spanID: String?
+  /// The place in `records` of the problem (a report or an operation) the line is sent as the context of: it counts
+  /// nothing.
+  var contextOf: Int?
 }
 
 enum LogSeverity: String {
   case info, warn, error, fatal
 }
 
-/// What the platform kept of a process's end, or of a hang; or an error the app logged, the first time its launch
-/// logged one at that site.
-enum Report {
-  case androidExit(AndroidExit)
-  case metricKitDiagnostic(MetricKitDiagnostic)
-  case loggedError(LoggedError)
+/// A key the app names and its value.
+struct Attribute {
+  var key: String
+  var value: String
 }
 
-/// An error the app logged through the SDK at `error` or `fatal`: sent once a launch for each site, so a loop that logs
-/// one error a hundred times is one report. The line itself is among the batch's `logs` too.
+/// A named piece of the app's work, `Vigil.operation` to its `end`: a sampled install sends each; one not sampled
+/// sends a failed one, or one past its budget, once a launch for its name.
+struct Operation {
+  var name: String
+  /// 32 lowercase hex digits.
+  var traceID: String
+  /// 16 lowercase hex digits.
+  var spanID: String
+  var parentSpanID: String?
+  var start: Date
+  var durationMs: Int64
+  var outcome: OperationOutcome
+  /// Why it failed: nil when it did not.
+  var reason: String?
+  var attributes: [Attribute]
+  /// How many times the operation was sent for in the launch: a failure sent once a launch counts the rest here.
+  var count: Int
+}
+
+enum OperationOutcome: String {
+  case ok, failed
+}
+
+/// An error the app logged through the SDK at or above the launch's `threshold`: sent once a launch for each site, so
+/// a loop that logs one error a hundred times is one report. The line itself is a line record too.
 struct LoggedError {
   var at: Date
-  /// `error` or `fatal`: the server refuses another.
+  /// At or above the launch's `threshold`: the server refuses one under it.
   var severity: LogSeverity
   var message: String
+  /// How many times the site logged at or above the threshold in the launch: shown, and counted in nothing.
+  var count: Int
   var site: LogSite
 }
 

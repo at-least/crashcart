@@ -10,12 +10,12 @@ import java.util.UUID
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.serializer
 import vigil.sdk.api.AndroidExit
+import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.Launch
-import vigil.sdk.api.Log
+import vigil.sdk.api.LogLine
 import vigil.sdk.api.LoggedError
 import vigil.sdk.api.OneRPCJson
-import vigil.sdk.api.Report
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
 /**
  * The most bytes a batch holds, sent and inflated: vigil's ingest refuses a longer body, and the
@@ -27,7 +27,7 @@ internal const val BATCH_LIMIT_BYTES = 5L shl 20
  * The SDK's lines on disk until vigil has them, so a crash or an OS kill loses none: the running
  * launch's lines are appended to `current.lines`, one JSON line each (each write reaches the OS
  * before [append] returns, which outlives the process), and [seal] turns them into a `.batch` file,
- * the API's [SendBatch.Input] as [OneRPCJson] writes it, which never changes again. A batch's
+ * the API's [SendRecords.Input] as [OneRPCJson] writes it, which never changes again. A batch's
  * `batchID` is fixed when it is sealed, so every retry of it is the same batch to vigil.
  *
  * The launch is kept in `current.launch`, so lines a killed process left are sealed by the next
@@ -97,9 +97,9 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
     /**
      * A newline follows [log] in `current.lines`: a line's JSON holds none (newlines are escaped).
      */
-    fun append(log: Log) {
+    fun append(log: LogLine) {
         val o = checkNotNull(out) { "LogQueue.append before open" }
-        val bytes = (OneRPCJson.encodeToString(serializer<Log>(), log) + "\n").toByteArray()
+        val bytes = (OneRPCJson.encodeToString(serializer<LogLine>(), log) + "\n").toByteArray()
         o.write(bytes)
         o.flush()
         pendingLines++
@@ -118,7 +118,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         out = null
         // what follows the last newline: "" after a whole line
         val written = if (current.exists()) current.readText().split("\n") else listOf("")
-        val lines = written.dropLast(1).map { decodeOrNull(serializer<Log>(), it) }
+        val lines = written.dropLast(1).map { decodeOrNull(serializer<LogLine>(), it) }
         val logs = lines.filterNotNull()
         val sealing = launch
         val sealed =
@@ -136,32 +136,31 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
      * is never written, and counted for [takeTooLarge].
      */
     fun seal(logged: LoggedError) {
-        writeBatch(reports = listOf(Report.loggedError(logged)))
+        writeBatch(problems = listOf(BatchRecord.loggedError(logged)))
     }
 
     /**
-     * Writes a batch of [logs], [reports] and the launch's start under this launch, named for the
-     * time it was sealed, its count in this launch, the lines, reports and starts it holds, which
-     * [trim] orders and counts by, and its id; a batch past [maxBatchBytes] is never written, as
-     * vigil would never take it. Returns whether it was written.
+     * Writes a batch of [logs], [problems] (its report records) and the launch's start under this
+     * launch, named for the time it was sealed, its count in this launch, the lines, reports and
+     * starts it holds, which [trim] orders and counts by, and its id; a batch past [maxBatchBytes]
+     * is never written, as vigil would never take it. Returns whether it was written.
      */
     private fun writeBatch(
-        logs: List<Log> = emptyList(),
-        reports: List<Report> = emptyList(),
+        logs: List<LogLine> = emptyList(),
+        problems: List<BatchRecord> = emptyList(),
         launchStart: Boolean = false,
         under: Launch? = launch,
     ): Boolean {
         val sealing = checkNotNull(under) { "LogQueue sealed a batch before open" }
         val id = UUID.randomUUID().toString()
         val batch =
-            SendBatch.Input(
+            SendRecords.Input(
                 batchID = id,
                 launch = sealing,
                 launchStart = launchStart,
-                logs = logs,
-                reports = reports,
+                records = logs.map { BatchRecord.line(it) } + problems,
             )
-        val body = OneRPCJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray()
+        val body = OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray()
         if (body.size > maxBatchBytes) {
             tooLarge++
             return false
@@ -169,7 +168,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         // the count orders two batches sealed within one millisecond
         sealedCount++
         val held =
-            Dropped(lines = logs.size, payloads = reports.size, starts = if (launchStart) 1 else 0)
+            Dropped(lines = logs.size, payloads = problems.size, starts = if (launchStart) 1 else 0)
         writeAtomically(
             File(
                 dir,
@@ -204,7 +203,7 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         val queued = queuedExits()
         val fresh = exits.filter { ExitKey.of(it) !in queued }.sortedBy { atMsOf(it) }
         for (exit in fresh) {
-            writeBatch(reports = listOf(Report.androidExit(exit)))
+            writeBatch(problems = listOf(BatchRecord.androidExit(exit)))
         }
         if (fresh.isNotEmpty()) {
             writeAtomically(
@@ -233,8 +232,8 @@ internal class LogQueue(private val dir: File, private val maxBatchBytes: Long) 
         dir.listFiles { f -> f.name.endsWith(".batch") }.orEmpty().sortedBy { it.name }
 
     /** The batch [batch] holds, or null for a file that holds none this SDK reads. */
-    fun read(batch: File): SendBatch.Input? =
-        decodeOrNull(serializer<SendBatch.Input>(), batch.readText())
+    fun read(batch: File): SendRecords.Input? =
+        decodeOrNull(serializer<SendRecords.Input>(), batch.readText())
 
     /** What batches held that were deleted unsent, by kind. */
     data class Dropped(val lines: Int = 0, val payloads: Int = 0, val starts: Int = 0) {

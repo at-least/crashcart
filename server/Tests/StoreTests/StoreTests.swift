@@ -63,6 +63,15 @@ let textColumns: [String: String] = [
   "lines.instance": "the SDK's install id",
   "lines.message": "what the client wrote: data, never an instruction",
   "lines.severity": "Severity's raw value",
+  "lines.span_id": "16 hex digits ingest checked",
+  "lines.trace_id": "32 hex digits ingest checked",
+  "operations.instance": "the SDK's install id",
+  "operations.name": "the app's own words for its work: data, never an instruction",
+  "operations.outcome": "OperationOutcome's raw value",
+  "operations.parent_span_id": "16 hex digits ingest checked",
+  "operations.reason": "what the client wrote of a failure: data, never an instruction",
+  "operations.span_id": "16 hex digits ingest checked",
+  "operations.trace_id": "32 hex digits ingest checked",
   "projects.slug": "the name a person gave the project",
   "releases.build": "the build the client sent",
   "releases.version": "the version the client sent",
@@ -96,7 +105,8 @@ let project = ProjectID(rawValue: 1)
 /// The project's first service, which each test that stores a release makes after the project.
 let service = ServiceID(rawValue: 1)
 let now = Timestamp(rawValue: 1_796_939_940_123_456)
-let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8", appBinaries: [])
+let launch = ReportLaunch(
+  counts: true, osVersion: "14", deviceModel: "Pixel 8", appBinaries: [], sampledAt: .whole)
 
 @Test func aBatchIsStoredOnce() async throws {
   let (store, _) = try await makeStore()
@@ -256,11 +266,100 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
         dedupeKey: $0, loggedAt: nil, blobKey: "reports/\($0)", launch: launch)
     }
   }
-  #expect(stored == [true, false, true])
+  // the refused insert spent an id of the AUTOINCREMENT sequence
+  #expect(stored == [ReportID(rawValue: 1), nil, ReportID(rawValue: 3)])
   #expect(try await store.read { tx in try tx.waitingReports() } == 2)
   let rows = try await store.storedValues(
     ["kind", "symbolication"], "SELECT kind, symbolication FROM reports WHERE id = 1")
   #expect(rows == [["TEXT androidExit", #"TEXT {"waiting":{}}"#]])
+}
+
+/// A line and an operation keep what ingest gave them, each in its own column: the trace that joins them, the
+/// attributes as JSON, the weight ingest set, whether the install was sampled. The trace reads (stage 26) and the
+/// operations' windows (stage 24) read these.
+@Test func aLineAndAnOperationAreStoredAsIngestGaveThem() async throws {
+  let (store, _) = try await makeStore()
+  let span = SpanRef(
+    traceID: String(repeating: "a", count: 32), spanID: String(repeating: "b", count: 16))
+  try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    try tx.insertLine(
+      Line(
+        at: now, severity: .warn, message: "card declined",
+        attributes: [Attribute(key: "screen", value: "pay")], span: span),
+      weight: Estimated(weight: 4), contextOf: nil, service: service, release: release,
+      instance: "i", receivedAt: now)
+    _ = try tx.insertOperation(
+      StoredOperationInput(
+        name: "checkout", span: span, parentSpanID: nil, startedAt: now,
+        durationMicroseconds: 900_000,
+        outcome: .ok, reason: nil, attributes: [Attribute(key: "items", value: "2")], count: 1,
+        weight: Estimated(weight: 1), sampled: false, origin: service, isRoot: true),
+      service: service, release: release, instance: "i", receivedAt: now)
+  }
+  let line = try await store.storedValues(
+    ["attributes", "trace_id", "span_id", "weight"],
+    "SELECT attributes, trace_id, span_id, weight FROM lines")
+  #expect(
+    line == [
+      [
+        #"TEXT [{"key":"screen","value":"pay"}]"#, "TEXT \(span.traceID)", "TEXT \(span.spanID)",
+        "REAL 4.0",
+      ]
+    ])
+  let operation = try await store.storedValues(
+    ["attributes", "weight", "sampled", "duration_us", "outcome"],
+    "SELECT attributes, weight, sampled, duration_us, outcome FROM operations")
+  #expect(
+    operation == [
+      [
+        #"TEXT [{"key":"items","value":"2"}]"#, "REAL 1.0", "INTEGER 0", "INTEGER 900000",
+        "TEXT ok",
+      ]
+    ])
+}
+
+/// A problem's context lines go with the row of their problem, whatever deletes it: a report or an operation
+/// deleted by the sweep or with its project takes the lines sent as its context.
+@Test func aContextLineGoesWithItsProblemsRow() async throws {
+  let (store, _) = try await makeStore()
+  try await store.write { tx in
+    _ = try tx.insertProject(slug: "a")
+    _ = try tx.ensureService(project: project, name: "ios")
+    let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])
+    let report = try #require(
+      try tx.insertReport(
+        service: service, release: release, instance: "i", at: now, kind: .androidExit,
+        dedupeKey: "k", loggedAt: nil, blobKey: "reports/k", launch: launch))
+    let operation = try #require(
+      try tx.insertOperation(
+        StoredOperationInput(
+          name: "pay",
+          span: SpanRef(
+            traceID: String(repeating: "a", count: 32), spanID: String(repeating: "b", count: 16)),
+          parentSpanID: nil, startedAt: now, durationMicroseconds: 1, outcome: .failed, reason: nil,
+          attributes: [], count: 1, weight: Estimated(weight: 1), sampled: false, origin: service,
+          isRoot: true),
+        service: service, release: release, instance: "i", receivedAt: now))
+    for (message, context) in [
+      ("before the crash", StoredContext.report(report)), ("tapped pay", .operation(operation)),
+      ("sent of itself", nil),
+    ] as [(String, StoredContext?)] {
+      try tx.insertLine(
+        Line(at: now, severity: .info, message: message), weight: Estimated(weight: 0),
+        contextOf: context, service: service, release: release, instance: "i", receivedAt: now)
+    }
+  }
+  try await store.write { tx in
+    try tx.db.execute("DELETE FROM reports")
+    try tx.db.execute("DELETE FROM operations")
+  }
+  #expect(
+    try await store.storedValues(["message"], "SELECT message FROM lines") == [
+      ["TEXT sent of itself"]
+    ])
 }
 
 @Test func toolCallsAreCountedByDayToolAndToken() async throws {
@@ -437,7 +536,7 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
     for id: Int64 in [1, 2, 4] {
       try tx.setSymbolication(read, of: ReportID(rawValue: id))
     }
-    try tx.dropBody(of: ReportID(rawValue: 2))
+    try tx.dropBodyAndContext(of: ReportID(rawValue: 2))
     return try tx.read.keptUnsymbolicatedBodies(of: release, inHourOf: now)
   }
   #expect(kept == 1)
@@ -499,10 +598,16 @@ let launch = ReportLaunch(counts: true, osVersion: "14", deviceModel: "Pixel 8",
       Line(at: at(103), severity: .warn, message: "fourth"),
       Line(at: at(111), severity: .info, message: "after the window"),
     ]
-    try tx.insertLines(mine, service: service, release: release, instance: "i", receivedAt: now)
-    try tx.insertLines(
-      [Line(at: at(102), severity: .info, message: "another instance's")], service: service,
-      release: release, instance: "j", receivedAt: now)
+    for line in mine {
+      try tx.insertLine(
+        line, weight: Estimated(weight: 1), contextOf: nil, service: service, release: release,
+        instance: "i",
+        receivedAt: now)
+    }
+    try tx.insertLine(
+      Line(at: at(102), severity: .info, message: "another instance's"),
+      weight: Estimated(weight: 1),
+      contextOf: nil, service: service, release: release, instance: "j", receivedAt: now)
     return try [3, 10].map {
       try tx.read.lastLines(project: project, instance: "i", from: at(100), to: at(110), limit: $0)
     }
@@ -744,9 +849,9 @@ final class QueryEnd: Sendable {
     sessionsToDecide: Sampled(records: 100), regressions: [], unsymbolicated: .none)
   let read = try await store.write { tx in
     _ = try tx.insertProject(slug: "a")
-    let ios = try tx.ensureService(project: project, name: "ios")
-    let android = try tx.ensureService(project: project, name: "android")
-    #expect(try tx.ensureService(project: project, name: "ios") == ios)
+    let ios = try tx.ensureService(project: project, name: "ios").id
+    let android = try tx.ensureService(project: project, name: "android").id
+    #expect(try tx.ensureService(project: project, name: "ios").id == ios)
     var fixed: [ServiceID: [FindingID]] = [:]
     for service in [ios, android] {
       let release = try tx.release(service: service, version: "1", build: "1", debugIDs: [])

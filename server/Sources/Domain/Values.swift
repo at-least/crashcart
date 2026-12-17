@@ -109,6 +109,11 @@ public struct ReportID: RawRepresentable, Hashable, Sendable, Codable {
   public init(rawValue: Int64) { self.rawValue = rawValue }
 }
 
+public struct OperationID: RawRepresentable, Hashable, Sendable, Codable {
+  public var rawValue: Int64
+  public init(rawValue: Int64) { self.rawValue = rawValue }
+}
+
 /// Bytes as lower-case hex, two digits each: a secret, a hash.
 public func lowercaseHex(_ bytes: some Sequence<UInt8>) -> String {
   bytes.map { ($0 < 16 ? "0" : "") + String($0, radix: 16) }.joined()

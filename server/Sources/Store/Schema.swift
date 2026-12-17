@@ -179,6 +179,31 @@ let schema: [SQL] = [
     PRIMARY KEY ("group_id", "dimension", "value")
   )
   """,
+  // `origin_service_id` is the service whose rate sampled it: an app's own, until a server follows an app's trace
+  """
+  CREATE TABLE "operations" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
+    "release_id" INTEGER NOT NULL REFERENCES "releases"("id") ON DELETE CASCADE,
+    "instance" TEXT NOT NULL,
+    "trace_id" TEXT NOT NULL,
+    "span_id" TEXT NOT NULL,
+    "parent_span_id" TEXT,
+    "name" TEXT NOT NULL,
+    "started_at" INTEGER NOT NULL,
+    "received_at" INTEGER NOT NULL,
+    "duration_us" INTEGER NOT NULL,
+    "outcome" TEXT NOT NULL,
+    "reason" TEXT,
+    "attributes" JSONTEXT NOT NULL,
+    "count" INTEGER NOT NULL,
+    "weight" REAL NOT NULL,
+    "sampled" INTEGER NOT NULL,
+    "origin_service_id" INTEGER NOT NULL REFERENCES "services"("id") ON DELETE CASCADE,
+    "is_root" INTEGER NOT NULL,
+    UNIQUE ("trace_id", "span_id")
+  )
+  """,
   """
   CREATE TABLE "lines" (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -188,11 +213,25 @@ let schema: [SQL] = [
     "at" INTEGER NOT NULL,
     "received_at" INTEGER NOT NULL,
     "severity" TEXT NOT NULL,
-    "message" TEXT NOT NULL
+    "message" TEXT NOT NULL,
+    "attributes" JSONTEXT NOT NULL,
+    "trace_id" TEXT,
+    "span_id" TEXT,
+    "weight" REAL NOT NULL,
+    "context_of_report" INTEGER REFERENCES "reports"("id") ON DELETE CASCADE,
+    "context_of_operation" INTEGER REFERENCES "operations"("id") ON DELETE CASCADE
   )
   """,
   """
   CREATE INDEX "lines_by_time" ON "lines"("service_id", "at")
+  """,
+  // a report's context lines go with its body (`dropBodyAndContext`), and with the report or operation itself
+  """
+  CREATE INDEX "lines_by_report" ON "lines"("context_of_report") WHERE "context_of_report" IS NOT NULL
+  """,
+  """
+  CREATE INDEX "lines_by_operation" ON "lines"("context_of_operation")
+  WHERE "context_of_operation" IS NOT NULL
   """,
   """
   CREATE TABLE "findings" (

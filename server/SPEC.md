@@ -170,9 +170,10 @@ window's rows, never the table's.
   `api_tokens(name, hash, scope, created_at)`
 - `services(id, project_id, name, kind, settings JSON, UNIQUE(project_id, name))`: made by the first record or
   registration that names it, sampled at 1; `settings` is what `service set` wrote (6.3): the sampling rate, the log
-  threshold, each operation's time budget, and what an app's SDK is answered with; beside the rate, the one before
-  its last change with when it changed, which ingest still takes for two days (`rateHeldFor`: an install asks for
-  its settings once a day, and a batch sealed before may wait a day on its device).
+  threshold, each operation's time budget, and what an app's SDK is answered with; beside the rate, each rate it
+  replaced with when (`replacedRates`), which ingest still takes for two days after (`rateHeldFor`: an install asks for
+  its settings once a day, and a batch sealed before may wait a day on its device), so two changes within two days
+  refuse no install that asked before both; a change drops the replaced rates past their two days.
 - `releases(id, service_id, version, build NULL, registered_at NULL, commits JSON NULL, debug_ids JSON, app_binaries JSON NULL)`,
   `UNIQUE(service_id, version, build)`; a server's release has no build. `debug_ids` holds every debug id of the
   app's own the release named, with its kind and, when a report's frame said it, its binary's file name (`binaryName`,
@@ -196,8 +197,8 @@ window's rows, never the table's.
   error's own time, the instance's, which a brief's sample reads its instance's lines back from (5.3); a platform's
   report has none. `launch` is what the app's launch that sent it said of where it ran (whether it counts, its OS
   version and device model, the app's binaries on iOS: those the report's own release recorded, else the sending
-  launch's `platform.ios.appBinaries`), which grouping and the counts read beside the body; a server's report has
-  none. `kind` is `androidExit`, `metricKitDiagnostic` or `loggedError`. `dedupe_key` is (install, pid, timestamp)
+  launch's `platform.ios.appBinaries`, and the rate its install was sampled at, none outside the sample, which a
+  crash's session count reads), which grouping and the counts read beside the body; a server's report has none. `kind` is `androidExit`, `metricKitDiagnostic` or `loggedError`. `dedupe_key` is (install, pid, timestamp)
   for an exit record, the payload's hash for a diagnostic, (instance, batch, its place in the batch) for a
   logged error, an app's or a server's.
   `symbolication` is `waiting`, `done(Resolved)` (the worker read the report: its outcome, and its error's exceptions
@@ -214,13 +215,16 @@ window's rows, never the table's.
 - `instances(service_id, instance, host, first_seen)`, a server's processes alone, written once an instance: the host
   name its SDK sent, which `logs` and `trace` answer beside the instance, so an agent tells a cluster's machines apart.
 - `lines(id, service_id, release_id, instance, at, received_at, severity, message, attributes JSON, trace_id NULL,
-  span_id NULL, weight, context_of NULL)`, indexed by (service_id, at), (service_id, severity, at) and (trace_id):
-  `at` is the instance's time, which a window reads; `received_at` its arrival, which the sweep reads; `weight` 0 for a
-  line sent only as a problem's context (`context_of`, the report or operation it came with), which counts nothing.
+  span_id NULL, weight, context_of_report NULL, context_of_operation NULL)`, indexed by (service_id, at), (service_id,
+  severity, at) and (trace_id), and by each `context_of_` where it is set: `at` is the instance's time, which a window
+  reads; `received_at` its arrival, which the sweep reads; `weight` 0 for a line sent only as a problem's context (the
+  report or operation it came with, whose row takes it when deleted, and the worker with the report's body), which
+  counts nothing. The indexes over severity and trace come with their readers (stages 24 and 26).
 - `operations(id, service_id, release_id, instance, trace_id, span_id, parent_span_id NULL, name, started_at,
-  duration_us, outcome, reason NULL, attributes JSON, weight, sampled, origin, is_root, UNIQUE(trace_id, span_id))`, indexed by
-  (service_id, name, started_at) and (trace_id): a sampled operation, and every failed one or one past its budget, with weight 0 for an operation
-  sent only as a problem's context.
+  received_at, duration_us, outcome, reason NULL, attributes JSON, count, weight, sampled, origin_service_id, is_root,
+  UNIQUE(trace_id, span_id))`, indexed by (service_id, name, started_at) and (trace_id), which come with their
+  readers (stages 24 and 26): a sampled operation, and every failed one or one past its budget; on a server, with
+  weight 0, one sent only as a held trace's context (stage 25: no app's operation is sent as context).
 - Counts, written in the transaction that stores what they count: `session_minutes(service, release, minute,
   sessions_sampled, sessions_estimated, crashed_sampled, crashed_estimated)`, what was sampled (`Sampled`) beside its weights'
   sum (`Estimated`); the problem counts, whole (`WholeCount`), as every problem is sent and weighs 1 and a logged
@@ -334,12 +338,17 @@ a version or a build does: no dSYM could be found for its frames.
   `ios`, `android` or `server` (its service's name and its process's `host`) with what that platform alone has, and
   which names the service; a record may carry its own `sampled`, `rate` and `origin`, a server's always do (its
   records differ within one batch, each trace decided on its own), an app's take the launch's; `records` is the
-  batch's lines, operations and reports, each report an `androidExit`, a `metricKitDiagnostic` or a `loggedError`.
+  batch's records, each a `line`, an `operation` or a report (an `androidExit`, a `metricKitDiagnostic` or a
+  `loggedError`), and a line sent as a problem's context names that problem's place in `records` (`contextOf`). An install with no settings yet sends `sampled` false at the rate 1 and the threshold `error`.
   Ingest (`Ingest.plan`) refuses with 400 a batch whose ids are no UUIDs, an empty `version` or `build` (no release is
-  named ""), a rate outside (0, 1] or one its origin's service has not held in the last two days (its settings'
-  history: the app key is in every app binary, and a forged rate would be a forged weight), an exit record's `traceBase64` that is no base64 or a number of its past Android's
+  named ""), a rate outside (0, 1], or a sampled launch's rate its service has not held in the last two days (its
+  settings' `replacedRates`: the app key is in every app binary, and a forged rate would be a forged weight; a launch
+  outside the sample sends nothing its rate weighs), an exit record's `traceBase64` that is no base64 or a number of its past Android's
   32 bits, a logged error under the batch's own `threshold` or whose JVM site holds no frame, a trace
-  or span id of the wrong length, each naming its field's path; it skips a line of a severity it does not know,
+  or span id that is not the lowercase hex digits of its length, or a line's trace id without its span id or the
+  reverse, a line's `contextOf` that names no report or operation of the batch, or one a sampled launch sends (it sends every record of itself), a line or a `launchStart` of a launch outside the sample that is no
+  problem's context (it would count where it was never sampled), a count under 1 or a negative duration, a threshold
+  or an outcome it does not know, each naming its field's path; it skips a line of a severity it does not know,
   counted in the batch's journal line (`unreadable`); an `environment` other than `production` counts nothing; a key
   it does not know is ignored, so a later SDK's new field or list reaches an older server as nothing, never as a
   refusal. A batch without a field the schema does not write `T?`, or of a platform or a record of no known kind, is a
@@ -576,7 +585,8 @@ swift-distributed-tracing, AsyncHTTPClient and VigilWire alone (the gate's depen
 AsyncHTTPClient sends, as URLSession on Linux is FoundationNetworking, a separate implementation over libcurl.
 
 It speaks the apps' wire: `GetSettings` at its start and daily, naming its release, environment, instance and host,
-which also answers it the project's app services' current and previous rates (the carried rates it follows), and
+which also answers it the project's app services' rates, each with those it replaced in the last two days (the
+carried rates it follows), and
 `SendRecords` batches of `platform` `server`, each with a `batchID`, so a batch sent again is stored once. Its settings
 (the rate, the threshold, each operation's time budget) are vigil's, set by `service set` as an app's are, so a
 server's are changed without a deploy; until it has them it sends its problems alone. Its queue is in memory, sent
@@ -607,7 +617,7 @@ any app binary holds an app key and one forged record would make a service or de
   sampled flag and vigil's own `tracestate` entry, `vigil=s:<service>;r:<rate>` (the app's service and its
   rate as a decimal fraction, which an app's SDK writes), so a sampled install's request is sampled on every server it
   reaches, at the app's rate and with the app's service as its origin, and a flag of 0 sends its problems alone
-  there too. The entry is followed only when its rate is the current or previous rate of that app service, as
+  there too. The entry is followed only when its rate is one that app service held in the last two days, as
   `GetSettings` answered: any caller can send headers, and a forged rate would be a forged weight. A trace with no
   such entry, or one not followed (a flag set by another vendor's tracer, a rate no app service has), is decided by
   the server itself, its trace id kept: by its trace id's first 8 bytes, as a fraction, under the server's rate, the
@@ -709,8 +719,9 @@ AsyncHTTPClient logs nothing unless handed a Logger, and is handed none).
   this server does not know, is stored and judged by nothing.
 - A record's weight is set once, at ingest, from what the record says of itself, so no weight is sent that could
   disagree with its rate: `1/rate` for a sampled record that is no problem, at the rate it was sampled at (its
-  origin's, 5.4); 1 for a problem; 0 for a line or an operation sent only as a
-  problem's context. Each count adds the weight to its `Estimated` and 1 to its `Sampled`, so a later change of rate
+  origin's, 5.4); 1 for a problem, which on an app is every operation an install outside the sample sends, as it
+  sends problems alone, judged by the budget it held; 0 for a line, or a server's operation, sent only as a problem's
+  context. Each count adds the weight to its `Estimated` and 1 to its `Sampled`, so a later change of rate
   changes no stored count. Beside its weight a record keeps whether its install or trace was sampled (`sampled`), a
   problem's too: an operation's rate rules count the sampled records alone, so the problems that an install or a
   trace outside the sample sent, which have no sampled peers beside them, never raise a failure rate or a p95.
@@ -818,7 +829,9 @@ installs.
   exposure. A group's events are problems, sent by every install and trace, so its count is whole and its exposure
   the estimated sessions or roots (`error_rate`, a logged error's fix): sampling adds the noise of an estimate to the
   exposure alone, and a rate changed between the windows biases neither. `crash_rate` reads the sampled installs'
-  sessions and their crashes, and `failure_rate`, `duration` and `volume` the sampled operations (a failure an install or a trace outside
+  sessions and their crashes (a crash weighed by the sampling of the launch that sends it, the next one: around a
+  change of rate an install whose sample changed between the two counts one crash where its session was not counted,
+  or not where it was, a cost stated, as a MetricKit payload names no launch it came from), and `failure_rate`, `duration` and `volume` the sampled operations (a failure an install or a trace outside
   the sample sent is in its name's `problems`, never in theirs, 6.1), each origin's a population
   of its own: whether an install or a trace is sampled is a hash of its id, which nothing about its outcome moves, so
   within one origin the sampled operations' failure share and durations are the whole's, at any rate and across a
@@ -1516,7 +1529,7 @@ What the server or an SDK needs is taken in this order:
     `aCrashRateBriefListsCrashesAlone`,
     `theDailyRuleOpensCrashesBeforeLoggedErrors`, `aLoggedErrorIsGroupedByItsSiteAloneAndEndsNoSession`,
     `aLoggedErrorsJVMSiteIsGroupedByItsRetracedFramesAndLacksItsMapping`, `aLoggedErrorsSiteIsPastTheKotlinSDKsFrames`,
-    `aLoggedErrorIsAReportOfTheLaunchsReleaseWithItsSite`, `aLoggedErrorOfNoErrorsSeverityOrWithNoFrameIsRefused`,
+    `aLoggedErrorIsAReportOfTheLaunchsReleaseWithItsSite`, `aLoggedErrorUnderItsLaunchsThresholdOrWithNoFrameIsRefused`,
     `aLoggedErrorIsOneExceptionOfItsSeverityWhoseFramesAreItsSite`, `aSiteLoggedManyTimesInOneLaunchIsOneEvent` (both
     SDKs), `anErrorsSiteIsTheCallersStackPastTheSDK`; the two end-to-end tests of section 8.
 22. **The person's parts removed.** The `attention` tool, `escalate`, `waiting` and `AgentWait`, the dismissed list,
@@ -1527,14 +1540,16 @@ What the server or an SDK needs is taken in this order:
     RUNBOOK.md lose the daily agent run. Depends on 21. Tests: `findingsNameTheStatusAndRepeatNoneOfIt`,
     `theStatusToolAnswersTheServersStatusToAnAgentToken`, `aFixNoDeploySettledIsAStatusLineSayingWhy`,
     `noToolAsksForAPerson`.
-23. **The apps' new wire.** The schema anew: `SendRecords` and `GetSettings`, the launch's `sampled` and `rate`,
-    `platform` `ios`, `android` and `server` (which stage 25's SDK sends), `records` (lines with their attributes, trace and span; operations; reports), the settings in every answer; the
+23. **The apps' new wire.** The schema anew: `SendRecords` and `GetSettings`, the launch's `sampled`, `rate` and
+    `threshold`, `platform` `ios` and `android`, `records` (lines with their attributes, trace and span; operations;
+    reports; a problem's context by `contextOf`), the settings in every answer, a settings call counting its install
+    toward the deploy rule; the
     `services` table and `service set|list`; ingest keys of kind `app` and `server`, each taken for its own platforms; ingest's weights and `Sampled` beside `Estimated` in every count sampling makes an estimate of; lines
     as rows, the line bodies gone. Both SDKs: sampling by install, the settings kept and asked for, the device's
     ring of lines sent with a problem, `Vigil.operation` with its `traceparent`, its `tracestate`'s
     `vigil=s:<service>;r:<rate>` and `end`, a site's logged error
-    and an operation's failure sent once a launch with its count; a record's own `sampled`, `rate` and `origin`, and
-    ingest's refusal of a rate its service has not held. Depends on 22. Tests:
+    and an operation's failure sent once a launch with its count; operations as rows; a problem's context lines
+    deleted with its body; and ingest's refusal of a rate its service has not held in two days. Depends on 22. Tests:
     `aSampledInstallSendsItsLaunchLinesAndOperations`, `anInstallNotSampledSendsItsProblemsWithTheirContextAlone`,
     `anInstallWithNoSettingsYetSendsItsProblemsAlone`, `theSettingsReachAnInstallInEveryAnswer`,
     `aSessionCountsByItsInstallsRate`, `aContextLineCountsNothing`, `anOperationsLinesAreInItsTrace`,
@@ -1544,8 +1559,12 @@ What the server or an SDK needs is taken in this order:
     `aServicesKindIsToldByItsName`, `theCrashRateReadsTheSessionsAndCrashesSampled`,
     `anErrorRateReadsTheEstimatedSessions`, `aReleaseWaitsForSessionsSampled`, `aFixIsJudgedByItsRulesPopulation`,
     `sessionsAreCountedByTheMinuteSampledAndByWeight`, `anExposureIsStoredAsThisJSON`,
-    `anExpectationRescaledByAWholeRatioStaysWhole`, `aCrashExpectationOverAWholeRatioStaysWhole`; the two end-to-end tests of section 8, each also sending an
-    operation.
+    `anExpectationRescaledByAWholeRatioStaysWhole`, `aCrashExpectationOverAWholeRatioStaysWhole`,
+    `everyRateReplacedInTheLastTwoDaysIsStillTaken`, `aSampledBatchAtARateItsServiceNeverHeldIsRefused`,
+    `aSettingsCallAnswersTheSettingsAndCountsItsInstall`, `aSettingsCallNamesItsInstallAndRelease`,
+    `aProblemsContextIsKeptWithItsBodyAlone`, `aContextIsAProblemOfTheBatchSentByALaunchOutsideTheSample`,
+    `aTraceOrSpanIDOfTheWrongShapeIsRefused`, `anOperationIsPlannedAsItEnded`, `anOperationsWeightIsSetByWhatItIs`;
+    the two end-to-end tests of section 8, each also sending an operation.
 24. **Operations judged.** `operation_minutes` and `durationBuckets`, `fell`, the rules `failure_rate`, `duration` and
     `volume`, the operation subject, `untracked` operations, and a rate-like subject's fix verified under a fifth of its
     opened rate. Depends on 23. Tests: `aRisenFailureRateOpensFailureRate`, `aSlowerP95OpensDuration`,
@@ -1558,7 +1577,8 @@ What the server or an SDK needs is taken in this order:
     swift-distributed-tracing, AsyncHTTPClient and VigilWire alone (the gate's dependency check holding that
     list, and its gate part on Linux): its `LogHandler`, `Tracer` and `Instrument`, the held trace, sampling at the
     local root by a followed `vigil=` entry or the trace id, the per-minute cap on problem traces and its count
-    records, the bounded in-memory queue and ring, and sends that make no record of their own. Ingest of
+    records, the bounded in-memory queue and ring, and sends that make no record of their own. The schema's
+    `platform` `server` and a record's own `sampled`, `rate` and `origin`. Ingest of
     server batches: services of kind `server`, their instances' hosts, a release a deploy at its first production
     record or settings call, the registration's
     `service=`, root operations as exposure, `ServerWindow`, a server's logged errors. An end-to-end test on Linux: a

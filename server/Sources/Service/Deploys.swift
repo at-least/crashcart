@@ -69,7 +69,7 @@ extension Service {
         guard let project = try tx.read.project(slug: slug) else {
           throw RegistrationRefusal.noProject(slug: slug)
         }
-        let service = try tx.ensureService(project: project.id, name: name)
+        let service = try tx.ensureService(project: project.id, name: name).id
         let release = try tx.register(
           service: service, version: version, build: build, commits: commits, at: now)
         for deploy in try tx.read.deploysRangedBy(release: release) {

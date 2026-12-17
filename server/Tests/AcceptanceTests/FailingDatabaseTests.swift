@@ -36,11 +36,11 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
     try await withServer(in: folder, environment: [lever.setting]) { server in
       let key = try await createProject(server, "shop")
       try Data("writes".utf8).write(to: lever.file)
-      let failed = try await sendBatch(server, key: key, makeBatch(start: true))
+      let failed = try await sendRecords(server, key: key, makeBatch(start: true))
       #expect(failed.status == 500)
       #expect(try errors(failed.body).map(\.code) == ["UNEXPECTED_ERROR"])
       // one line, the cause's: the SDK sends the batch again, and a second line would count the failure twice
-      let lines = try server.journal().filter { $0.contains(#""path":"/v1/SendBatch""#) }
+      let lines = try server.journal().filter { $0.contains(#""path":"/v1/SendRecords""#) }
       #expect(lines.count == 1, "\(lines)")
       #expect(lines.first?.contains(#""msg":"api: unexpected""#) == true, "\(lines)")
       #expect(lines.first?.contains("failingByLever") == true, "\(lines)")
@@ -84,7 +84,7 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
     try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let key = try await createProject(server, "shop")
       let crash = javaCrash(pid: 1, message: "cart is empty")
-      #expect(try await sendBatch(server, key: key, makeBatch(exits: [crash])).status == 200)
+      #expect(try await sendRecords(server, key: key, makeBatch(exits: [crash])).status == 200)
     }
     try Data("writes".utf8).write(to: lever.file)
     try await withServer(in: folder, environment: [lever.setting]) { server in
@@ -98,7 +98,7 @@ private func lever(in folder: URL) -> (file: URL, setting: String) {
       let key = try #require(
         try await server.run(["key", "list", "shop"]).stdout.split(separator: " ").first)
       // a batch the database cannot take is answered 500, which an SDK sends again, never a 400 it would drop
-      let refused = try await sendBatch(
+      let refused = try await sendRecords(
         server, key: String(key), makeBatch(exits: [javaCrash(pid: 2, message: "y")]))
       #expect(refused.status == 500)
       let readWhileFailing = try server.journal().filter {
@@ -129,7 +129,7 @@ func aStopIsNoFailureInTheJournal(freeWrites: Int, inWorker: Bool) async throws 
     try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let key = try await createProject(server, "shop")
       let crashes = (1...40).map { javaCrash(pid: Int32($0), message: "cart \($0) is empty") }
-      #expect(try await sendBatch(server, key: key, makeBatch(exits: crashes)).status == 200)
+      #expect(try await sendRecords(server, key: key, makeBatch(exits: crashes)).status == 200)
     }
     let lever = lever(in: folder)
     try Data("held \(freeWrites)".utf8).write(to: lever.file)

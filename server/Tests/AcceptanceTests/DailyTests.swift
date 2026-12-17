@@ -163,8 +163,8 @@ func findingOne(_ folder: URL) async throws -> String {
     func sendCrashWithLines(_ server: Server, key: String, pid: Int32) async throws {
       let batch = try makeBatch(
         logs: [log(runStartMilliseconds, .error, "checkout failed")],
-        exits: [javaCrash(pid: pid, message: "x")])
-      #expect(try await sendBatch(server, key: key, batch).status == 200)
+        operations: [operation(span: Int(pid))], exits: [javaCrash(pid: pid, message: "x")])
+      #expect(try await sendRecords(server, key: key, batch).status == 200)
       try await waitForTheWorker(server)
     }
     let (key, agent) = try await withServer(in: folder) { server in
@@ -184,13 +184,15 @@ func findingOne(_ folder: URL) async throws -> String {
         ["event", "--id", "1"], environment: ["VIGIL_TOKEN=\(agent)"])
       #expect(try errors(Data(gone.stdout.utf8)).map(\.code) == ["NOT_FOUND"])
       #expect(try await event(server, token: agent, 2).symbolication == "done")
-      // the first day's report body went with its day's directory, its lines with their rows
+      // the first day's report body went with its day's directory, its operation and lines with their rows
       let left = try blobFiles(server)
       #expect(left.count == 1)
       #expect(Set(left).isSubset(of: Set(first)))
       let sweeps = try server.journal().filter { $0.contains(#""msg":"sweep""#) }
       let sweep = try #require(sweeps.first)
-      for deleted in [#""reports":1"#, #""lines":1"#, #""batches":1"#, #""days":1"#] {
+      for deleted in [
+        #""reports":1"#, #""operations":1"#, #""lines":1"#, #""batches":1"#, #""days":1"#,
+      ] {
         #expect(sweep.contains(deleted), "\(sweep)")
       }
     }
@@ -248,7 +250,7 @@ func findingOne(_ folder: URL) async throws -> String {
         ).status == 200)
       try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
       #expect(
-        try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
+        try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
           == 200)
       try await waitForJournal(server, #""msg":"worker: failed""#)
       return try await createToken(server, "daily-agent")

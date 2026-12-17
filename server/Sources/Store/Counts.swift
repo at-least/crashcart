@@ -126,9 +126,11 @@ extension WriteTx {
       """)
   }
 
-  /// Forgets the report's body: its file is deleted once the transaction commits.
-  public func dropBody(of report: ReportID) throws {
+  /// Forgets the report's body, its file deleted once the transaction commits, and deletes the lines sent as its
+  /// context: a problem past the keep rule is counted, and neither its body nor its context is kept.
+  public func dropBodyAndContext(of report: ReportID) throws {
     try db.execute("UPDATE reports SET blob_key = NULL WHERE id = \(report.rawValue)")
+    try db.execute("DELETE FROM lines WHERE context_of_report = \(report.rawValue)")
   }
 
   /// Adds debug ids of the app's own to the release, those it held kept; an id held without its binary's name takes

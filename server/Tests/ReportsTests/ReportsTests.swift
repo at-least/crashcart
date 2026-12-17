@@ -243,7 +243,7 @@ func payload(depth: Int) -> Data {
 
 @Test func aLoggedErrorIsOneExceptionOfItsSeverityWhoseFramesAreItsSite() throws {
   let swift = LoggedError(
-    atMilliseconds: 1, severity: .fatal, message: "no profile",
+    atMilliseconds: 1, severity: .fatal, message: "no profile", count: 1,
     site: .swift(SourceFrame(fileID: "Shop/Profile.swift", function: "load()", line: 9)))
   let read = try readReport(.loggedError, body: try JSONEncoder().encode(swift))
   #expect(read.outcome == .loggedError)
@@ -253,7 +253,7 @@ func payload(depth: Int) -> Data {
     read.exceptions.flatMap(\.frames)
       == [.source(SourceFrame(fileID: "Shop/Profile.swift", function: "load()", line: 9))])
   let jvm = LoggedError(
-    atMilliseconds: 1, severity: .error, message: "x",
+    atMilliseconds: 1, severity: .error, message: "x", count: 1,
     site: .jvm(
       (0..<12).map { (index: Int) in
         LoggedError.JVMFrame(

@@ -171,7 +171,8 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
       #expect(uploaded.status == 200)
       // a symbol file the worker cannot open: the report's read fails
       try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
-      let sent = try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)]))
+      let sent = try await sendRecords(
+        server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)]))
       #expect(sent.status == 200)
       try await waitForJournal(server, #""msg":"worker: failed""#)
       return try await createToken(server, "daily-agent")
@@ -179,7 +180,7 @@ func status(_ server: Server, token: String) async throws -> StatusAnswer {
     // no worker: the next report waits, and nine minutes of waiting are no backlog
     let receivedAt = try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let key = try #require(try await keyOf(server))
-      let sent = try await sendBatch(
+      let sent = try await sendRecords(
         server, key: key, makeBatch(exits: [javaCrash(pid: 8, message: "cart is empty")]))
       #expect(sent.status == 200)
       let failed = try await status(server, token: agent).lines.filter {

@@ -207,9 +207,9 @@ private func askEverything(
   }
   let batch = deployCheckBatch(version: version)
   try expect(
-    200, "the deploy-check batch", of: url + "/v1/SendBatch", key: String(key), body: batch)
+    200, "the deploy-check batch", of: url + "/v1/SendRecords", key: String(key), body: batch)
   try expect(
-    400, "a batch sent as an SDK before SendBatch sends it", of: url + "/v1/batches", key: nil,
+    400, "a batch sent as an SDK before SendRecords sends it", of: url + "/v1/batches", key: nil,
     body: "{}")
   let health = try answer(["curl", "-fsS", "\(url)/health"])
   guard health.hasPrefix("ok,") else { throw Refused("/health says '\(health)'") }
@@ -236,8 +236,8 @@ private func deployCheckBatch(version: String) -> String {
   """
   {"batchID":"\(UUID().uuidString.lowercased())","launch":{"installID":"dec0de00-0000-4000-8000-000000000001",\
   "version":"deploy-check","build":"\(version)","environment":"deploy-check","osVersion":"0","deviceModel":"curl",\
-  "platform":{"android":{}}},"launchStart":false,"logs":[],\
-  "reports":[{"androidExit":{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,\
+  "platform":{"android":{}},"sampled":false,"rate":1,"threshold":"error"},"launchStart":false,\
+  "records":[{"androidExit":{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,\
   "at":\(Int64(Date().timeIntervalSince1970 * 1000)),"processName":"deploy-check","pid":1}}]}
   """
 }

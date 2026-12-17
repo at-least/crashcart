@@ -14,11 +14,11 @@ import VigilWire
         log(runStartMilliseconds - 1_500, .warn, "cart is empty"),
         log(runStartMilliseconds - 1_000, .error, "checkout failed"),
       ], batchID: batchID)
-    let first = try await sendBatch(server, key: key, batch)
-    let again = try await sendBatch(server, key: key, batch, gzipped: true)
+    let first = try await sendRecords(server, key: key, batch)
+    let again = try await sendRecords(server, key: key, batch, gzipped: true)
     for answer in [first, again] {
       #expect(answer.status == 200)
-      let output = try JSONDecoder().decode(API.SendBatch.Output.self, from: answer.body)
+      let output = try JSONDecoder().decode(API.SendRecords.Output.self, from: answer.body)
       #expect(output.batchID == batchID.uuidString.lowercased())
     }
     let logs = try await server.run(
@@ -43,7 +43,7 @@ import VigilWire
       log(runStartMilliseconds - 1_000, .info, "kept"),
       log(runStartMilliseconds - 900, API.LogSeverity(rawValue: "trace"), "left out"),
     ])
-    let response = try await sendBatch(server, key: key, batch)
+    let response = try await sendRecords(server, key: key, batch)
     #expect(response.status == 200)
     let logs = try await server.run(
       ["logs", "--project", "shop"], environment: ["VIGIL_TOKEN=\(token)"])
@@ -61,7 +61,7 @@ import VigilWire
       let statuses = try await withThrowingTaskGroup(of: (Int, Data, String?).self) { group in
         for _ in 0..<250 {
           group.addTask {
-            let response = try await sendBatch(server, key: key, Data("{}".utf8))
+            let response = try await sendRecords(server, key: key, Data("{}".utf8))
             return (response.status, response.body, response.header("Retry-After"))
           }
         }
@@ -95,12 +95,12 @@ import VigilWire
       log(runStartMilliseconds, .info, String(repeating: "a", count: padding))
     ])
     #expect(fits.count == batchLimitBytes)
-    #expect(try await sendBatch(server, key: key, fits).status == 200)
+    #expect(try await sendRecords(server, key: key, fits).status == 200)
     let past = try makeBatch(logs: [
       log(runStartMilliseconds, .info, String(repeating: "b", count: padding + 1))
     ])
     for gzipped in [false, true] {
-      let response = try await sendBatch(server, key: key, past, gzipped: gzipped)
+      let response = try await sendRecords(server, key: key, past, gzipped: gzipped)
       #expect(response.status == 400)
       let refusal = try errors(response.body)
       #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"])
@@ -119,13 +119,14 @@ import VigilWire
     let line = try makeBatch(logs: [log(taken, .info, "x")])
     let record = try makeBatch(exits: [exit])
     for (parameter, batch, time) in [
-      ("logs[0].at", line, "253402300800000"), ("logs[0].at", line, "-377705116800001"),
-      ("reports[0].androidExit.at", record, "253402300800000"),
+      ("records[0].line.at", line, "253402300800000"),
+      ("records[0].line.at", line, "-377705116800001"),
+      ("records[0].androidExit.at", record, "253402300800000"),
     ] {
       let body = String(decoding: batch, as: UTF8.self)
         .replacing(#""at":\#(taken)"#, with: #""at":\#(time)"#)
       #expect(body.contains(time), "\(parameter)")
-      let response = try await sendBatch(server, key: key, Data(body.utf8))
+      let response = try await sendRecords(server, key: key, Data(body.utf8))
       #expect(response.status == 400, "\(parameter)")
       let refusal = try errors(response.body)
       #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"], "\(parameter)")
@@ -158,9 +159,9 @@ import VigilWire
     }
     for (body, parameter) in [
       ("{}", "batchID"), ("{", nil), ("[]", nil), ("null", nil), (fraction, nil),
-      (untimed[0], "logs[0].at"), (untimed[1], "reports[0].androidExit.at"),
+      (untimed[0], "records[0].line.at"), (untimed[1], "records[0].androidExit.at"),
     ] as [(String, String?)] {
-      let response = try await sendBatch(server, key: key, Data(body.utf8))
+      let response = try await sendRecords(server, key: key, Data(body.utf8))
       #expect(response.status == 400, "\(body)")
       let refusal = try errors(response.body)
       #expect(refusal.map(\.code) == ["PARAMETER_ERROR.INVALID"], "\(body)")
@@ -176,7 +177,7 @@ import VigilWire
   try await withServer { server in
     let key = try await createProject(server, "shop")
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [javaCrash(pid: 1, message: "x")]))
+      try await sendRecords(server, key: key, makeBatch(exits: [javaCrash(pid: 1, message: "x")]))
         .status
         == 200)
     try await waitForTheWorker(server)

@@ -6,14 +6,14 @@ import java.io.File
 import kotlin.time.Instant
 import vigil.sdk.api.AndroidBuild
 import vigil.sdk.api.AndroidExit
+import vigil.sdk.api.BatchRecord
 import vigil.sdk.api.Environment
 import vigil.sdk.api.Launch
-import vigil.sdk.api.Log
+import vigil.sdk.api.LogLine
 import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LoggedError
 import vigil.sdk.api.Platform
-import vigil.sdk.api.Report
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
 /**
  * The names in a folder a test wrote: one that is missing fails, where an empty list would pass for
@@ -56,30 +56,46 @@ internal fun launchOf(
         osVersion = "",
         deviceModel = "",
         platform = Platform.android(AndroidBuild()),
+        sampled = true,
+        rate = 1.0,
+        threshold = LogSeverity.error,
     )
 
 /** A batch of [launch] with what a test names, the rest empty. */
 internal fun batchOf(
     launch: Launch,
     batchID: String = "0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",
-    logs: List<Log> = emptyList(),
+    logs: List<LogLine> = emptyList(),
     exits: List<AndroidExit> = emptyList(),
 ) =
-    SendBatch.Input(
+    SendRecords.Input(
         batchID = batchID,
         launch = launch,
         launchStart = false,
-        logs = logs,
-        reports = exits.map { Report.androidExit(it) },
+        records = logs.map { BatchRecord.line(it) } + exits.map { BatchRecord.androidExit(it) },
     )
 
+/** The lines a batch holds. */
+internal val SendRecords.Input.logs: List<LogLine>
+    get() = records.filterIsInstance<BatchRecord.line>().map { it.value }
+
+/** The records of a batch that are no line: its reports. */
+internal val SendRecords.Input.reports: List<BatchRecord>
+    get() = records.filter { it !is BatchRecord.line }
+
 /** The exit records a batch holds. */
-internal val SendBatch.Input.exits: List<AndroidExit>
-    get() = reports.filterIsInstance<Report.androidExit>().map { it.value }
+internal val SendRecords.Input.exits: List<AndroidExit>
+    get() = records.filterIsInstance<BatchRecord.androidExit>().map { it.value }
 
 /** The errors the app logged that a batch holds. */
-internal val SendBatch.Input.loggedErrors: List<LoggedError>
-    get() = reports.filterIsInstance<Report.loggedError>().map { it.value }
+internal val SendRecords.Input.loggedErrors: List<LoggedError>
+    get() = records.filterIsInstance<BatchRecord.loggedError>().map { it.value }
 
-internal fun lineOf(message: String) =
-    Log(at = Instant.fromEpochMilliseconds(1), severity = LogSeverity.info, message = message)
+/** A line as the SDK writes it, with no attributes and in no operation. */
+internal fun lineOf(message: String, atMs: Long = 1, severity: LogSeverity = LogSeverity.info) =
+    LogLine(
+        at = Instant.fromEpochMilliseconds(atMs),
+        severity = severity,
+        message = message,
+        attributes = emptyList(),
+    )

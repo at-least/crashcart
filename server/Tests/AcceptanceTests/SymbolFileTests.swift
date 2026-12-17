@@ -90,13 +90,13 @@ struct Uploaded: Decodable, Equatable {
           at: at(runStartMilliseconds - 60_000), processName: "app.vigil.e2e", pid: 4242,
           javaStackTrace: "java.lang.IllegalStateException\n\tat app.Main.run(Main.kt:1)\n")
       ])
-    #expect(try await sendBatch(server, key: key, batch).status == 200)
+    #expect(try await sendRecords(server, key: key, batch).status == 200)
     let kinds = Set(try blobFiles(server).map { $0.prefix { $0 != "/" } })
     #expect(kinds == ["reports", "symbols"])
     let deleted = try await server.run(["project", "delete", "shop"])
     #expect(deleted.end == .exited(0), "\(deleted.stderr)")
     #expect(try blobFiles(server).isEmpty)
-    #expect(try await sendBatch(server, key: key, batch).status == 401)
+    #expect(try await sendRecords(server, key: key, batch).status == 401)
     #expect(try await uploadSymbolFile(server, ci: ci, project: "shop", Data()).status == 404)
     let keys = try await server.run(["key", "list", "shop"])
     #expect(keys.end == .exited(2))
@@ -113,7 +113,7 @@ struct Uploaded: Decodable, Equatable {
     let mapping = mappingNamed(libcrasher, "com.example.Cart -> a.b:\n")
     #expect(try await uploadSymbolFile(server, ci: ci, project: "shop", mapping).status == 200)
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
+      try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
         == 200)
     try await waitForTheWorker(server)
     let frame = try #require(

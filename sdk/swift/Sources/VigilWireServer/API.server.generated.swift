@@ -21,9 +21,13 @@ public protocol OneRPCSignedInHandler: Sendable {
   /// What a method throws: a OneRPCFailure, answered as its status and body.
   associatedtype Failure: OneRPCFailure
 
-  /// A batch of one launch, sent with the project's ingest key: answered once stored, or once stored before (the same
-  /// `batchID`).
-  func sendBatch(_ input: API.SendBatch.Input, as identity: Identity) async throws(Failure) -> API.SendBatch.Output
+  /// A batch of one launch's records, sent with the project's `app` ingest key: answered once stored, or once stored
+  /// before (the same `batchID`).
+  func sendRecords(_ input: API.SendRecords.Input, as identity: Identity) async throws(Failure) -> API.SendRecords.Output
+  /// What an install is to send by, asked at `start` when its last answer is older than a day or was given to another
+  /// release. It names the release the install runs: a production install's call counts it among the release's
+  /// installs, which can make the release a deploy.
+  func getSettings(_ input: API.GetSettings.Input, as identity: Identity) async throws(Failure) -> API.GetSettings.Output
 }
 
 /// The answer to one HTTP request, whatever comes of it. verb is the request's method as it was sent, and path its
@@ -45,22 +49,39 @@ public func oneRPCAnswer<SignedOut: OneRPCSignedOutHandler, SignedIn: OneRPCSign
   do throws(Failed) {
     let prefix = "/" + API.pathPrefix
     switch path.hasPrefix(prefix) ? path.dropFirst(prefix.count) : "" {
-    case "SendBatch":
-      try Failed.allow(.post, sent: verb, to: "SendBatch")
+    case "SendRecords":
+      try Failed.allow(.post, sent: verb, to: "SendRecords")
       do throws(SignedIn.Failure) {
         return try await signedInCall { caller in
           do throws(Failed) {
-            let input: API.SendBatch.Input = try Failed.input(body, of: "SendBatch")
-            let output: API.SendBatch.Output
-            do throws(SignedIn.Failure) { output = try await signedIn.sendBatch(input, as: caller) } catch { throw .failed(method: "SendBatch", error) }
-            let response = OneRPCResponse(status: 200, body: try Failed.output(output, of: "SendBatch"))
-            return OneRPCAnswer(response: response, outcome: .output(method: "SendBatch"), unwritableErrorBody: nil)
+            let input: API.SendRecords.Input = try Failed.input(body, of: "SendRecords")
+            let output: API.SendRecords.Output
+            do throws(SignedIn.Failure) { output = try await signedIn.sendRecords(input, as: caller) } catch { throw .failed(method: "SendRecords", error) }
+            let response = OneRPCResponse(status: 200, body: try Failed.output(output, of: "SendRecords"))
+            return OneRPCAnswer(response: response, outcome: .output(method: "SendRecords"), unwritableErrorBody: nil)
           } catch {
             return error.answer
           }
         }
       } catch {
-        throw .failed(method: "SendBatch", error)
+        throw .failed(method: "SendRecords", error)
+      }
+    case "GetSettings":
+      try Failed.allow(.post, sent: verb, to: "GetSettings")
+      do throws(SignedIn.Failure) {
+        return try await signedInCall { caller in
+          do throws(Failed) {
+            let input: API.GetSettings.Input = try Failed.input(body, of: "GetSettings")
+            let output: API.GetSettings.Output
+            do throws(SignedIn.Failure) { output = try await signedIn.getSettings(input, as: caller) } catch { throw .failed(method: "GetSettings", error) }
+            let response = OneRPCResponse(status: 200, body: try Failed.output(output, of: "GetSettings"))
+            return OneRPCAnswer(response: response, outcome: .output(method: "GetSettings"), unwritableErrorBody: nil)
+          } catch {
+            return error.answer
+          }
+        }
+      } catch {
+        throw .failed(method: "GetSettings", error)
       }
     default:
       throw .unanswered(.noSuchMethod(path: path))

@@ -16,6 +16,7 @@ public struct GroupWeek: Equatable, Sendable {
 /// What one sweep deleted.
 public struct Swept: Equatable, Sendable {
   public var reports: Int
+  public var operations: Int
   public var lines: Int
   public var batches: Int
   public var minutes: Int
@@ -71,12 +72,15 @@ extension ReadTx {
 }
 
 extension WriteTx {
-  /// Deletes reports, lines and batches that arrived before `eventsBefore`; the counts of the minutes before
+  /// Deletes reports, operations, lines and batches that arrived before `eventsBefore`; the counts of the minutes before
   /// `aggregatesBefore` (installs by its hour) and the tool calls of the days before its day. A body's file is left for
   /// its day's directory to take.
   public func sweep(eventsBefore: Timestamp, aggregatesBefore: Timestamp) throws -> Swept {
-    let reports = try db.execute("DELETE FROM reports WHERE received_at < \(eventsBefore.rawValue)")
+    // lines first: a context line goes with its report or operation by cascade, which `execute` does not count
     let lines = try db.execute("DELETE FROM lines WHERE received_at < \(eventsBefore.rawValue)")
+    let reports = try db.execute("DELETE FROM reports WHERE received_at < \(eventsBefore.rawValue)")
+    let operations = try db.execute(
+      "DELETE FROM operations WHERE received_at < \(eventsBefore.rawValue)")
     let batches = try db.execute("DELETE FROM batches WHERE received_at < \(eventsBefore.rawValue)")
     let minute = aggregatesBefore.minute
     let minutes =
@@ -85,6 +89,7 @@ extension WriteTx {
       + db.execute("DELETE FROM unsymbolicated_minutes WHERE minute < \(minute)")
     try db.execute("DELETE FROM group_installs WHERE hour < \(aggregatesBefore.hour)")
     try db.execute("DELETE FROM tool_days WHERE day < \(aggregatesBefore.day)")
-    return Swept(reports: reports, lines: lines, batches: batches, minutes: minutes)
+    return Swept(
+      reports: reports, operations: operations, lines: lines, batches: batches, minutes: minutes)
   }
 }

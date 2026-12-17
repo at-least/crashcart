@@ -15,7 +15,7 @@ actor IngestLimiter {
 
   func admit(_ project: ProjectID, at second: Int64) -> RateWindow.Admission {
     var window = windows[project] ?? RateWindow(second: second)
-    let admission = window.admit(at: second, limit: batchesPerProjectPerSecond)
+    let admission = window.admit(at: second, limit: callsPerProjectPerSecond)
     windows[project] = window
     return admission
   }
@@ -30,11 +30,13 @@ actor OldFormatRefusals {
   }
 }
 
-/// The route of sdk/swift/Schema/v1's one method, which the SDKs send every batch with: the path OneRPC gives it.
-let sendBatchPath = "/" + API.SendBatch.path
+/// The routes of sdk/swift/Schema/v1's methods, which the SDKs send every batch and settings call to: the paths
+/// OneRPC gives them.
+let sendRecordsPath = "/" + API.SendRecords.path
+let getSettingsPath = "/" + API.GetSettings.path
 
 extension Routes {
-  /// The route an installed build of an SDK before `SendBatch` still sends to. Such an SDK drops a batch on 400 alone
+  /// The route an installed build of an SDK before `SendRecords` still sends to. Such an SDK drops a batch on 400 alone
   /// and sends it again for good on any other answer, a 401 or a 404 among them, so the 400 comes before the key is
   /// read.
   func refuseOldFormat(_ request: Request) async -> Response {
@@ -52,11 +54,12 @@ extension Routes {
       status: .badRequest, code: .invalid,
       detail:
         "/v1/batches is no route vigil takes: the batch is dropped. This build of the app holds a vigil "
-        + "SDK before its current tag, which sends to \(sendBatchPath)"
+        + "SDK before its current tag, which sends to \(sendRecordsPath)"
     ).response
   }
 
-  /// The key is read, and the project's rate limit taken, before the body: a batch of no project's costs no read.
+  /// A batch or a settings call: the key is read, and the project's rate limit taken, before the body, so a call of
+  /// no project's costs no read.
   func ingest(_ request: Request) async throws -> Response {
     guard let key = bearer(request) else {
       throw APIError(
@@ -74,7 +77,7 @@ extension Routes {
       var refusal = APIError(
         status: .forbidden, code: .forbidden,
         detail:
-          "the ingest key is \(project.slug)'s server key, which an app's batch is refused with: start the app's "
+          "the ingest key is \(project.slug)'s server key, which an app's call is refused with: start the app's "
           + "SDK with the app key vigil key list \(project.slug) names")
       refusal.project = project.slug
       throw refusal
@@ -84,7 +87,7 @@ extension Routes {
     case .admitted:
       break
     case .refusedFirst:
-      journal(RateLimited(project: project.slug, limit: batchesPerProjectPerSecond))
+      journal(RateLimited(project: project.slug, limit: callsPerProjectPerSecond))
       throw busy()
     case .refused:
       throw busy()
@@ -93,7 +96,7 @@ extension Routes {
       let body = try await readBatch(request)
       let answer = await oneRPCAnswer(
         verb: request.method.rawValue, path: request.uri.path, body: body,
-        signedOut: NoSignedOutMethod(), signedIn: BatchHandler(routes: self, time: time)
+        signedOut: NoSignedOutMethod(), signedIn: IngestHandler(routes: self, time: time)
       ) { call throws(BatchFailure) in await call(project) }
       switch answer.outcome {
       case .output:
@@ -112,7 +115,7 @@ extension Routes {
     APIError(
       status: .tooManyRequests, code: .busy,
       detail:
-        "past \(batchesPerProjectPerSecond) batches a second for this project; send again after "
+        "past \(callsPerProjectPerSecond) calls a second for this project; send again after "
         + "meta.retry_after_seconds", retryAfterSeconds: 1)
   }
 
@@ -154,13 +157,14 @@ struct NoSignedOutMethod: OneRPCSignedOutHandler {
   typealias Failure = BatchFailure
 }
 
-/// `SendBatch`'s handler: the batch planned, stored in one transaction, and said in the journal.
-struct BatchHandler: OneRPCSignedInHandler {
+/// The handler of `SendRecords` and `GetSettings`: a batch planned, stored in one transaction and said in the
+/// journal; a settings call answered with its service's settings.
+struct IngestHandler: OneRPCSignedInHandler {
   let routes: Routes
   let time: Timestamp
 
-  func sendBatch(_ input: API.SendBatch.Input, as project: Project) async throws(BatchFailure)
-    -> API.SendBatch.Output
+  func sendRecords(_ input: API.SendRecords.Input, as project: Project) async throws(BatchFailure)
+    -> API.SendRecords.Output
   {
     let plan: IngestPlan
     do {
@@ -169,10 +173,14 @@ struct BatchHandler: OneRPCSignedInHandler {
       throw .refused(APIError(error))
     }
     let outcome: IngestOutcome
-    do {
-      outcome = try await routes.service.ingest(plan, project: project.id, now: time)
+    let settings: ServiceSettings
+    do throws(IngestFailure) {
+      (outcome, settings) = try await routes.service.ingest(plan, project: project.id, now: time)
     } catch {
-      throw .unexpected(error)
+      switch error {
+      case .refused(let refusal): throw .refused(APIError(refusal))
+      case .unexpected(let error): throw .unexpected(error)
+      }
     }
     switch outcome {
     case .stored(let stored):
@@ -181,13 +189,54 @@ struct BatchHandler: OneRPCSignedInHandler {
       }
       journal(
         IngestStored(
-          project: project.slug, batch: plan.batchID, lines: stored.lines, reports: stored.reports,
+          project: project.slug, batch: plan.batchID, lines: stored.lines,
+          operations: stored.operations, reports: stored.reports,
           duplicateReports: stored.duplicateReports, unreadable: plan.unreadable,
           session: stored.session, deploy: stored.deploy?.rawValue))
     case .alreadyStored:
       journal(IngestAlreadyStored(project: project.slug, batch: plan.batchID))
     }
-    return API.SendBatch.Output(batchID: plan.batchID)
+    return API.SendRecords.Output(batchID: plan.batchID, settings: wire(settings))
+  }
+
+  func getSettings(_ input: API.GetSettings.Input, as project: Project) async throws(BatchFailure)
+    -> API.GetSettings.Output
+  {
+    let plan: SettingsPlan
+    do {
+      plan = try Ingest.plan(input)
+    } catch {
+      throw .refused(APIError(error))
+    }
+    do {
+      let (settings, deploy) = try await routes.service.settings(
+        for: plan, project: project.id, now: time)
+      journal(
+        SettingsAnswered(
+          project: project.slug, service: plan.service.rawValue, version: plan.release.version,
+          build: plan.release.build, counts: plan.counts, deploy: deploy?.rawValue))
+      return API.GetSettings.Output(settings: wire(settings))
+    } catch {
+      throw .unexpected(error)
+    }
+  }
+}
+
+/// The settings as the wire says them.
+func wire(_ settings: ServiceSettings) -> API.Settings {
+  API.Settings(
+    rate: settings.rate.rawValue, threshold: wire(settings.threshold),
+    budgets: settings.budgets.map {
+      API.OperationBudget(operation: $0.operation, milliseconds: $0.milliseconds)
+    })
+}
+
+func wire(_ severity: Severity) -> API.LogSeverity {
+  switch severity {
+  case .info: .info
+  case .warn: .warn
+  case .error: .error
+  case .fatal: .fatal
   }
 }
 
@@ -210,9 +259,51 @@ extension APIError {
         .invalid, parameter, "\(parameter) is not base64: the exit record's trace stream")
     case .notInt32(let parameter, let value):
       self = .parameter(.invalid, parameter, "\(parameter) is \(value), past Android's 32 bits")
-    case .notAnError(let parameter, let severity):
+    case .underTheThreshold(let parameter, let severity, let threshold):
       self = .parameter(
-        .invalid, parameter, "\(parameter) is \(severity): a logged error is error or fatal")
+        .invalid, parameter,
+        "\(parameter) is \(severity), under the launch's threshold \(threshold): a logged error is at or above it"
+      )
+    case .notARate(let parameter, let value):
+      self = .parameter(
+        .invalid, parameter, "\(parameter) is \(value): a sampling rate is a fraction in (0, 1]")
+    case .rateNotHeld(let parameter, let value):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is \(value), a rate the service has not held in the last two days: send at the rate "
+          + "GetSettings answers")
+    case .notAnID(let parameter, let value, let hexDigits):
+      self = .parameter(
+        .invalid, parameter, "\(parameter) is \(value), not \(hexDigits) lowercase hex digits")
+    case .halfASpan(let parameter):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is missing: a line's traceID and spanID are sent together or not at all")
+    case .under(let parameter, let value, let least):
+      self = .parameter(.invalid, parameter, "\(parameter) is \(value), under its least, \(least)")
+    case .contextOfNoProblem(let parameter, let place):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is \(place), which is not the place in records of another record's report or operation"
+      )
+    case .contextFromTheSample(let parameter):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is set by a sampled launch, which sends every record of itself: leave it out")
+    case .sessionOutsideTheSample(let parameter):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is true from a launch not sampled, which counts no session: send it false")
+    case .outsideTheSample(let parameter):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is sent by a launch not sampled, which sends its problems alone and a line only as one's "
+          + "context (contextOf)")
+    case .unknownWord(let parameter, let value, let known):
+      self = .parameter(
+        .invalid, parameter,
+        "\(parameter) is \(value), which this server does not know: it takes \(known.joined(separator: ", "))"
+      )
     }
   }
 }
@@ -231,6 +322,7 @@ struct IngestStored: JournalEvent {
   var project: String
   var batch: String
   var lines: Int
+  var operations: Int
   var reports: Int
   var duplicateReports: Int
   var unreadable: Int
@@ -238,9 +330,22 @@ struct IngestStored: JournalEvent {
   var deploy: Int64?
 
   enum CodingKeys: String, CodingKey {
-    case msg, project, batch, lines, reports, unreadable, session, deploy
+    case msg, project, batch, lines, operations, reports, unreadable, session, deploy
     case duplicateReports = "duplicate_reports"
   }
+}
+
+/// A settings call answered: the release it named, whether its environment counts (a production call counts its
+/// install among the release's), and the deploy that install made.
+struct SettingsAnswered: JournalEvent {
+  var level: JournalLevel { .info }
+  var msg = "settings: answered"
+  var project: String
+  var service: String
+  var version: String
+  var build: String
+  var counts: Bool
+  var deploy: Int64?
 }
 
 struct IngestAlreadyStored: JournalEvent {

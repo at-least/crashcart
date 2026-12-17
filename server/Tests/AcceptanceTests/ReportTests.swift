@@ -111,7 +111,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
     try await withServer(in: folder, environment: ["WORKER_OFF=1"]) { server in
       let key = try await createProject(server, "shop")
       let crashes = (1...reports).map { javaCrash(pid: Int32($0), message: "cart \($0) is empty") }
-      #expect(try await sendBatch(server, key: key, makeBatch(exits: crashes)).status == 200)
+      #expect(try await sendRecords(server, key: key, makeBatch(exits: crashes)).status == 200)
       try await waitForTheStartPasses(server)
       let health = String(decoding: try await server.send(.get, "/health").body, as: UTF8.self)
       #expect(health.hasPrefix("ok, \(reports) reports waiting"), "\(health)")
@@ -134,7 +134,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
     let ci = try await createToken(server, "release-step", scope: "ci")
     let token = try await createToken(server, "daily-agent")
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
+      try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 7)])).status
         == 200)
     try await waitForTheWorker(server)
     #expect(
@@ -143,7 +143,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
       )
       .status == 200)
     #expect(
-      try await sendBatch(server, key: key, makeBatch(exits: [try nativeCrash(pid: 8)])).status
+      try await sendRecords(server, key: key, makeBatch(exits: [try nativeCrash(pid: 8)])).status
         == 200)
     try await waitForTheWorker(server)
     let before = try await event(server, token: token, 1)
@@ -170,7 +170,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
         try #require(UUID(uuidString: "3AA44474-DC71-3F3C-ADED-94C8DB9FBBBB")),
       appBinaries: ["MXProbe"])
     let batch = try makeBatch(diagnostics: [payload], platform: ios)
-    #expect(try await sendBatch(server, key: key, batch).status == 200)
+    #expect(try await sendRecords(server, key: key, batch).status == 200)
     try await waitForTheWorker(server)
     let crash = try await event(server, token: token, 1)
     #expect(crash.untrustedBody == payload)
@@ -206,7 +206,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
     let file = server.folder.appending(path: "blobs/symbols/1/elf/\(libcrasher)")
     try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
     #expect(
-      try await sendBatch(
+      try await sendRecords(
         server, key: key,
         makeBatch(exits: [try nativeCrash(pid: 7), javaCrash(pid: 8, message: "x")])
       ).status == 200)
@@ -226,7 +226,7 @@ let libcrasher = "ebd996d6f8168c0919d9d8c41867b9bf28f72a65"
     let token = try await createToken(server, "daily-agent")
     let reports = 200
     let crashes = (1...reports).map { javaCrash(pid: Int32($0), message: "cart \($0) is empty") }
-    #expect(try await sendBatch(server, key: key, makeBatch(exits: crashes)).status == 200)
+    #expect(try await sendRecords(server, key: key, makeBatch(exits: crashes)).status == 200)
     // the worker reads in id order, so the newest bodies are gone before it reaches them
     for file in try blobFiles(server) where file.hasPrefix("reports/") {
       try? FileManager.default.removeItem(at: server.folder.appending(path: "blobs/\(file)"))

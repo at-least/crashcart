@@ -12,10 +12,7 @@ typealias Unbuilt = (pointer: String, stage: String)
 let notYetBuilt: [Unbuilt] = [
   ("sdk/server", "stage 25, the servers' SDK"),
   ("sdk/server/Package.swift", "stage 25, the servers' SDK"),
-  ("aBatchWhoseRateIsNoFractionIsRefused", "stage 23, the apps' new wire"),
-  ("aContextLineCountsNothing", "stage 23, the apps' new wire"),
   ("aSampledInstallSendsItsLaunchLinesAndOperations", "stage 23, the apps' new wire"),
-  ("aSessionCountsByItsInstallsRate", "stage 23, the apps' new wire"),
   ("anInstallNotSampledSendsItsProblemsWithTheirContextAlone", "stage 23, the apps' new wire"),
   ("anInstallWithNoSettingsYetSendsItsProblemsAlone", "stage 23, the apps' new wire"),
   ("anOperationNotEndedIsAFailureAtTheNextStart", "stage 23, the apps' new wire"),

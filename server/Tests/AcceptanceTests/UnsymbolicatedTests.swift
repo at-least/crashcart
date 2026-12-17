@@ -330,7 +330,7 @@ func platformCrash(_ number: Int, version: String, build: String? = nil) throws 
       let batch = try makeBatch(
         diagnostics: [try platformCrash(number, version: "1.0", build: "7")], platform: launch.0,
         version: launch.1, build: launch.2)
-      #expect(try await sendBatch(server, key: key, batch).status == 200)
+      #expect(try await sendRecords(server, key: key, batch).status == 200)
     }
     try await waitForTheWorker(server)
     let groups = try await ask(

@@ -43,31 +43,54 @@ extension API.Platform {
   }
 }
 
-/// A line of `severity` at `milliseconds`.
-func log(_ milliseconds: Int64, _ severity: API.LogSeverity, _ message: String) -> API.Log {
-  API.Log(at: at(milliseconds), severity: severity, message: message)
+/// A line of `severity` at `milliseconds`, sent of itself by a sampled install, or as the context of the record at
+/// `contextOf`.
+func log(
+  _ milliseconds: Int64, _ severity: API.LogSeverity, _ message: String,
+  attributes: [API.Attribute] = [], contextOf: Int? = nil
+) -> API.LogLine {
+  API.LogLine(
+    at: at(milliseconds), severity: severity, message: message, attributes: attributes,
+    traceID: nil, spanID: nil, contextOf: contextOf)
 }
 
-/// A batch as an SDK sends it: the launch's first when `start`.
+/// An operation the app ended, its span told from another's by `span`.
+func operation(
+  _ name: String = "checkout", span: Int, outcome: API.OperationOutcome = .ok,
+  reason: String? = nil
+) -> API.Operation {
+  API.Operation(
+    name: name, traceID: "4bf92f3577b34da6a3ce929d0e0e4736",
+    spanID: String(format: "%016x", span), parentSpanID: nil,
+    start: at(runStartMilliseconds - 5_000),
+    durationMs: 120, outcome: outcome, reason: reason, attributes: [], count: 1)
+}
+
+/// A batch as an SDK sends it: the launch's first when `start`. Its records are the lines, then the operations, the
+/// exit records, the diagnostics and the logged errors, in that order, which a `contextOf` counts places by.
 func makeBatch(
-  start: Bool = false, logs: [API.Log] = [], exits: [API.AndroidExit] = [],
-  diagnostics: [String] = [], logged: [API.LoggedError] = [], install: UUID = UUID(),
-  batchID: UUID = UUID(),
-  environment: API.Environment = .production, platform: API.Platform = .android(r8MapID: nil),
-  version: String = "1.4.0", build: String = "212"
+  start: Bool = false, logs: [API.LogLine] = [], operations: [API.Operation] = [],
+  exits: [API.AndroidExit] = [], diagnostics: [String] = [], logged: [API.LoggedError] = [],
+  install: UUID = UUID(), batchID: UUID = UUID(), environment: API.Environment = .production,
+  platform: API.Platform = .android(r8MapID: nil), version: String = "1.4.0",
+  build: String = "212", sampled: Bool = true, rate: Double = 1,
+  threshold: API.LogSeverity = .error
 ) throws -> Data {
   let launch = API.Launch(
     installID: install.uuidString.lowercased(), version: version, build: build,
-    environment: environment, osVersion: "14", deviceModel: "Pixel 8", platform: platform)
+    environment: environment, osVersion: "14", deviceModel: "Pixel 8", platform: platform,
+    sampled: sampled, rate: rate, threshold: threshold)
+  let records: [API.BatchRecord] =
+    logs.map { .line($0) } + operations.map { .operation($0) } + exits.map { .androidExit($0) }
+    + diagnostics.map { .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: $0)) }
+    + logged.map { .loggedError($0) }
   return try OneRPCWire.encoder.encode(
-    API.SendBatch.Input(
-      batchID: batchID.uuidString.lowercased(), launch: launch, launchStart: start, logs: logs,
-      reports: exits.map { .androidExit($0) }
-        + diagnostics.map { .metricKitDiagnostic(API.MetricKitDiagnostic(payloadJSON: $0)) }
-        + logged.map { .loggedError($0) }))
+    API.SendRecords.Input(
+      batchID: batchID.uuidString.lowercased(), launch: launch, launchStart: start,
+      records: records))
 }
 
-func sendBatch(_ server: Server, key: String, _ body: Data, gzipped: Bool = false) async throws
+func sendRecords(_ server: Server, key: String, _ body: Data, gzipped: Bool = false) async throws
   -> Response
 {
   var headers = [(name: "Authorization", value: "Bearer \(key)")]
@@ -75,7 +98,7 @@ func sendBatch(_ server: Server, key: String, _ body: Data, gzipped: Bool = fals
     headers.append((name: "Content-Encoding", value: "gzip"))
   }
   return try await server.send(
-    .post, "/" + API.SendBatch.path, headers: headers, body: gzipped ? try gzip(body) : body)
+    .post, "/" + API.SendRecords.path, headers: headers, body: gzipped ? try gzip(body) : body)
 }
 
 /// A tool's answer as the API writes it.

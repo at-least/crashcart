@@ -10,14 +10,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vigil.sdk.api.OneRPCJson
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
-/** vigil's v1/SendBatch as ingest answers it: 200, or a status and its error body. */
+/** vigil's v1/SendRecords as ingest answers it: 200, or a status and its error body. */
 class HttpSenderTest {
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
     private var status = 200
     private var errorBody = ""
-    private var storedBody = """{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"""
+    private var storedBody =
+        """{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b",""" +
+            """"settings":{"rate":1,"threshold":"error","budgets":[]}}"""
     private var path = ""
     private var got = ByteArray(0)
     private var auth = ""
@@ -54,9 +56,9 @@ class HttpSenderTest {
     @Test
     fun aStoredBatchArrivesWholeAsGzippedJsonWithTheBearerKey() {
         assertEquals(Sent.Stored, sender.send(batch))
-        assertEquals("/v1/SendBatch", path)
+        assertEquals("/v1/SendRecords", path)
         assertArrayEquals(
-            OneRPCJson.encodeToString(serializer<SendBatch.Input>(), batch).toByteArray(),
+            OneRPCJson.encodeToString(serializer<SendRecords.Input>(), batch).toByteArray(),
             got,
         )
         assertEquals("Bearer key-1", auth)
@@ -99,7 +101,15 @@ class HttpSenderTest {
     @Test
     fun a200ThatIsNotVigilsAnswerIsLater() {
         val long = "x".repeat(300)
-        for ((body, said) in listOf("" to "an empty body", "{}" to "{}", long to long.take(200))) {
+        // a batchID alone is no answer of a vigil this SDK speaks to, which answers settings too
+        val noSettings = """{"batchID":"0b6f3a5e-6c1d-4e5f-9a7b-2c3d4e5f6a7b"}"""
+        for ((body, said) in
+            listOf(
+                "" to "an empty body",
+                "{}" to "{}",
+                long to long.take(200),
+                noSettings to noSettings,
+            )) {
             storedBody = body
             assertEquals(
                 Sent.Later("http 200: not vigil's answer: $said"),

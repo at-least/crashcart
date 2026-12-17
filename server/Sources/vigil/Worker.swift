@@ -161,7 +161,8 @@ func daily(_ service: Service) async -> Bool {
   }
   journal(
     SweepLine(
-      reports: outcome.swept.reports, lines: outcome.swept.lines, batches: outcome.swept.batches,
+      reports: outcome.swept.reports, operations: outcome.swept.operations,
+      lines: outcome.swept.lines, batches: outcome.swept.batches,
       minutes: outcome.swept.minutes, days: outcome.days))
   return true
 }
@@ -179,6 +180,7 @@ struct SweepLine: JournalEvent {
   var level: JournalLevel { .info }
   var msg = "sweep"
   var reports: Int
+  var operations: Int
   var lines: Int
   var batches: Int
   var minutes: Int

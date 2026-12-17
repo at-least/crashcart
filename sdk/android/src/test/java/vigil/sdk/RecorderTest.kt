@@ -25,15 +25,15 @@ import vigil.sdk.Vigil.Severity
 import vigil.sdk.api.AndroidExit
 import vigil.sdk.api.JVMFrame
 import vigil.sdk.api.JVMSite
-import vigil.sdk.api.Log
+import vigil.sdk.api.LogLine
 import vigil.sdk.api.LogSeverity
 import vigil.sdk.api.LogSite
 import vigil.sdk.api.OneRPCJson
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
 class RecorderTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
-    private val sent = mutableListOf<SendBatch.Input>()
+    private val sent = mutableListOf<SendRecords.Input>()
 
     @Volatile private var answer: Sent = Sent.Stored
 
@@ -60,7 +60,7 @@ class RecorderTest {
 
     private val recorder = launch("219")
 
-    private fun SendBatch.Input.messages() = logs.map { it.message }
+    private fun SendRecords.Input.messages() = logs.map { it.message }
 
     /** What was sent of the launches' lines: every launch's first batch, its start, left out. */
     private fun lineBatches() = sent.filter { it.logs.isNotEmpty() }
@@ -168,7 +168,7 @@ class RecorderTest {
             setOf(sent[0]),
             sent.toSet(),
         )
-        assertEquals(true to emptyList<Log>(), sent[0].launchStart to sent[0].logs)
+        assertEquals(true to emptyList<LogLine>(), sent[0].launchStart to sent[0].logs)
     }
 
     @Test
@@ -210,7 +210,7 @@ class RecorderTest {
         info("op=nav to=home")
         dir.setWritable(true)
         recorder.tickNow()
-        assertEquals("nothing is sent after the stop", emptyList<SendBatch.Input>(), sent.drop(1))
+        assertEquals("nothing is sent after the stop", emptyList<SendRecords.Input>(), sent.drop(1))
         assertEquals("one line for the stop: ${errLines()}", 1, errLines().size)
         assertTrue(
             errLines().single(),
@@ -311,11 +311,7 @@ class RecorderTest {
                     "219",
                     false,
                     listOf(
-                        Log(
-                            Instant.fromEpochMilliseconds(1_000_000L),
-                            LogSeverity.info,
-                            "op=app action=start",
-                        ),
+                        lineOf("op=app action=start", atMs = 1_000_000L),
                     ),
                 ),
                 Triple("220", true, emptyList()),
@@ -354,7 +350,7 @@ class RecorderTest {
     private fun plantBatch(atMs: Long, lines: Int, bytes: Int, letter: Char) {
         val body =
             OneRPCJson.encodeToString(
-                serializer<SendBatch.Input>(),
+                serializer<SendRecords.Input>(),
                 batchOf(launchOf("218"), UUID.randomUUID().toString(), logs = listOf(lineOf(""))),
             )
         val padded =
@@ -489,7 +485,7 @@ class RecorderTest {
         val launch = launchOf("v".repeat(256)).copy(deviceModel = "m".repeat(256))
         val body =
             OneRPCJson.encodeToString(
-                serializer<SendBatch.Input>(),
+                serializer<SendRecords.Input>(),
                 batchOf(launch, exits = listOf(record)),
             )
         assertTrue("${body.length} bytes", body.toByteArray().size <= BATCH_LIMIT_BYTES)

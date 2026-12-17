@@ -803,7 +803,9 @@ struct ServiceCommand: AsyncParsableCommand {
         print("\(project) has no service yet: its first record or registration makes one")
       }
       for service in services {
-        print("\(service.name)  \(service.kind.rawValue)  \(settingsWords(service.settings))")
+        print(
+          "\(service.name)  \(service.kind.rawValue)  \(settingsWords(service.settings, at: now()))"
+        )
       }
     }
   }
@@ -835,16 +837,18 @@ struct ServiceCommand: AsyncParsableCommand {
       let settings = try await admin { admin throws(AdminRefusal) in
         try await admin.setService(service, of: project, changing: change, now: now())
       }
-      print("\(project) \(service): \(settingsWords(settings))")
+      print("\(project) \(service): \(settingsWords(settings, at: now()))")
     }
   }
 }
 
-/// A service's settings as `service list` and `service set` print them.
-func settingsWords(_ settings: ServiceSettings) -> String {
+/// A service's settings as `service list` and `service set` print them at `now`: beside the rate, each rate ingest
+/// still takes, and until when.
+func settingsWords(_ settings: ServiceSettings, at now: Timestamp) -> String {
   var words = "rate \(settings.rate.rawValue)"
-  if let previous = settings.previousRate {
-    words += " (\(previous.rate.rawValue) before \(iso8601(previous.changedAt)))"
+  for replaced in settings.replacedRates where replaced.isHeld(at: now) {
+    words +=
+      " (\(replaced.rate.rawValue) taken until \(iso8601(replaced.replacedAt.adding(rateHeldFor))))"
   }
   words += "  threshold \(settings.threshold.rawValue)"
   for budget in settings.budgets {

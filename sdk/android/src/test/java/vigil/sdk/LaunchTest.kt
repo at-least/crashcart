@@ -9,12 +9,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import vigil.sdk.Vigil.Severity
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
 /** Launches over one directory, each of which may end before its recorder's first tick. */
 class LaunchTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
-    private val sent = mutableListOf<SendBatch.Input>()
+    private val sent = mutableListOf<SendRecords.Input>()
 
     @Volatile private var answer: Sent = Sent.Stored
 

@@ -16,8 +16,8 @@ import vigil.sdk.api.OneRPCResponse
 import vigil.sdk.api.OneRPCSignedInTransport
 import vigil.sdk.api.OneRPCUnreadableAnswer
 import vigil.sdk.api.OneRPCUnwritableInput
-import vigil.sdk.api.SendBatch
-import vigil.sdk.api.sendBatch
+import vigil.sdk.api.SendRecords
+import vigil.sdk.api.sendRecords
 
 /** What vigil said to a batch. */
 internal sealed interface Sent {
@@ -35,11 +35,11 @@ internal sealed interface Sent {
 
 internal fun interface Sender {
     /** [batch] is a sealed batch as [LogQueue] read it back. */
-    fun send(batch: SendBatch.Input): Sent
+    fun send(batch: SendRecords.Input): Sent
 }
 
 /**
- * Sends a batch with the API's `sendBatch`, over an [OneRPCSignedInTransport] that POSTs its body
+ * Sends a batch with the API's `sendRecords`, over an [OneRPCSignedInTransport] that POSTs its body
  * gzipped (java.util.zip) on the platform's HttpURLConnection: the SDK brings no HTTP library into
  * the app, so it cannot meet another version of one there.
  */
@@ -59,10 +59,10 @@ internal class HttpSender(private val url: String, private val key: String) : Se
             null
         }
 
-    override fun send(batch: SendBatch.Input): Sent {
+    override fun send(batch: SendRecords.Input): Sent {
         val transport = Transport(base ?: return Sent.Later("$url is not a URL"))
         return try {
-            inPlace { transport.sendBatch(batch) }
+            inPlace { transport.sendRecords(batch) }
             Sent.Stored
         } catch (e: OneRPCCallException) {
             when (e) {

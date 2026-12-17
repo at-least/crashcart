@@ -78,15 +78,40 @@ let at = Timestamp(rawValue: 1_765_400_000_000_000)
   #expect(Outcome.allCases.filter(\.crashesItsSession) == [.crash, .hang, .visibleKill])
 }
 
-@Test func aRateSetAgainKeepsTheOneBeforeWithWhenItChanged() throws {
-  let half = try #require(SamplingRate(rawValue: 0.5))
+@Test func aChangedRateJoinsTheReplacedRatesWithWhenItWasReplaced() throws {
+  let tenth = try #require(SamplingRate(rawValue: 0.1))
   let changedAt = Timestamp(rawValue: 1_000_000_000)
-  let settings = ServiceSettings.initial.settingRate(half, at: changedAt)
-  #expect(settings.rate == half)
-  #expect(settings.previousRate == PreviousRate(rate: .whole, changedAt: changedAt))
+  let settings = ServiceSettings.initial.settingRate(tenth, at: changedAt)
+  #expect(settings.rate == tenth)
+  #expect(settings.replacedRates == [ReplacedRate(rate: .whole, replacedAt: changedAt)])
   // the same rate set again changes nothing, so the one before keeps its time
-  #expect(settings.settingRate(half, at: changedAt.adding(1)) == settings)
+  #expect(settings.settingRate(tenth, at: changedAt.adding(1)) == settings)
   #expect([0, -0.5, 1.5, Double.nan].allSatisfy { SamplingRate(rawValue: $0) == nil })
+}
+
+/// A rate replaced twice within two days is still taken: an install that asked before both changes sends at the
+/// first. Each is taken until two days past its own replacement, read at the record's arrival, set again or not.
+@Test func everyRateReplacedInTheLastTwoDaysIsStillTaken() throws {
+  let third = try #require(SamplingRate(rawValue: 0.3))
+  let tenth = try #require(SamplingRate(rawValue: 0.1))
+  let unheld = try #require(SamplingRate(rawValue: 0.7))
+  let first = Timestamp(rawValue: 1_000_000_000)
+  let second = first.adding(3_600_000_000)
+  let settings = ServiceSettings.initial.settingRate(third, at: first).settingRate(
+    tenth, at: second)
+  #expect(settings.holds(.whole, at: second))
+  #expect(settings.holds(third, at: second))
+  #expect(settings.holds(tenth, at: second))
+  #expect(!settings.holds(unheld, at: second))
+  #expect(settings.holds(.whole, at: first.adding(rateHeldFor)))
+  #expect(!settings.holds(.whole, at: first.adding(rateHeldFor + 1)))
+  #expect(settings.holds(third, at: first.adding(rateHeldFor + 1)))
+  #expect(!settings.holds(third, at: second.adding(rateHeldFor + 1)))
+  #expect(settings.holds(tenth, at: second.adding(rateHeldFor * 100)))
+  // a change past two days drops what it replaced past them
+  let later = settings.settingRate(.whole, at: second.adding(rateHeldFor + 1))
+  #expect(
+    later.replacedRates == [ReplacedRate(rate: tenth, replacedAt: second.adding(rateHeldFor + 1))])
 }
 
 @Test func aServicesKindIsToldByItsName() {

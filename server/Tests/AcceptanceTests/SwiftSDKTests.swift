@@ -75,7 +75,7 @@
       let sender = HTTPSender(
         url: server.url, key: key, session: URLSession(configuration: .ephemeral))
       let batch = try JSONDecoder().decode(
-        API.SendBatch.Input.self, from: try makeBatch(start: true, platform: probe))
+        API.SendRecords.Input.self, from: try makeBatch(start: true, platform: probe))
       let stored = await offThePool { sender.send(batch) }
       #expect(stored == .stored)
       var noID = batch

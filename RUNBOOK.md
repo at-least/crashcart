@@ -123,7 +123,7 @@ its schema, and blobs/. No other command makes them: every command that opens th
 never starts an empty database. The journal of a first start, each line one JSON object:
 
 ```
-{"batches":0,"days":0,"level":"info","lines":0,"minutes":0,"msg":"sweep","reports":0,"time":"2026-12-11T10:18:29.172Z"}
+{"batches":0,"days":0,"level":"info","lines":0,"minutes":0,"msg":"sweep","operations":0,"reports":0,"time":"2026-12-11T10:18:29.172Z"}
 {"level":"info","msg":"serve: caught up","time":"2026-12-11T10:18:29.173Z"}
 {"host":"127.0.0.1","level":"info","msg":"serve: listening","port":9003,"time":"2026-12-11T10:18:29.220Z","version":"03fc2c40"}
 ```
@@ -177,16 +177,16 @@ After an install or upgrade, one batch through the public URL proves the route, 
 Its environment keeps it out of every count.
 
 ```
-curl -X POST https://vigil.example.com/v1/SendBatch \
-  -H 'Content-Type: application/json' -H 'Authorization: Bearer <the android ingest key>' \
-  -d '{"batchID":"<a lowercase UUID>","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"<vigil version>","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":{"android":{}}},
-       "launchStart":false,"logs":[],
-       "reports":[{"androidExit":{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,"at":<now in ms>,"processName":"deploy-check","pid":1}}]}'
+curl -X POST https://vigil.example.com/v1/SendRecords \
+  -H 'Content-Type: application/json' -H 'Authorization: Bearer <the app ingest key>' \
+  -d '{"batchID":"<a lowercase UUID>","launch":{"installID":"dec0de00-0000-4000-8000-000000000001","version":"deploy-check","build":"<vigil version>","environment":"deploy-check","osVersion":"0","deviceModel":"curl","platform":{"android":{}},"sampled":false,"rate":1,"threshold":"error"},
+       "launchStart":false,
+       "records":[{"androidExit":{"reason":10,"status":0,"importance":100,"pssKB":0,"rssKB":0,"at":<now in ms>,"processName":"deploy-check","pid":1}}]}'
 ```
 
-It answers 200 and `{"batchID":"<the batch's>"}`; a 200 without it is Caddy's, not vigil's: its route to
+It answers 200 and `{"batchID":"<the batch's>","settings":{…}}`; a 200 without it is Caddy's, not vigil's: its route to
 127.0.0.1:9003 is missing (step 4). `at` or `pid` must differ from an earlier check's (a report is stored once), as must
-`batchID`. The body is sdk/swift/Schema/v1's `SendBatch` input: a key left out is answered 400, unless its field is
+`batchID`. The body is sdk/swift/Schema/v1's `SendRecords` input: a key left out is answered 400, unless its field is
 written `T?` there. Then:
 
 ```sql
@@ -295,24 +295,25 @@ The few lines that are not JSON are a start's refusal (`vigil: …`, stderr) and
 - `serve: test levers set` (`levers`): vigil.env holds a setting only tests give; remove it.
 
 **notice**: a client or a person was refused.
-- `ingest: refused` (`path`, `status`, `code`, `detail`, and `project` once the key named one): a batch refused. A
-  400 is a batch the SDK then drops for good; a 429's first of a second is written, the rest of that second are not.
+- `ingest: refused` (`path`, `status`, `code`, `detail`, and `project` once the key named one): a batch or a settings
+  call refused. A 400 is a batch the SDK then drops for good; a 429's first of a second is written, the rest of that second are not.
 - `ingest: old format refused` (`answered`, at most one line a second): installed builds of an SDK from
-  before `SendBatch` are sending to `/v1/batches`; each is answered 400 so the build drops the batch and stops. Expected
-  for months after an app moved to `SendBatch`, and nothing to fix on the box.
+  before `SendRecords` are sending to `/v1/batches`; each is answered 400 so the build drops the batch and stops.
+  Expected for months after an app moved to `SendRecords`, and nothing to fix on the box.
 - `api: refused` (`method`, `path`, `status`, `code`, `detail`, `token` once read, `project` when the request named
   one): an agent's or CI's call refused. A release step's missing part that was sent and refused is one of these
   lines; with none, it was never sent.
 
 **info**: what was stored and decided.
-- `ingest: stored` (`project`, `batch`, `lines`, `reports`, `duplicate_reports`, `unreadable`, `session`, `deploy`
-  when the batch made one), `ingest: already stored`, `symbols: stored`, `releases: registered`.
+- `ingest: stored` (`project`, `batch`, `lines`, `operations`, `reports`, `duplicate_reports`, `unreadable`,
+  `session`, `deploy` when the batch made one), `ingest: already stored`, `settings: answered` (`project`, `service`, `version`, `build`,
+  `counts`, whether a production call counted its install, and `deploy` when that install made one), `symbols: stored`, `releases: registered`.
 - `worker: symbolicated` (`report`, `outcome`, `named`, `unnamed`, `unreadable`, `no_symbol_file`, and
   `unreadable_files`, each a kind and debug id of an uploaded file that could not be parsed), `worker: not read`
   (`reason`), `worker: deleted meanwhile`.
 - `verify: found` (a look opened findings before its verdict), `verdict` (`deploy`, `verdict`, `before_sessions_sampled`,
   `after_sessions_sampled`, the sessions sampled, which decide; `regressions`, `unsymbolicated`, `findings`), `verify: pass` (`looked`), `untracked` (`project`,
-  `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `lines`, `batches`, `minutes`,
+  `finding`, `group`: one per finding the daily pass opened), `sweep` (`reports`, `operations`, `lines`, `batches`, `minutes`,
   `days` deleted; once a day).
 - `tool` (`tool`, `token`, `duration_ms`, `outcome`: ok or the error code): every tool call of an agent.
 - `binary: declared` (`project`, `binary`, `reason`), `binary: undeclared`, `service: set` (`project`, `service`,

@@ -12,7 +12,7 @@ import VigilWire
     #expect(none.stdout.contains("shop has no service yet"), "\(none.stdout)")
 
     // an Android batch makes the android service, a registration of ios the ios one
-    #expect(try await sendBatch(server, key: key, try makeBatch(start: true)).status == 200)
+    #expect(try await sendRecords(server, key: key, try makeBatch(start: true)).status == 200)
     try await registerRelease(server, ci: ci, "2.0", [c2], service: "ios")
     let listed = try await server.run(["service", "list", "shop"])
     #expect(
@@ -27,7 +27,7 @@ import VigilWire
     #expect(set.end == .exited(0), "\(set.stderr)")
     let after = try await server.run(["service", "list", "shop"])
     let android = try #require(after.stdout.split(separator: "\n").first)
-    #expect(android.hasPrefix("android  app  rate 0.25 (1.0 before "), "\(android)")
+    #expect(android.hasPrefix("android  app  rate 0.25 (1.0 taken until "), "\(android)")
     // budgets by name, whatever order they were given in; an operation's name is the app's own words, so a budget
     // splits at its last =
     #expect(
@@ -55,7 +55,9 @@ import VigilWire
     let setLine = try server.journal().first { $0.contains(#""msg":"service: set""#) }
     let line = try #require(setLine)
     #expect(line.contains(#""service":"android""#), "\(line)")
-    #expect(line.contains(#""old":{"budgets":[],"rate":1,"threshold":"error"}"#), "\(line)")
+    #expect(
+      line.contains(#""old":{"budgets":[],"rate":1,"replacedRates":[],"threshold":"error"}"#),
+      "\(line)")
     #expect(line.contains(#""rate":0.25"#), "\(line)")
   }
 }
@@ -71,11 +73,11 @@ import VigilWire
     let created = try await server.run(["key", "create", "shop", "--kind", "server"])
     #expect(created.stdout.hasPrefix("server ingest key "), "\(created.stdout)")
     let serverKey = try #require(created.stdout.split(separator: " ").dropFirst(3).first)
-    let refused = try await sendBatch(
+    let refused = try await sendRecords(
       server, key: String(serverKey), try makeBatch(start: true))
     #expect(refused.status == 403)
     let body = String(decoding: refused.body, as: UTF8.self)
-    #expect(body.contains("an app's batch is refused with"), "\(body)")
+    #expect(body.contains("an app's call is refused with"), "\(body)")
     // the journal names the project the key is of
     try await waitForJournal(server, #""msg":"ingest: refused""#)
     let refusedLine = try server.journal().first { $0.contains(#""msg":"ingest: refused""#) }

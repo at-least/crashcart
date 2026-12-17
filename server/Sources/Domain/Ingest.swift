@@ -1,9 +1,9 @@
-/// A release is a deploy once this many production installs have sent a batch of it: the developer's own device and
-/// the first testers run a build before it is out.
+/// A release is a deploy once this many production installs have sent a batch of it or asked for settings naming
+/// it: the developer's own device and the first testers run a build before it is out.
 public let liveInstalls = 3
 
-/// Batches (`POST /v1/SendBatch`) a project may send in one second.
-public let batchesPerProjectPerSecond = 200
+/// Calls (`SendRecords` and `GetSettings` together) a project may make in one second.
+public let callsPerProjectPerSecond = 200
 
 public enum ReportKind: String, Sendable, Codable, CaseIterable {
   case androidExit, metricKitDiagnostic, loggedError

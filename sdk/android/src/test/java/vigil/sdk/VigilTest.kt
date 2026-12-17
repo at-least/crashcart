@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import vigil.sdk.api.JVMFrame
-import vigil.sdk.api.SendBatch
+import vigil.sdk.api.SendRecords
 
 class VigilTest {
     private val dir: File = Files.createTempDirectory("vigil").toFile()
@@ -55,7 +55,7 @@ class VigilTest {
     @Test
     fun anUnreadableInstallIdIsANewInstallAndSaysSo() {
         File(dir, "install_id/inside").mkdirs()
-        val sent = mutableListOf<SendBatch.Input>()
+        val sent = mutableListOf<SendRecords.Input>()
         val executor = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
         val r =
             Vigil.open(
