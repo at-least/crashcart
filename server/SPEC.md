@@ -574,7 +574,7 @@ the fields marks which of them are a client's (`untrusted`).
   by bytes and stands only inside a fence marked `untrusted`, its backticks made apostrophes and every
   acting character a question mark (above), so a quote is no longer than its cut, and it can close no fence and
   write no heading or instruction of the brief's; a list past 5 rows shows 5, the newest (5 is a guess, measured on no app). To fit, the rendering keeps fewer samples,
-  frames, lines and notes in steps down to a floor every list and text of which is cut by count and bytes, and Missing
+  frames, lines, notes and gaps in steps down to a floor every list and text of which is cut by count and bytes, and Missing
   says what was cut. `brief --id setup-<slug>` lists the setup item's gaps with their steps (the words `Setup`'s
   `Gap.step` holds for `status` too) and, under a missing symbol file, the ids of the newest 3 reports
   (`maxLackingReports`) with a kept body one of whose frames lacked it, each read with `event --id`: an unsymbolicated

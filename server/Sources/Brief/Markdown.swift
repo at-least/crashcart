@@ -8,15 +8,16 @@ struct Trim: Equatable {
   var frames: Int
   var lines: Int
   var logEntries: Int
+  var gaps: Int
 }
 
 let trims = [
-  Trim(samples: maxSamples, frames: 20, lines: sampleLines, logEntries: 30),
-  Trim(samples: 2, frames: 10, lines: 10, logEntries: 20),
-  Trim(samples: 1, frames: 5, lines: 5, logEntries: 10),
+  Trim(samples: maxSamples, frames: 20, lines: sampleLines, logEntries: 30, gaps: maxGaps),
+  Trim(samples: 2, frames: 10, lines: 10, logEntries: 20, gaps: maxGaps),
+  Trim(samples: 1, frames: 5, lines: 5, logEntries: 10, gaps: 10),
   // the floor: every list it keeps is cut by count and every text by bytes, so it fits whatever the values (a test of
   // every field at its caps holds it)
-  Trim(samples: 0, frames: 0, lines: 0, logEntries: 5),
+  Trim(samples: 0, frames: 0, lines: 0, logEntries: 5, gaps: 5),
 ]
 
 /// The most bytes of one text a brief quotes: a title, a message, a frame, a line, a note.
@@ -26,6 +27,7 @@ let maxNameBytes = 100
 let maxCommits = 50
 /// The rows a brief lists of each list: groups, earlier findings, shares, releases.
 public let maxBriefListRows = 10
+/// The gaps a setup brief lists, and a finding's brief while it fits.
 let maxGaps = 20
 let maxExceptions = 4
 
@@ -42,7 +44,7 @@ public func render(_ brief: Brief) -> String {
 
 public func render(_ setup: SetupBrief) -> String {
   var out = "# Setup of \(setup.project)\n\n\(untrustedNotice)\n\n## Gaps\n\n"
-  out += gapsText(setup.gaps, project: setup.project, lacking: setup.lacking)
+  out += gapsText(setup.gaps, project: setup.project, lacking: setup.lacking, shown: maxGaps)
   out += "\n## Next\n\n"
   out +=
     setup.gaps.isEmpty
@@ -115,7 +117,7 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
         cuts.append("suspect commits: \(maxCommits) of \(commits.count) shown")
       }
     case .unknown(.baseline):
-      out += "Unknown: the project's first deploy has no earlier one to start from.\n"
+      out += "Unknown: the service's first deploy has no earlier one to start from.\n"
     case .unknown(.notRegistered):
       out += "Unknown: this release or the previous deploy's was never registered (see Missing).\n"
     case .unknown(.previousCommitMissing):
@@ -153,11 +155,28 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
         }.joined(separator: "\n"))
     }
   } else {
-    out += "None: the subject is the project's crash rate.\n"
+    out += "None: the subject is the service's crash rate.\n"
   }
 
+  if let group = brief.group {
+    if group.byRelease.count > maxBriefListRows {
+      cuts.append(
+        "releases of the group: the newest \(maxBriefListRows) of \(group.byRelease.count) shown")
+    }
+    if group.unreadBefore.count > maxBriefListRows {
+      cuts.append(
+        "releases before the group's with unread errors: the newest \(maxBriefListRows) of "
+          + "\(group.unreadBefore.count) shown")
+    }
+    if let most = group.unreadBefore.suffix(maxBriefListRows).map(\.lacked.count).max(),
+      most > maxBriefListRows
+    {
+      cuts.append(
+        "files a release's unread errors lacked: the first \(maxBriefListRows) shown of up to \(most)"
+      )
+    }
+  }
   for (name, count) in [
-    ("releases of the group", brief.group?.byRelease.count ?? 0),
     ("related groups", brief.related.count),
     ("earlier findings", brief.earlier.count), ("crashes by group", brief.crashesByGroup.count),
     ("what its events ran on", brief.ranOn.count),
@@ -234,7 +253,8 @@ func markdown(_ brief: Brief, _ trim: Trim) -> String {
   out += "\n## Missing\n\n"
   out +=
     brief.gaps.isEmpty
-    ? "No gap in the release step.\n" : gapsText(brief.gaps, project: brief.project, lacking: [])
+    ? "No gap in the release step.\n"
+    : gapsText(brief.gaps, project: brief.project, lacking: [], shown: trim.gaps)
   if !cuts.isEmpty {
     out +=
       "\nCut to fit \(maxBriefBytes) bytes; the event, events and logs tools read the rest:\n\n"
@@ -350,11 +370,11 @@ func place(_ file: String?, _ line: Int64?) -> String {
   return " (\(file)" + (line.map { ":\($0)" } ?? "") + ")"
 }
 
-/// `lacking` names, for a missing symbol file, the kept reports that lacked it.
-func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
+/// The first `shown` of `gaps`; `lacking` names, for a missing symbol file, the kept reports that lacked it.
+func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking], shown: Int) -> String {
   guard !gaps.isEmpty else { return "None.\n" }
   var out = ""
-  for gap in gaps.prefix(maxGaps) {
+  for gap in gaps.prefix(shown) {
     switch gap {
     case .notRegistered(let service, let version, let build):
       out += "- A deploy never registered; its service and release:\n\n"
@@ -378,8 +398,8 @@ func gapsText(_ gaps: [Gap], project: String, lacking: [Lacking]) -> String {
       }
     }
   }
-  if gaps.count > maxGaps {
-    out += "- and \(gaps.count - maxGaps) more: the findings tool lists every gap.\n"
+  if gaps.count > shown {
+    out += "- and \(gaps.count - shown) more: the findings tool lists every gap.\n"
   }
   return out
 }
@@ -461,5 +481,5 @@ func exposureText(_ exposure: Exposure) -> String {
 func tenths(_ value: Double) -> String {
   guard value.isFinite, abs(value) < 1e15 else { return "\(value)" }
   let scaled = Int64((value * 10).rounded())
-  return "\(scaled / 10).\(abs(scaled % 10))"
+  return (scaled < 0 ? "-" : "") + "\(scaled.magnitude / 10).\(scaled.magnitude % 10)"
 }

@@ -145,7 +145,7 @@ struct WorkRow: Encodable {
   }
 }
 
-/// A finding's subject as every answer names it: its rule, and its group unless it is the project's crash rate.
+/// A finding's subject as every answer names it: its rule, and its group unless it is a service's crash rate.
 func ruleAndGroup(of subject: FindingSubject) -> (rule: String, group: Int64?) {
   switch subject {
   case .group(let group, let rule): (rule.rawValue, group.rawValue)

@@ -124,3 +124,10 @@ func makeRoot() throws -> URL {
       "12"
     ])
 }
+
+@Test func aTimeBeforeTheEpochIsDatedTheHourItFallsIn() {
+  // 1969-12-31T23:59:59.999999Z, the day `Timestamp.day` names -1
+  let key = BlobKey.dated(
+    .reports, project: ProjectID(rawValue: 7), at: Timestamp(rawValue: -1), name: "b1")
+  #expect(key.rawValue == "reports/7/1969/12/31/23/b1")
+}

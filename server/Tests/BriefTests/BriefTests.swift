@@ -263,8 +263,10 @@ let briefs: [(name: String, markdown: String)] = {
   var lacking = evidence(regression)
   lacking.unsymbolicated = Unsymbolicated(
     errors: 1_000, missing: (0..<1_000).map { DebugID(kind: .elf, id: "\($0)\(long)") })
-  let huge = Brief(
-    id: FindingID(rawValue: 7), project: "shop", subject: .group(id: group, rule: .newError),
+  let slug = String(repeating: "s", count: maxNameLength)
+  let binary = String(repeating: "b", count: maxBinaryNameBytes)
+  var huge = Brief(
+    id: FindingID(rawValue: 7), project: slug, subject: .group(id: group, rule: .newError),
     state: .dismissed(reason: long, by: agent, at: at),
     openedAt: at, opening: .look(wide, lacking, regression),
     group: GroupFacts(
@@ -300,14 +302,66 @@ let briefs: [(name: String, markdown: String)] = {
     },
     gaps: (0..<1_000).map { _ in
       Gap.noSymbolFile(
-        service: "ios", version: long, build: long, DebugID(kind: .machO, id: long), binary: nil)
+        service: "ios", version: long, build: long, DebugID(kind: .machO, id: long), binary: binary)
     },
     log: (0..<1_000).map {
       LoggedEntry(at: time(Int64($0)), author: long, entry: .note(long))
     },
     unsettledFix: [])
-  let markdown = render(huge)
-  #expect(markdown.utf8.count <= maxBriefBytes)
-  #expect(markdown.hasSuffix(nextText(huge)))
-  #expect(markdown.contains("Cut to fit"))
+  let dismissed = render(huge)
+  #expect(dismissed.utf8.count <= maxBriefBytes)
+  #expect(dismissed.hasSuffix(nextText(huge)))
+  #expect(dismissed.contains("Cut to fit"))
+  // a fixed finding's Next names the deploys that settled nothing, however many held its commit
+  huge.state = .fixed(commit: sha, declaredAt: at, by: agent)
+  huge.unsettledFix = (0..<30_000).map { index in
+    UnsettledFix(
+      deploy: DeployID(rawValue: Int64.max - Int64(index)),
+      why: [.unsymbolicated(errors: 1), .tooFewSessions(Sampled(records: 1)), .decidedBefore][
+        index % 3])
+  }
+  let fixed = render(huge)
+  #expect(fixed.utf8.count <= maxBriefBytes)
+  #expect(fixed.hasSuffix(nextText(huge)))
 }
+
+@Test func aBriefSaysTheGroupsReleasesItCutAreTheOldest() {
+  var brief = groupBrief(.newError, opening: .untracked(untrackedWeek))
+  brief.group?.byRelease = (1...11).map { (ReleaseName(version: "1.\($0)", build: "\($0)"), $0) }
+  let markdown = render(brief)
+  #expect(markdown.contains("- releases of the group: the newest 10 of 11 shown\n"), "\(markdown)")
+  #expect(!markdown.contains("1.1 (1): 1"), "\(markdown)")
+  #expect(markdown.contains("1.11 (11): 11"), "\(markdown)")
+}
+
+@Test func aBriefSaysWhatItCutOfTheErrorsReadBeforeItsGroup() {
+  let lacked = (1...11).map { DebugID(kind: .machO, id: "file\($0)") }
+  var brief = groupBrief(
+    .newError, opening: .untracked(untrackedWeek),
+    unreadBefore: (1...11).map {
+      UnreadBefore(
+        release: ReleaseName(version: "0.\($0)", build: "\($0)"), errors: $0, lacked: lacked)
+    })
+  brief.group?.byRelease = []
+  let markdown = render(brief)
+  #expect(
+    markdown.contains(
+      "- releases before the group's with unread errors: the newest 10 of 11 shown\n"),
+    "\(markdown)")
+  #expect(
+    markdown.contains("- files a release's unread errors lacked: the first 10 shown of up to 11\n"),
+    "\(markdown)")
+  #expect(!markdown.contains("0.1 (1): 1"), "\(markdown)")
+  #expect(!markdown.contains("file11"), "\(markdown)")
+}
+
+@Test func tenthsKeepTheSignOfANegativeValue() {
+  #expect(tenths(-0.4) == "-0.4")
+  #expect(tenths(-1.25) == "-1.3")
+  #expect(tenths(0.04) == "0.0")
+  #expect(tenths(8.36) == "8.4")
+}
+
+let untrackedWeek = Untracked(
+  group: GroupID(rawValue: 3), events: 14, installs: GroupInstalls(installs: 10, isAtLeast: true),
+  from: time(-7 * 1_440), to: at)

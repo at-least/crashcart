@@ -302,3 +302,14 @@ func week(_ group: Int64, events: Int, installs: Int) -> Untracked {
   #expect(mayHaveHidden(groupNamedBy: [library], lacked: [earlierMapping, otherLibrary]) == [])
   #expect(mayHaveHidden(groupNamedBy: [], lacked: [library, earlierMapping]) == [])
 }
+
+@Test func theWordsOfAnUnsettledFixNameTenDeploysOfEachKindAndCountTheRest() {
+  let unsettled = (1...12).map {
+    UnsettledFix(deploy: DeployID(rawValue: Int64($0)), why: .tooFewSessions(Sampled(records: $0)))
+  }
+  #expect(
+    unsettledFixWords(unsettled, project: "shop")
+      == "Deploys 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more held the commit, but decided on too few sessions "
+      + "sampled (1, 2, 3, 4, 5, 6, 7, 8, 9, 10 and 2 more of the 100 that verify a fix). A later deploy that "
+      + "holds the commit can settle it.")
+}

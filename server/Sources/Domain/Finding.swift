@@ -106,7 +106,7 @@ public enum Verdict: Equatable, Sendable, Codable {
 }
 
 public enum InconclusiveReason: String, Sendable, Codable, CaseIterable {
-  /// A project's first deploy: on an empty database every error would read as new.
+  /// A service's first deploy: on an empty database every error would read as new.
   case baseline
   /// The window held no session.
   case noData

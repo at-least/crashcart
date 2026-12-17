@@ -13,7 +13,7 @@ public struct BlobKey: RawRepresentable, Hashable, Sendable, Codable {
   public static func dated(_ kind: DatedBody, project: ProjectID, at time: Timestamp, name: String)
     -> BlobKey
   {
-    let seconds = time.rawValue / 1_000_000
+    let seconds = time.rawValue.floorDivided(by: 1_000_000)
     let (year, month, day) = civilDate(daysSinceEpoch: seconds.floorDivided(by: 86_400))
     let hour = seconds.floorModulo(86_400) / 3_600
     let path = "\(year)/\(twoDigits(month))/\(twoDigits(day))/\(twoDigits(hour))"

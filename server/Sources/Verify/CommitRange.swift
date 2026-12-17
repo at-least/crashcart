@@ -2,7 +2,7 @@ public import Domain
 
 /// The deploy before a release's, as a range reads it.
 public enum PreviousDeploy: Equatable, Sendable {
-  /// The project's first deploy.
+  /// The service's first deploy.
   case none
   /// Its release's registered commits, newest first; nil when it was never registered.
   case deployed(commits: [CommitSHA]?)

@@ -133,7 +133,7 @@ let package = Package(
         "Verify",
         .product(name: "Logging", package: "swift-log"),
         .product(name: "VigilWire", package: "swift"),
-        "Symbolicate", "Findings",
+        "Symbolicate",
         .product(name: "ArgumentParser", package: "swift-argument-parser"),
       ],
       swiftSettings: strict),

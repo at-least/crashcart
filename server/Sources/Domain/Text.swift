@@ -35,8 +35,15 @@ public func isName(_ text: String) -> Bool {
   }
 }
 
-/// `numbers` as prose: "3", "3 and 4", "3, 4 and 5".
+/// The most numbers `listed` names; the rest it counts.
+let maxListedNumbers = 10
+
+/// `numbers` as prose: "3", "3 and 4", "3, 4 and 5"; past `maxListedNumbers`, "1, 2, …, 10 and 2 more".
 func listed(_ numbers: [String]) -> String {
+  if numbers.count > maxListedNumbers {
+    return numbers.prefix(maxListedNumbers).joined(separator: ", ") + " and "
+      + "\(numbers.count - maxListedNumbers) more"
+  }
   guard numbers.count > 1, let last = numbers.last else { return numbers.first ?? "" }
   return numbers.dropLast().joined(separator: ", ") + " and " + last
 }

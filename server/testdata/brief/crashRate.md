@@ -24,7 +24,7 @@ The commits the deploy brought, newest first:
 
 ## Group
 
-None: the subject is the project's crash rate.
+None: the subject is the service's crash rate.
 
 ## Related groups
 

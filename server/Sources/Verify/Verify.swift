@@ -92,7 +92,7 @@ public func firstLook(deployedAt: Timestamp) -> Timestamp {
   deployedAt.adding(lookEvery)
 }
 
-/// One look at a deploy's verification: a project's first deploy is a baseline; otherwise the release waits for
+/// One look at a deploy's verification: a service's first deploy is a baseline; otherwise the release waits for
 /// `sessionsToDecide` sessions or its deadline, and then the rules judge it. A new or returned error holds at its
 /// first event, so a look while waiting answers those it sees, for their findings to open before the verdict. A window
 /// with unsymbolicated errors never passes: what the rules found in it stands, and where they found nothing, what

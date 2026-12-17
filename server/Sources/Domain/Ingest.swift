@@ -104,7 +104,7 @@ public enum CommitRange: Equatable, Sendable, Codable {
 }
 
 public enum UnknownRange: String, Sendable, Codable, CaseIterable {
-  /// A project's first deploy: there is no earlier one to start from.
+  /// A service's first deploy: there is no earlier one to start from.
   case baseline
   /// This release or the previous deploy's was never registered.
   case notRegistered
