@@ -58,6 +58,30 @@ import Testing
   }
 }
 
+/// A wait for the child's end that was cancelled, as `Server.run`'s is when its hang limit passes, leaves the stop
+/// after it waiting until the child has ended: this child takes a second to end after SIGTERM.
+@Test func aStopAfterACancelledWaitWaitsUntilTheChildHasEnded() async throws {
+  try await withFolder { folder in
+    let output = folder.appending(path: "slow").path
+    let child = try Child(
+      "/bin/sh", ["-c", "trap 'kill $!; sleep 1; exit 0' TERM; echo ready; sleep 60 & wait"],
+      environment: [], output: output + ".out", errorOutput: output + ".err")
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(20)
+    while (try? String(contentsOfFile: output + ".out", encoding: .utf8))?.contains("ready") != true
+    {
+      try #require(clock.now < deadline, "the child did not start within 20 s")
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    let waiting = Task { await child.end }
+    waiting.cancel()
+    #expect(await waiting.value == nil)
+    await child.stop()
+    #expect(!child.isRunning)
+    #expect(await child.end == .exited(0))
+  }
+}
+
 @Test func aChildASignalEndedIsNotOneThatExitedWithItsNumber() throws {
   let folder = FileManager.default.temporaryDirectory
   let interrupted = try run("/bin/sh", ["-c", "kill -INT $$"], environment: [], in: folder)

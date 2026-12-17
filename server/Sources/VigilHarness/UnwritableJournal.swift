@@ -41,32 +41,33 @@ public func withServer(
       throw HarnessError(
         description: unsafe "mkfifo \(output): \(String(cString: strerror(errno)))")
     }
-    // a reader until serve has opened its end, which would wait for one
-    reader = unsafe open(output, O_RDONLY | O_NONBLOCK)
+    // a reader until serve has opened its end, which would wait for one: without it the spawn would never return
+    let opened = unsafe open(output, O_RDONLY | O_NONBLOCK)
+    guard opened >= 0 else {
+      throw HarnessError(
+        description: unsafe "open \(output) to read: \(String(cString: strerror(errno)))")
+    }
+    reader = opened
   #if os(Linux)
     case .fullDisk:
       output = "/dev/full"
   #endif
   }
-  let serving = try Child(
-    binary.path, ["serve"],
-    environment: server.environment + ["LISTEN_ADDR=127.0.0.1:\(port)"], output: output,
-    errorOutput: folder.appending(path: "serve.err").path)
-  if let reader {
-    close(reader)
+  // closed once serve has its end, or failed to start: from then on a write is EPIPE
+  let serving: Child
+  do {
+    defer {
+      if let reader {
+        close(reader)
+      }
+    }
+    serving = try Child(
+      binary.path, ["serve"],
+      environment: server.environment + ["LISTEN_ADDR=127.0.0.1:\(port)"], output: output,
+      errorOutput: folder.appending(path: "serve.err").path)
   }
   do {
-    for _ in 0..<400 where serving.isRunning {
-      if (try? await server.send(.get, "/health"))?.status == 200 {
-        break
-      }
-      try await Task.sleep(for: .milliseconds(50))
-    }
-    guard serving.isRunning else {
-      let said =
-        (try? String(contentsOf: folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
-      throw HarnessError(description: "serve ended before it answered /health, saying: \(said)")
-    }
+    try await waitForHealth(server, serving: serving)
     try await body(server)
     await serving.stop()
     return await serving.end
@@ -74,6 +75,26 @@ public func withServer(
     await serving.stop()
     throw error
   }
+}
+
+/// Waits until `server` answers /health 200 while `serving` runs, asking `polls` times 50 ms apart; throws what serve
+/// said when it ends first, and that it did not answer when the polls run out.
+func waitForHealth(_ server: Server, serving: Child, polls: Int = 400) async throws {
+  for _ in 0..<polls where serving.isRunning {
+    if (try? await server.send(.get, "/health"))?.status == 200 {
+      return
+    }
+    try await Task.sleep(for: .milliseconds(50))
+  }
+  guard serving.isRunning else {
+    let said =
+      (try? String(contentsOf: server.folder.appending(path: "serve.err"), encoding: .utf8)) ?? ""
+    throw HarnessError(description: "serve ended before it answered /health, saying: \(said)")
+  }
+  throw HarnessError(
+    description:
+      "serve did not answer /health 200 at \(server.url) within \(polls) polls 50 ms apart: "
+      + "\(server.folder.appending(path: "serve.err").path) says what it did")
 }
 
 /// A port of 127.0.0.1 nothing listened on a moment ago, below the ports the system hands a server that asks for any

@@ -13,6 +13,10 @@ final class RedirectingAddress: Sendable {
   let location: String
   private let listener: Int32
   private let paths = Mutex<[String]>([])
+  private let isStopping = Mutex(false)
+  /// Signalled when `serve` returns: the listener is closed only after, so its number, which the system then gives
+  /// another test's descriptor, is never accepted on here again.
+  private let serverEnded = DispatchSemaphore(value: 0)
 
   init(location: String) throws {
     self.location = location
@@ -49,8 +53,12 @@ final class RedirectingAddress: Sendable {
     paths.withLock { $0 }
   }
 
+  /// Answers each connection until `stop`, polling 50 ms at a time: a stop is seen without a wake-up of a blocked
+  /// `accept`, which shutdown gives on Linux and not on macOS.
   func serve() {
-    while true {
+    defer { serverEnded.signal() }
+    while !isStopping.withLock({ $0 }) {
+      guard isReadable(listener, withinMilliseconds: 50) else { continue }
       let connection = accept(listener, nil, nil)
       guard connection >= 0 else { return }
       answer(connection)
@@ -58,8 +66,10 @@ final class RedirectingAddress: Sendable {
     }
   }
 
+  /// Ends `serve`, waits until it has returned, and only then closes the listener.
   func stop() {
-    shutdown(listener, Int32(SHUT_RDWR))
+    isStopping.withLock { $0 = true }
+    serverEnded.wait()
     close(listener)
   }
 

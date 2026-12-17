@@ -109,8 +109,14 @@ public func run(
 final class Child: Sendable {
   private let pid: pid_t
   /// How it ended, once it has been reaped: until then the pid is this child's, and a signal reaches no other.
-  private let ended = Mutex<ChildEnd?>(nil)
-  private let ends: AsyncStream<ChildEnd>
+  /// Each wait for the end is kept by a number of its own, so a cancelled wait takes away its own and no other.
+  private struct State {
+    var ended: ChildEnd?
+    // lookup: each wait resumed by its number, and at the end all of them with one answer, in any order
+    var waits: [Int: CheckedContinuation<ChildEnd?, Never>] = [:]
+    var nextWait = 0
+  }
+  private let state = Mutex(State())
 
   init(
     _ executable: String, _ arguments: [String], environment: [String], output: String,
@@ -119,44 +125,64 @@ final class Child: Sendable {
     let pid = try spawn(
       executable, arguments, environment: environment, output: output, errorOutput: errorOutput)
     self.pid = pid
-    let (ends, continuation) = AsyncStream<ChildEnd>.makeStream()
-    self.ends = ends
     // a thread of its own: waiting blocks, and the tasks' pool has a thread a core
     Thread.detachNewThread { [self] in
       // waits without reaping, so the pid stays the child's until the lock is held
       var info = unsafe siginfo_t()
       while unsafe waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1 && errno == EINTR {}
-      let end = ended.withLock { ended in
+      let (end, waits) = state.withLock { state in
         let end = reap(pid)
-        ended = end
-        return end
+        state.ended = end
+        defer { state.waits = [:] }
+        return (end, state.waits.values)
       }
-      continuation.yield(end)
-      continuation.finish()
+      for wait in waits {
+        wait.resume(returning: end)
+      }
     }
   }
 
   var isRunning: Bool {
-    ended.withLock { $0 == nil }
+    state.withLock { $0.ended == nil }
   }
 
   /// How it ended; nil when the waiting task was cancelled first.
   var end: ChildEnd? {
     get async {
-      for await end in ends {
-        return end
+      let number = state.withLock { state in
+        defer { state.nextWait += 1 }
+        return state.nextWait
       }
-      return ended.withLock { $0 }
+      return await withTaskCancellationHandler {
+        await withCheckedContinuation { wait in
+          // the end, or nil for a task cancelled before its wait was kept, which no cancellation would resume
+          let answer: ChildEnd?? = state.withLock { state in
+            if let ended = state.ended {
+              return .some(ended)
+            }
+            if Task.isCancelled {
+              return .some(nil)
+            }
+            state.waits[number] = wait
+            return nil
+          }
+          if let answer {
+            wait.resume(returning: answer)
+          }
+        }
+      } onCancel: {
+        state.withLock { $0.waits.removeValue(forKey: number) }?.resume(returning: nil)
+      }
     }
   }
 
-  /// Asks it to end with SIGTERM, and waits until it has.
+  /// Asks it to end with SIGTERM, and waits until it has, whether or not the calling task is cancelled.
   func stop() async {
-    ended.withLock { ended in
-      if ended == nil {
+    state.withLock { state in
+      if state.ended == nil {
         kill(pid, SIGTERM)
       }
     }
-    _ = await end
+    _ = await Task { await self.end }.value
   }
 }
